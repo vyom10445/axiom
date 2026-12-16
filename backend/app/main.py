@@ -8,8 +8,8 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from app import __version__
-from app.config import get_settings
-from app.routers import health
+from app.api.router import API_V1_PREFIX, api_router
+from app.core.config import get_settings
 
 
 def create_app() -> FastAPI:
@@ -22,7 +22,7 @@ def create_app() -> FastAPI:
         # Interactive API docs are handy in development; don't publish them in production.
         docs_url=None if is_production else "/docs",
         redoc_url=None,
-        openapi_url=None if is_production else "/openapi.json",
+        openapi_url=None if is_production else f"{API_V1_PREFIX}/openapi.json",
     )
 
     # CORS: tells browsers which other origins (e.g. the Vite dev server on
@@ -35,8 +35,7 @@ def create_app() -> FastAPI:
         allow_headers=["Content-Type", "Authorization"],
     )
 
-    # All API routes live under /api.
-    app.include_router(health.router, prefix="/api")
+    app.include_router(api_router)
 
     return app
 

@@ -1,6 +1,6 @@
 # Axiom — Technology Stack
 
-> **Status (Session 1.3):** frontend, backend and database foundation are in place. Tailwind CSS and shadcn/ui are **chosen but not installed yet**. **Docker is no longer part of the stack** (see Infrastructure). Tool versions were verified on the development machine on 2026-12-16.
+> **Status (Session 1.4):** frontend, backend and database foundation are in place, with frontend routing (React Router) and a layered backend. Tailwind CSS and shadcn/ui are **chosen but not installed yet**. **Docker is no longer part of the stack** (see Infrastructure). Tool versions were verified on the development machine on 2026-12-16.
 
 ## Development environment
 
@@ -30,9 +30,10 @@ Managed with **pnpm**; exact versions are locked in `frontend/pnpm-lock.yaml`. S
 | `@vitejs/plugin-react` | 6.3 | dev | Teaches Vite to compile JSX and enables React Fast Refresh |
 | `typescript` | 7.0 | dev | Type checking (`tsc -b`). TS 7 is the native, much faster compiler. `strict` is enabled explicitly |
 | `@types/react`, `@types/react-dom`, `@types/node` | — | dev | Type definitions for type checking |
+| `react-router` | 8.5 | runtime | Client-side routing (added in Session 1.4): URL → page, nested layouts (`<Outlet />`), `NavLink` active states, 404 and error routes. The standard React router; we use its data-router API (`createBrowserRouter`) without loaders for now |
 | `oxlint` | 1.98 | dev | Linter (the template's default; a fast Rust-based alternative to ESLint). Rules: React hooks, TypeScript |
 
-No other dependencies. Calls to the API use the browser's built-in `fetch` (no axios or React Query yet).
+No other dependencies. API calls use the browser's built-in `fetch`, wrapped once in `src/lib/api-client.ts` (no axios or React Query yet).
 
 ## Frontend: planned
 
@@ -59,7 +60,7 @@ Notable transitive dependencies (pulled in automatically): `pydantic` (validatio
 
 | Package | Version | Kind | Purpose / why |
 |---|---|---|---|
-| `sqlalchemy` | 2.1 | runtime | ORM and SQL toolkit: engine, connection pool, sessions, declarative models. Mature, explicit, and supports pgvector types. Used **synchronously** (see ARCHITECTURE §5.2) |
+| `sqlalchemy` | 2.1 | runtime | ORM and SQL toolkit: engine, connection pool, sessions, declarative models. Mature, explicit, and supports pgvector types. Used **synchronously** (see ARCHITECTURE §6.2) |
 | `psycopg[binary]` | 3.3 | runtime | PostgreSQL driver (psycopg 3). Modern successor to psycopg2, supports sync and async; `[binary]` ships a prebuilt libpq, so no C compiler is needed on Windows |
 | `alembic` | 1.20 | runtime | Schema migrations for SQLAlchemy; configured in `pyproject.toml` (`[tool.alembic]`) |
 
@@ -96,7 +97,7 @@ Transitive: `mako` (Alembic's migration-file templates), `tzdata`. `greenlet` is
 | A dedicated vector database | pgvector is enough at our scale |
 | Redis / Celery / message queues | No background-job requirement yet; decided when Library ingestion is built |
 | A state-management library (Redux, etc.) | Decided once real frontend data needs exist |
-| axios / React Query | Built-in `fetch` is enough for one request; data-fetching tooling is decided when real data screens are built |
+| axios / React Query | `fetch` + our small `api-client.ts` and `useApiQuery` hook are enough so far. Caching, deduplication and mutations (React Query's strengths) get decided when real data screens exist |
 | A frontend test runner (Vitest) | No frontend logic worth unit-testing yet; added when there is |
 | Docker / Docker Compose | Dropped in Session 1.3 (see Infrastructure). Affects the future Experiment Lab sandbox decision |
 | An async database stack (`asyncpg`, `AsyncSession`) | Sync SQLAlchemy is simpler and sufficient; psycopg 3 allows async later without a driver change |

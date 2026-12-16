@@ -12,9 +12,10 @@ from typing import Literal
 from pydantic import SecretStr, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
-# Resolve .env relative to this file, so it is found no matter which
-# directory the server is started from.
-ENV_FILE = Path(__file__).resolve().parent.parent / ".env"
+# Resolve backend/.env relative to this file (backend/app/core/config.py), so it
+# is found no matter which directory the server is started from.
+BACKEND_DIR = Path(__file__).resolve().parents[2]
+ENV_FILE = BACKEND_DIR / ".env"
 
 
 class Settings(BaseSettings):

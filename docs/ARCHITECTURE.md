@@ -1,6 +1,6 @@
 # Axiom — Architecture
 
-> **Status (Session 1.3):** the frontend, backend and database foundation are **built and verified**. The browser calls the API through CORS; the API connects to PostgreSQL 16 + pgvector through SQLAlchemy; Alembic manages the schema. **No application tables exist yet.** They are designed together with the Research Workspace and Research Library modules. Everything marked *planned* or **Open decision** is not built.
+> **Status (Session 1.4):** the frontend, backend and database foundation are **built and verified**, and both apps are organized for the ten modules: a layered backend under `/api/v1`, and a routed frontend with placeholder pages for every module. The browser calls the API through CORS; the API connects to PostgreSQL 16 + pgvector through SQLAlchemy; Alembic manages the schema. **No application tables exist yet.** They are designed together with the Research Workspace and Research Library modules. Everything marked *planned* or **Open decision** is not built.
 
 ---
 
@@ -32,35 +32,53 @@ Axiom is a **monorepo** with two applications and one database:
 
 ```
 axiom/
-├── frontend/                  # React + TypeScript + Vite app (pnpm)
-│   ├── index.html             # The single HTML page; loads src/main.tsx
-│   ├── vite.config.ts         # Vite config: React plugin, port 5173 (strict)
-│   ├── .env.example           # Documents VITE_API_BASE_URL (copy to .env)
+├── frontend/                       # React + TypeScript + Vite app (pnpm)
+│   ├── index.html                  # The single HTML page; loads src/main.tsx
+│   ├── vite.config.ts              # Vite config: React plugin, port 5173 (strict)
+│   ├── .env.example                # Documents VITE_API_BASE_URL (copy to .env)
 │   └── src/
-│       ├── main.tsx           # Entry point: mounts <App /> into #root
-│       ├── App.tsx            # Initial Axiom page; shows backend health
-│       ├── lib/api.ts         # fetch wrapper; the only place that knows the API URL
-│       ├── vite-env.d.ts      # Types for import.meta.env
-│       └── index.css          # Placeholder styles (replaced by the design system)
-├── backend/                   # FastAPI app (uv)
-│   ├── pyproject.toml         # Project metadata, dependencies, pytest + Alembic config
-│   ├── .python-version        # Pins Python 3.14
-│   ├── .env.example           # Documents APP_ENV, CORS_ORIGINS, DATABASE_URL
-│   ├── alembic.ini            # Alembic logging config (no database URL: it's a secret)
+│       ├── main.tsx                # Entry point: mounts <App /> into #root
+│       ├── app/                    # App-wide wiring
+│       │   ├── App.tsx             #   <RouterProvider />
+│       │   ├── router.tsx          #   route table (generated from modules.ts)
+│       │   └── modules.ts          #   module registry: the ten modules, defined once
+│       ├── layouts/AppLayout.tsx   # Shell: sidebar navigation + <Outlet /> + system status
+│       ├── pages/                  # Route-level screens: Dashboard, ModulePage (placeholder), NotFound, Error
+│       ├── features/               # One folder per product capability (UI + its API calls)
+│       │   └── system-status/      #   api.ts (typed endpoints), SystemStatus.tsx
+│       ├── components/             # Shared presentational UI (PageHeader)
+│       ├── hooks/                  # Shared React hooks (useApiQuery, useDocumentTitle)
+│       ├── lib/api-client.ts       # The ONLY place that knows the API base URL; ApiError
+│       ├── types/                  # Shared TypeScript types (ModuleDefinition)
+│       ├── vite-env.d.ts           # Types for import.meta.env
+│       └── index.css               # Placeholder structural styles (replaced by the design system)
+├── backend/                        # FastAPI app (uv)
+│   ├── pyproject.toml              # Project metadata, dependencies, pytest + Alembic config
+│   ├── .python-version             # Pins Python 3.14
+│   ├── .env.example                # Documents APP_ENV, CORS_ORIGINS, DATABASE_URL
+│   ├── alembic.ini                 # Alembic logging config (no database URL: it's a secret)
 │   ├── app/
-│   │   ├── main.py            # Entry point: create_app(), CORS, routers
-│   │   ├── config.py          # Settings (pydantic-settings) from env / .env
-│   │   ├── db.py              # Engine, session factory, Base, get_db dependency
-│   │   └── routers/health.py  # GET /api/health, GET /api/health/db
-│   ├── migrations/            # Alembic: env.py + versions/ (one file per schema change)
-│   └── tests/                 # test_health.py, test_db.py
+│   │   ├── main.py                 # Entry point: create_app(): settings → CORS → api_router
+│   │   ├── core/config.py          # Settings (pydantic-settings) from env / .env
+│   │   ├── db/base.py              # Base (declarative) + constraint naming convention
+│   │   ├── db/session.py           # engine (pool), SessionLocal, get_db dependency
+│   │   ├── api/router.py           # api_router: mounts every route module under /api/v1
+│   │   ├── api/deps.py             # Shared dependency aliases: DbSession, SettingsDep
+│   │   ├── api/routes/health.py    # GET /api/v1/health, GET /api/v1/health/db
+│   │   ├── schemas/health.py       # Pydantic request/response models (the API contract)
+│   │   ├── services/health.py      # Logic (database status); knows nothing about HTTP
+│   │   └── models/__init__.py      # ORM table classes (none yet); imported by Alembic
+│   ├── migrations/                 # Alembic: env.py + versions/ (one file per schema change)
+│   └── tests/                      # Mirrors app/: api/, services/, test_config.py, test_db_session.py
+│       ├── conftest.py             #   `client` fixture + @pytest.mark.db (auto-skip if no DB)
+│       └── fakes.py                #   test doubles (BrokenSession)
 ├── scripts/
-│   └── db.ps1                 # Local PostgreSQL: init / start / stop / status / psql
-├── docs/                      # Product overview, architecture, tech stack (+ local-only notes)
-├── .pgdata/                   # Local PostgreSQL data (git-ignored, created by db.ps1 init)
-├── README.md                  # Entry point for humans
+│   └── db.ps1                      # Local PostgreSQL: init / start / stop / status / psql
+├── docs/                           # Product overview, architecture, tech stack (+ local-only notes)
+├── .pgdata/                        # Local PostgreSQL data (git-ignored, created by db.ps1 init)
+├── README.md                       # Entry point for humans
 ├── .gitignore
-└── .gitattributes             # Line-ending normalization
+└── .gitattributes                  # Line-ending normalization
 ```
 
 The frontend and backend are **independent projects** in one repository. Each has its own package manager and lockfile; they communicate only over HTTP.
@@ -69,55 +87,59 @@ The frontend and backend are **independent projects** in one repository. Each ha
 
 | From → To | Mechanism | Notes |
 |---|---|---|
-| Browser → Frontend | Vite dev server (dev) / static files (prod) | Hot module reload in development |
-| Frontend → Backend | HTTP + JSON under `/api/...`, **cross-origin** with **CORS** | The browser calls `VITE_API_BASE_URL` (`http://localhost:8000`) directly; the backend allow-lists the frontend origin |
-| Backend → Database | SQLAlchemy 2.1 over **psycopg 3**, pooled connections | One session per request via `Depends(get_db)`; schema changes only through **Alembic migrations** |
-| Contract | FastAPI generates an **OpenAPI** schema from Pydantic models | Served at `/openapi.json`, with interactive docs at `/docs` (disabled when `APP_ENV=production`). The frontend can later generate TypeScript types from it (**proposal**) |
+| Browser → Frontend | Vite dev server (dev) / static files (prod) | Hot module reload in development. **Routing happens in the browser** (React Router), so navigating between pages doesn't contact any server |
+| Frontend → Backend | HTTP + JSON under **`/api/v1/...`**, **cross-origin** with **CORS** | Every call goes through `lib/api-client.ts` → `VITE_API_BASE_URL` + `/api/v1`; the backend allow-lists the frontend origin |
+| Backend → Database | SQLAlchemy 2.1 over **psycopg 3**, pooled connections | One session per request via `DbSession` (`Depends(get_db)`); schema changes only through **Alembic migrations** |
+| Contract | FastAPI generates an **OpenAPI** schema from the Pydantic schemas | Served at `/api/v1/openapi.json`, with interactive docs at `/docs` (both disabled when `APP_ENV=production`). Frontend types in `features/*/api.ts` mirror `app/schemas/*` by hand for now; generating them from OpenAPI is a **proposal** |
 
 **Decision (Session 1.2): CORS instead of a dev proxy.** Session 1.1 floated proxying `/api` through Vite. We chose explicit CORS with an environment-configured API URL instead, because it matches production (where the frontend and API are usually served from different origins), so cross-origin problems show up in development rather than after deployment.
 
+**Decision (Session 1.4): versioned API.** All endpoints live under `/api/v1`. A breaking change later gets an `/api/v2` router alongside v1, so existing clients keep working. The unversioned `/api/health` from Session 1.2 was removed (it returns 404); it had no consumers outside this repo.
+
 Streaming responses (for example, AI answers appearing token by token) will likely use **Server-Sent Events** from FastAPI. This will be decided when the first AI feature is built.
 
-### 3.1 A request, end to end (the health check)
+### 3.1 The request lifecycle (`GET /api/v1/health/db`, end to end)
 
 ```
-1. Browser loads http://localhost:5173          → Vite serves index.html + compiled src/*.tsx
-2. React renders <App/>; useEffect runs          → getHealth() in src/lib/api.ts
-3. fetch("http://localhost:8000/api/health")     → browser adds header  Origin: http://localhost:5173
-4. uvicorn receives the request                  → FastAPI: CORSMiddleware → health router
-5. health() returns a HealthResponse             → serialized to JSON, validated by Pydantic
-6. CORSMiddleware adds                           → Access-Control-Allow-Origin: http://localhost:5173
-7. Browser checks that header matches the page's origin → hands the JSON to JavaScript
-8. React stores it in state and re-renders       → "Backend connected · axiom-backend v0.1.0 · development"
+BROWSER
+ 1. User opens /library            → React Router matches the "library" child route; AppLayout renders
+                                     the sidebar, <Outlet/> renders ModulePage. (No server involved.)
+ 2. SystemStatus mounts            → useApiQuery(getDatabaseHealth) starts in an effect
+ 3. features/system-status/api.ts  → apiRequest('/health/db')
+ 4. lib/api-client.ts              → fetch(VITE_API_BASE_URL + '/api/v1' + '/health/db'), with a 15 s timeout;
+                                     the browser adds  Origin: http://localhost:5173
+BACKEND
+ 5. uvicorn                        → hands the request to the FastAPI app
+ 6. CORSMiddleware                 → origin allowed? remember to add Access-Control-Allow-Origin
+ 7. api_router (/api/v1)           → health.router (/health) → database_health() for GET /db
+ 8. Dependencies                   → DbSession: get_db() opens a Session
+ 9. Route handler                  → calls services.health.get_database_status(db)
+10. Service                        → runs SQL through the session (connection borrowed from the pool)
+11. Route handler                  → builds DatabaseHealthResponse; FastAPI validates it against the schema → JSON
+                                     (on SQLAlchemyError: logs details, raises HTTPException 503 "Database unavailable")
+12. get_db() finally               → session.close(): connection back to the pool
+13. CORSMiddleware                 → adds Access-Control-Allow-Origin
+BROWSER
+14. Browser CORS check passes      → api-client: response.ok? parse JSON : throw ApiError(status, detail)
+15. useApiQuery                    → state = success | error; React re-renders the status row
 ```
 
-If step 6's header is missing or doesn't match, the browser blocks step 7: the server *did* respond, but the page's JavaScript only sees a generic network error. This was verified in Session 1.2 by restarting the backend with a different allowed origin.
+If the CORS header is missing (step 13) or no response arrives at all, `fetch` rejects with no details, and the client raises `ApiError` with `status: 0` ("Could not reach the Axiom API"). All three outcomes were verified in a real browser: success; database down → "error 503 · Database unavailable"; backend down → "unreachable".
 
-`GET` with only an `Accept` header is a CORS **"simple request"**, so it is sent directly. Requests with `Content-Type: application/json` (future POSTs) first trigger an `OPTIONS` **preflight**, which the middleware also answers.
+`GET` with only an `Accept` header is a CORS **"simple request"**, so it is sent directly. Requests with `Content-Type: application/json` (future POSTs, which `apiRequest` supports) first trigger an `OPTIONS` **preflight**, which the middleware also answers.
 
-### 3.2 A request that uses the database (`GET /api/health/db`)
+`/api/v1/health` (liveness) never touches the database, so it keeps answering when Postgres is down. `/api/v1/health/db` (readiness) returns **503** in that case. Full error details go to the server log only (verified to contain no credentials).
 
-```
-1. FastAPI sees  db: Session = Depends(get_db)   → calls get_db(), which creates SessionLocal()
-2. The route runs  db.execute(text("SELECT ..."))   → the session checks out a connection from the pool
-                                                    (pre-ping: a dead connection is replaced transparently)
-3. psycopg sends the SQL to PostgreSQL; rows come back
-4. The route returns; FastAPI resumes get_db()   → finally: session.close()
-                                                    → uncommitted work rolled back, connection back to the pool
-```
-
-`/api/health` (liveness) never touches the database, so it keeps answering when Postgres is down. `/api/health/db` (readiness) returns **503 "Database unavailable"** in that case. Full error details go to the server log only (verified to contain no credentials).
-
-### 3.3 Configuration and environment variables
+### 3.2 Configuration and environment variables
 
 | Where | Variable | Default / example | Notes |
 |---|---|---|---|
-| `frontend/.env` | `VITE_API_BASE_URL` | `http://localhost:8000` | Read at **build time** and embedded in the public JS bundle, so it must **never hold a secret** |
+| `frontend/.env` | `VITE_API_BASE_URL` | `http://localhost:8000` | Origin only (the client adds `/api/v1`). Read at **build time** and embedded in the public JS bundle, so it must **never hold a secret** |
 | `backend/.env` | `APP_ENV` | `development` | One of `development`, `test`, `production`; validated at startup |
 | `backend/.env` | `CORS_ORIGINS` | `http://localhost:5173` | Comma-separated; `*` and malformed origins are rejected at startup |
 | `backend/.env` | `DATABASE_URL` | `postgresql+psycopg://axiom:…@localhost:5432/axiom` | **Required; a secret.** Held as `SecretStr` (masked in logs and reprs). Must use the `postgresql+psycopg://` scheme. Also read by `scripts/db.ps1` |
 
-The `.env` files are git-ignored; `.env.example` files are committed and document every variable. The backend resolves `.env` relative to its own code, and real environment variables override `.env` values. `DATABASE_URL` is the **single source of truth** for database credentials: the app, Alembic, and the local database script all read it.
+All configuration is centralized in `app/core/config.py` (`Settings`, cached by `get_settings()`). The `.env` files are git-ignored; `.env.example` files are committed and document every variable. The backend resolves `backend/.env` relative to its own code, and real environment variables override `.env` values. `DATABASE_URL` is the **single source of truth** for database credentials: the app, Alembic, and the local database script all read it.
 
 | Process | Command | Port |
 |---|---|---|
@@ -125,27 +147,103 @@ The `.env` files are git-ignored; `.env.example` files are committed and documen
 | Backend | `uv run uvicorn app.main:app --reload --port 8000` (in `backend/`) | 8000 |
 | Frontend | `pnpm dev` (in `frontend/`) | 5173 (strict: fails if busy, so the CORS origin always matches) |
 
-## 4. Backend layering
+## 4. Backend architecture
 
-A deliberately simple layering, organized by module:
+### 4.1 Layers
 
 ```
-HTTP route (FastAPI router)   → parses and validates the request (Pydantic), handles auth
-  └─ service function          → business logic for a module            (planned)
-       └─ data access (SQLAlchemy session + ORM models)                  (session built; models planned)
+api/routes/<area>.py   HTTP: path, method, status codes, which schemas go in and out. Thin.
+      │  receives dependencies (DbSession, SettingsDep) from api/deps.py
+      ▼
+services/<area>.py     Logic: what the application does. Takes a Session, returns plain data,
+      │                raises domain or database errors. No FastAPI imports, no HTTP status codes.
+      ▼
+models/<area>.py       ORM classes = tables (inherit db.base.Base). Used by services through the Session.
+
+schemas/<area>.py      Pydantic models = the API contract (request bodies, responses, errors).
+                       Used by routes. Deliberately separate from models.
 ```
 
-**Built so far:**
-- `app/main.py` defines `create_app()`, which builds the app: settings → CORS middleware → routers (mounted under `/api`). The module-level `app = create_app()` is what uvicorn imports.
-- `app/routers/` holds one file per area. Today that's `health.py`; each of the ten modules will add its own router.
-- `app/config.py` defines `Settings`, injected into routes with FastAPI's built-in `Depends(get_settings)`. Injection makes settings easy to override in tests.
-- `app/db.py` is the **only** module that knows how to connect. Routes never build connections; they receive a session through `Depends(get_db)`, which tests can override (`app.dependency_overrides`).
+| Package | Responsibility | Depends on |
+|---|---|---|
+| `core/` | Settings, loaded and validated once | nothing in `app` |
+| `db/` | `Base`, engine, `SessionLocal`, `get_db` | `core` |
+| `models/` | Tables | `db.base` |
+| `schemas/` | Request/response shapes | nothing in `app` |
+| `services/` | Business logic | `db`, `models` (never `api`) |
+| `api/` | Routing, dependencies, HTTP translation | `services`, `schemas`, `core`, `db` |
+
+Imports flow **downward only**: `api → services → models → db → core`. That keeps services reusable from places other than HTTP (background jobs, agents, scripts, tests), which matters for AI Research Agents later.
+
+**Models vs schemas.** A *model* describes how data is **stored** (table, columns, keys, relationships). A *schema* describes what goes **over the wire** (which fields a client may send or will receive). They often look similar but change for different reasons, and they must stay separate. Examples: a user model has `password_hash` and the response schema must not; a "create paper" request has no `id` yet; a response may combine fields from several tables.
+
+**Deviations from the suggested layout (deliberate):**
+- **No `handlers/` layer.** In FastAPI the route function *is* the request handler; another layer would only pass calls through. Routes stay thin and delegate to services instead.
+- **No `utils/` yet.** Created when there is real shared helper code, so it doesn't become a junk drawer.
+
+### 4.2 Router registration
+
+`app/api/router.py` is the single place routes are mounted: `api_router = APIRouter(prefix="/api/v1")`, then one `include_router(...)` per area. Each area's router sets its own sub-prefix and OpenAPI tag (`APIRouter(prefix="/health", tags=["health"])`). `main.py` includes only `api_router`.
+
+### 4.3 Adding a module's backend (the pattern)
+
+```
+1. app/models/library.py         ORM tables          → import in app/models/__init__.py
+2. uv run alembic revision --autogenerate -m "..."   → review → upgrade head
+3. app/schemas/library.py        request/response models
+4. app/services/library.py       functions taking (db: Session, ...)
+5. app/api/routes/library.py     router = APIRouter(prefix="/library", tags=["library"])
+6. app/api/router.py             api_router.include_router(library.router)
+7. tests/services/…, tests/api/… service tests (no HTTP) + route tests (TestClient)
+```
 
 There's no repository pattern, dependency-injection framework, or microservices until a real need appears.
 
-## 5. Database
+## 5. Frontend architecture
 
-### 5.1 Local PostgreSQL
+### 5.1 Folders and their rules
+
+| Folder | Contains | Rule |
+|---|---|---|
+| `app/` | `App.tsx`, `router.tsx`, `modules.ts` | App-wide wiring only |
+| `layouts/` | `AppLayout` | Page frames that wrap routes via `<Outlet />` |
+| `pages/` | One component per route | Composes features and components; little logic of its own |
+| `features/<name>/` | A capability's UI, hooks and **typed API calls** | Self-contained; may use `components/`, `hooks/`, `lib/`, `types/` |
+| `components/` | Shared presentational UI | No data fetching, no feature knowledge |
+| `hooks/` | Shared hooks (`useApiQuery`, `useDocumentTitle`) | Generic; not tied to one feature |
+| `lib/` | `api-client.ts` | Framework-agnostic infrastructure |
+| `types/` | Shared types (`ModuleDefinition`) | Types used across features |
+
+Dependencies point inward: `pages → features → components/hooks/lib/types`. Features don't import from other features (shared code moves down to `components/`, `hooks/` or `lib/`).
+
+### 5.2 Routing
+
+- **Library:** React Router 8 (`createBrowserRouter` + `RouterProvider`), using the History API, so URLs are clean (`/library`, not `/#/library`).
+- **Route table** (`app/router.tsx`): one root route renders `AppLayout`; its children are `/` (Dashboard), one route per module generated from `MODULES`, and `*` (NotFound). `errorElement` catches rendering errors.
+- **Module registry** (`app/modules.ts`): the ten modules (id, number, name, path, summary) defined once. The routes, sidebar navigation and dashboard index are all generated from it.
+- **Placeholders:** all ten module routes currently render the shared `ModulePage`. When a module is built, its route points at `features/<module>/…Page` instead.
+- Verified in headless Edge: all 11 routes plus an unknown path render the right heading, active nav item and document title.
+
+### 5.3 API client (`lib/api-client.ts`)
+
+- `apiRequest<T>(path, { method, body, signal, timeoutMs })` is the only `fetch` call in the app. It builds the URL as `VITE_API_BASE_URL` + `/api/v1` + `path`, sends and parses JSON, and applies a 15 s timeout combined with the caller's abort signal.
+- Failures throw `ApiError` with `status` (the HTTP code, or **0** when no response arrived: backend down, CORS-blocked, offline, or timeout) and a message taken from FastAPI's `{"detail": ...}` when present.
+- Features wrap it in typed endpoint functions (`features/system-status/api.ts`); components use them through `useApiQuery`, which tracks `loading | success | error` and cancels on unmount.
+- A scan confirms that no file outside `api-client.ts` contains a URL or `/api/` path.
+
+### 5.4 Adding a module's frontend (the pattern)
+
+```
+1. features/library/api.ts        typed endpoint functions (mirror app/schemas/library.py)
+2. features/library/LibraryPage.tsx (+ components, hooks)
+3. app/router.tsx                 point the module's route at LibraryPage instead of ModulePage
+```
+
+The registry entry, URL and navigation already exist.
+
+## 6. Database
+
+### 6.1 Local PostgreSQL
 
 **Decision (Session 1.3): no Docker.** Docker Desktop can't run on this machine (WSL2 reports that virtualization isn't available), and the user chose not to use Docker for this project. PostgreSQL instead runs **natively** from an isolated **conda-forge** environment:
 
@@ -163,7 +261,7 @@ The application only knows `DATABASE_URL`. Moving to a hosted PostgreSQL (or Doc
 
 *Dev-only simplification:* the app connects as the cluster superuser that `initdb` created. That's fine locally, but in production the app will use a least-privilege role, and extension creation will be a separate admin step.
 
-### 5.2 Engine, sessions and pooling (`app/db.py`)
+### 6.2 Engine, sessions and pooling (`app/db/session.py`, `app/db/base.py`)
 
 | Object | Lifetime | Role |
 |---|---|---|
@@ -177,9 +275,9 @@ The application only knows `DATABASE_URL`. Moving to a hosted PostgreSQL (or Doc
 
 Measured locally: first connection ≈ 46 ms, pooled connection ≈ 0.5 ms.
 
-### 5.3 Migrations (Alembic)
+### 6.3 Migrations (Alembic)
 
-Configuration lives in `backend/pyproject.toml` (`[tool.alembic]`), plus `alembic.ini` for logging only. `migrations/env.py` reads `DATABASE_URL` from the app settings and compares against `app.db.Base.metadata`.
+Configuration lives in `backend/pyproject.toml` (`[tool.alembic]`), plus `alembic.ini` for logging only. `migrations/env.py` reads `DATABASE_URL` from the app settings, imports `app.models` (so every model registers), and compares against `app.db.base.Base.metadata`.
 
 | Revision | Description |
 |---|---|
@@ -187,7 +285,7 @@ Configuration lives in `backend/pyproject.toml` (`[tool.alembic]`), plus `alembi
 
 **Workflow for every future schema change** (all from `backend/`):
 
-1. Change or add ORM models in the module's code (and import the model module in `migrations/env.py`).
+1. Change or add ORM models in `app/models/` (and import new model modules in `app/models/__init__.py`).
 2. `uv run alembic revision --autogenerate -m "add papers table"` drafts a migration by diffing the models against the live database.
 3. **Read and edit the generated file.** Autogenerate misses some things (renames look like drop + add, extensions, data migrations, some server defaults).
 4. `uv run alembic upgrade head --sql` previews the exact SQL, if useful.
@@ -196,7 +294,7 @@ Configuration lives in `backend/pyproject.toml` (`[tool.alembic]`), plus `alembi
 
 Rules: never edit a migration that has been applied on a shared database (add a new one instead); never change the schema by hand; one logical change per migration.
 
-### 5.4 pgvector and semantic retrieval (planned)
+### 6.4 pgvector and semantic retrieval (planned)
 
 pgvector adds a `vector(n)` column type, distance operators (`<->` L2, `<=>` cosine, `<#>` negative inner product), and approximate-nearest-neighbour indexes (**HNSW**, IVFFlat). It's enabled and smoke-tested (cosine and L2 distances return correct values); **no embedding columns, generation, or retrieval exist yet.**
 
@@ -212,12 +310,12 @@ Query (Discovery, Reader Q&A, Intelligence, Gap, Agents):
 
 Keeping vectors in Postgres means one transaction covers both a paper's metadata and its embeddings, filters and similarity combine in one query, and there's one system to back up. The embedding model (and so the dimension `n`), chunking strategy, and index type are decided with the Library and Discovery modules.
 
-## 6. Security baseline (applies from the first line of code)
+## 7. Security baseline (applies from the first line of code)
 
 - Secrets are never committed; they live in `.env` files (git-ignored), with a committed `.env.example`.
 - **Frontend env vars are public.** Anything prefixed `VITE_` is compiled into the browser bundle, so secrets live only in `backend/.env`.
 - CORS uses an explicit origin allow-list (no `*`), and `allow_credentials` stays off until authentication is designed.
-- API docs (`/docs`, `/openapi.json`) are disabled when `APP_ENV=production`.
+- API docs (`/docs`, `/api/v1/openapi.json`) are disabled when `APP_ENV=production`.
 - All input is validated at the API boundary (Pydantic models).
 - Database access goes through SQLAlchemy with parameterized queries, never string-built SQL.
 - `DATABASE_URL` is a `SecretStr`; database errors return a generic 503 to clients, with details only in server logs.
@@ -225,7 +323,7 @@ Keeping vectors in Postgres means one transaction covers both a paper's metadata
 - Uploaded files (PDFs) are treated as untrusted: size and type limits, and no execution.
 - Experiment Lab code execution must be **sandboxed** (designed when that module is built).
 
-## 7. Open decisions
+## 8. Open decisions
 
 These are intentionally **not** decided yet. Each will be decided, with its trade-offs explained, in the session that needs it:
 

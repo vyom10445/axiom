@@ -2,7 +2,7 @@
 
 **An AI-powered research and experimentation platform.** Discover literature, read it deeply, map a field, find open problems, visualize ideas, run experiments, and delegate multi-step research to AI agents, all in one connected workspace.
 
-> **Status:** Phase 1 · Session 1.3. The frontend (React + Vite), backend (FastAPI) and database foundation (PostgreSQL 16 + pgvector, SQLAlchemy, Alembic) are set up and verified. Product features and data models have not been built yet.
+> **Status:** Phase 1 · Session 1.4. The frontend (React + Vite + React Router), backend (FastAPI, versioned `/api/v1`) and database foundation (PostgreSQL 16 + pgvector, SQLAlchemy, Alembic) are set up and verified. All ten modules have routes and placeholder pages. Product features and data models have not been built yet.
 
 ## Modules
 
@@ -59,7 +59,7 @@ uv run alembic upgrade head      # apply database migrations
 uv run uvicorn app.main:app --reload --port 8000
 ```
 
-Check <http://localhost:8000/api/health> (API) and <http://localhost:8000/api/health/db> (database + pgvector). Interactive API docs are at <http://localhost:8000/docs>.
+Check <http://localhost:8000/api/v1/health> (API) and <http://localhost:8000/api/v1/health/db> (database + pgvector). Interactive API docs are at <http://localhost:8000/docs>.
 
 **3. Frontend** (terminal 2):
 
@@ -70,7 +70,7 @@ pnpm install
 pnpm dev
 ```
 
-Open <http://localhost:5173>. The page should show **Backend connected**.
+Open <http://localhost:5173>. You'll see the dashboard and a sidebar with all ten modules; the status block at the bottom of the sidebar should show the **API** and **Database** as connected.
 
 ## Common commands
 
