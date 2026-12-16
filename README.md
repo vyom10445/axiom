@@ -2,7 +2,7 @@
 
 **An AI-powered research and experimentation platform.** Discover literature, read it deeply, map a field, find open problems, visualize ideas, run experiments, and delegate multi-step research to AI agents, all in one connected workspace.
 
-> **Status:** Phase 1 · Session 1.2. The frontend (React + Vite) and backend (FastAPI) are initialized and communicate through a health check. Product features have not been built yet.
+> **Status:** Phase 1 · Session 1.3. The frontend (React + Vite), backend (FastAPI) and database foundation (PostgreSQL 16 + pgvector, SQLAlchemy, Alembic) are set up and verified. Product features and data models have not been built yet.
 
 ## Modules
 
@@ -24,7 +24,8 @@ See [docs/PRODUCT_OVERVIEW.md](docs/PRODUCT_OVERVIEW.md) for the full vision.
 ```
 axiom/
 ├── frontend/   React + TypeScript + Vite (pnpm)
-├── backend/    Python + FastAPI (uv)
+├── backend/    Python + FastAPI + SQLAlchemy + Alembic (uv)
+├── scripts/    db.ps1: manage the local PostgreSQL
 └── docs/       Product overview, architecture, tech stack
 ```
 
@@ -33,22 +34,34 @@ axiom/
 - Node.js 24+ and pnpm
 - uv (it uses the Python version pinned in `backend/.python-version`)
 - Git
-- Docker Desktop, needed once the database is added
+- Anaconda or Miniconda, used only to provide PostgreSQL 16 + pgvector in an isolated environment. One-time setup:
+  ```bash
+  conda create -n axiom-pg -c conda-forge --override-channels postgresql pgvector
+  ```
+  The project doesn't use Docker.
 
 ## Getting started
 
-**1. Backend** (terminal 1):
+**1. Configure and start the database** (PowerShell, from the repo root):
+
+```powershell
+cp backend/.env.example backend/.env    # first time only. Then set a strong password in DATABASE_URL
+.\scripts\db.ps1 init                    # first time only: creates .pgdata/, the role and the database, and starts it
+.\scripts\db.ps1 start                   # on later days
+```
+
+**2. Backend** (terminal 1):
 
 ```bash
 cd backend
-cp .env.example .env        # first time only
-uv sync                     # install dependencies into backend/.venv
+uv sync                          # install dependencies into backend/.venv
+uv run alembic upgrade head      # apply database migrations
 uv run uvicorn app.main:app --reload --port 8000
 ```
 
-Check it at <http://localhost:8000/api/health>. Interactive API docs are at <http://localhost:8000/docs>.
+Check <http://localhost:8000/api/health> (API) and <http://localhost:8000/api/health/db> (database + pgvector). Interactive API docs are at <http://localhost:8000/docs>.
 
-**2. Frontend** (terminal 2):
+**3. Frontend** (terminal 2):
 
 ```bash
 cd frontend
@@ -63,7 +76,10 @@ Open <http://localhost:5173>. The page should show **Backend connected**.
 
 | Where | Command | Does |
 |---|---|---|
-| `backend/` | `uv run pytest` | Run backend tests |
+| `backend/` | `uv run pytest` | Run backend tests (database tests skip if Postgres isn't running) |
+| `backend/` | `uv run alembic upgrade head` | Apply pending migrations |
+| `backend/` | `uv run alembic revision --autogenerate -m "..."` | Draft a migration from model changes (always review it) |
+| repo root | `.\scripts\db.ps1 start` / `stop` / `status` / `psql` | Manage the local database |
 | `frontend/` | `pnpm lint` | Lint with oxlint |
 | `frontend/` | `pnpm build` | Type-check (`tsc -b`) and build for production into `dist/` |
 

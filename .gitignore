@@ -32,6 +32,9 @@ build/
 .coverage
 htmlcov/
 
+# --- Local PostgreSQL data directory (scripts/db.ps1) ---
+.pgdata/
+
 # --- Test & coverage output ---
 coverage/
 

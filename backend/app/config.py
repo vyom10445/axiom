@@ -9,7 +9,7 @@ from functools import lru_cache
 from pathlib import Path
 from typing import Literal
 
-from pydantic import field_validator
+from pydantic import SecretStr, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 # Resolve .env relative to this file, so it is found no matter which
@@ -24,6 +24,18 @@ class Settings(BaseSettings):
 
     # Comma-separated list of browser origins allowed to call the API (CORS).
     cors_origins: str = "http://localhost:5173"
+
+    # SQLAlchemy URL, e.g. postgresql+psycopg://user:password@localhost:5432/axiom
+    # Required, with no default. SecretStr keeps the password out of logs and
+    # tracebacks: printing the settings shows '**********'.
+    database_url: SecretStr
+
+    @field_validator("database_url")
+    @classmethod
+    def validate_database_url(cls, value: SecretStr) -> SecretStr:
+        if not value.get_secret_value().startswith("postgresql+psycopg://"):
+            raise ValueError("DATABASE_URL must start with 'postgresql+psycopg://' (PostgreSQL via the psycopg 3 driver).")
+        return value
 
     @field_validator("cors_origins")
     @classmethod

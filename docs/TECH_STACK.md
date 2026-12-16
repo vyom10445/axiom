@@ -1,6 +1,6 @@
 # Axiom — Technology Stack
 
-> **Status (Session 1.2):** frontend and backend are initialized. Tailwind CSS, shadcn/ui, PostgreSQL, pgvector, SQLAlchemy, Alembic and Docker Compose are **chosen but not installed yet**. Tool versions were verified on the development machine on 2026-12-16.
+> **Status (Session 1.3):** frontend, backend and database foundation are in place. Tailwind CSS and shadcn/ui are **chosen but not installed yet**. **Docker is no longer part of the stack** (see Infrastructure). Tool versions were verified on the development machine on 2026-12-16.
 
 ## Development environment
 
@@ -14,7 +14,8 @@
 | pnpm | 12.29.0 | Frontend package manager |
 | Python | 3.14.5 (python.org, used by the project) · 3.13.9 (Anaconda, on PATH, not used) | See note below |
 | uv | 0.13.16 | Python package and project manager |
-| Docker | 29.10.2, Compose v5.8.1 | Local infrastructure (engine must be running) |
+| Anaconda / conda | 25.11.1 | Provides the isolated `axiom-pg` environment that holds PostgreSQL + pgvector (nothing else of Anaconda is used) |
+
 
 **Python note:** the backend is pinned to **Python 3.14** in `backend/.python-version`, and uv runs it from a project virtual environment (`backend/.venv`). Session 1.1 had proposed 3.13, but on this machine the only 3.13 is Anaconda's base interpreter, and building on it invites package conflicts. The python.org 3.14.5 build is clean, has been out for over a year, and is well supported. The system `python` on PATH (Anaconda) is never used for the project.
 
@@ -54,26 +55,38 @@ Managed with **uv**; exact versions are locked in `backend/uv.lock`.
 
 Notable transitive dependencies (pulled in automatically): `pydantic` (validation), `starlette` (the toolkit FastAPI is built on), `python-dotenv` (reads `.env`), `opentelemetry-api` (a small tracing interface that recent FastAPI depends on; unused by us so far).
 
+### Added in Session 1.3 (database)
+
+| Package | Version | Kind | Purpose / why |
+|---|---|---|---|
+| `sqlalchemy` | 2.1 | runtime | ORM and SQL toolkit: engine, connection pool, sessions, declarative models. Mature, explicit, and supports pgvector types. Used **synchronously** (see ARCHITECTURE §5.2) |
+| `psycopg[binary]` | 3.3 | runtime | PostgreSQL driver (psycopg 3). Modern successor to psycopg2, supports sync and async; `[binary]` ships a prebuilt libpq, so no C compiler is needed on Windows |
+| `alembic` | 1.20 | runtime | Schema migrations for SQLAlchemy; configured in `pyproject.toml` (`[tool.alembic]`) |
+
+Transitive: `mako` (Alembic's migration-file templates), `tzdata`. `greenlet` is **not** installed: SQLAlchemy 2.1 only needs it for async.
+
 ## Backend: planned
 
-| Technology | Purpose | Why |
+| Package | When | Why |
 |---|---|---|
-| **SQLAlchemy** | ORM / SQL toolkit | Mature, explicit, supports async and pgvector types |
-| **Alembic** | Schema migrations | Versioned, reviewable database changes; the standard companion to SQLAlchemy |
+| `pgvector` (Python) | When the first embedding column is created | Provides the SQLAlchemy `Vector(n)` column type. Not needed until a table uses it |
 
-## Data: planned
+## Data: installed
 
-| Technology | Purpose | Why |
-|---|---|---|
-| **PostgreSQL** | Primary database | Reliable relational store with JSON support and full-text search |
-| **pgvector** | Vector similarity search | Embeddings live next to the relational data, so there's one database to run, back up, and query |
+| Technology | Version | Purpose | Why |
+|---|---|---|---|
+| **PostgreSQL** | 16.15 (conda-forge, env `axiom-pg`) | Primary database | Reliable relational store with JSON support and full-text search. PG 16 because the Windows pgvector build targets it; supported until Nov 2028 |
+| **pgvector** | 0.8.6 (conda-forge), enabled by migration `efb9b6e456fe` | Vector similarity search | Embeddings live next to the relational data, so there's one database to run, back up, and query |
 
 ## Infrastructure
 
 | Technology | Purpose | Why |
 |---|---|---|
-| **Docker Compose** (planned) | Local services | Runs Postgres + pgvector reproducibly, with no system-wide database install |
+| **conda-forge env `axiom-pg`** | Local PostgreSQL + pgvector binaries | Prebuilt for Windows (pgvector otherwise needs a C++ toolchain), no admin rights, isolated, removable |
+| **`scripts/db.ps1`** | Local database lifecycle | `init` / `start` / `stop` / `status` / `psql`; reads credentials from `DATABASE_URL` |
 | **Git + GitHub** | Version control and hosting | Remote: `origin` → `github.com/vyom10445/axiom` |
+
+**Decision (Session 1.3): Docker and Docker Compose removed from the stack.** Docker Desktop can't start because WSL2 reports virtualization unavailable, and the user chose not to use Docker for this project. Alternatives considered: the native EnterpriseDB installer (rejected because pgvector would have to be compiled with Visual C++) and hosted Postgres (rejected as the default because it needs internet and an outside account, and sends data off-machine; it remains a drop-in option by changing `DATABASE_URL`).
 
 ## Deliberately not used (for now)
 
@@ -85,6 +98,8 @@ Notable transitive dependencies (pulled in automatically): `pydantic` (validatio
 | A state-management library (Redux, etc.) | Decided once real frontend data needs exist |
 | axios / React Query | Built-in `fetch` is enough for one request; data-fetching tooling is decided when real data screens are built |
 | A frontend test runner (Vitest) | No frontend logic worth unit-testing yet; added when there is |
+| Docker / Docker Compose | Dropped in Session 1.3 (see Infrastructure). Affects the future Experiment Lab sandbox decision |
+| An async database stack (`asyncpg`, `AsyncSession`) | Sync SQLAlchemy is simpler and sufficient; psycopg 3 allows async later without a driver change |
 | `fastapi[standard]` extras | Pulls in many packages we don't need; we install `fastapi` + `uvicorn` directly |
 
 New dependencies are added only with a stated reason, recorded here.
