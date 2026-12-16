@@ -1,0 +1,90 @@
+/* Minimal placeholder styles. The real design system (Tailwind CSS + shadcn/ui,
+   design tokens) replaces this in a later Phase 1 session. */
+
+:root {
+  --paper: #f4f1ea;
+  --ink: #1c1b19;
+  --muted: #6b665c;
+  --rule: #d8d2c4;
+  --ok: #2f6b4f;
+  --error: #9b2c2c;
+
+  color: var(--ink);
+  background: var(--paper);
+  font-family: ui-sans-serif, system-ui, 'Segoe UI', sans-serif;
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  min-height: 100vh;
+}
+
+.shell {
+  max-width: 40rem;
+  margin: 0 auto;
+  padding: 18vh 1.5rem 4rem;
+}
+
+.wordmark {
+  margin: 0;
+  font-family: ui-serif, Georgia, 'Times New Roman', serif;
+  font-size: clamp(3rem, 8vw, 4.5rem);
+  font-weight: 400;
+  letter-spacing: -0.02em;
+}
+
+.tagline {
+  margin: 0.5rem 0 0;
+  color: var(--muted);
+  font-size: 1.125rem;
+}
+
+.status {
+  margin-top: 3rem;
+  padding-top: 1rem;
+  border-top: 1px solid var(--rule);
+}
+
+.status-heading {
+  margin: 0 0 0.5rem;
+  color: var(--muted);
+  font-size: 0.75rem;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.status-line {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin: 0;
+  font-family: ui-monospace, 'Cascadia Code', Consolas, monospace;
+  font-size: 0.875rem;
+}
+
+.status-dot {
+  flex: none;
+  width: 0.5rem;
+  height: 0.5rem;
+  border-radius: 50%;
+  background: var(--muted);
+}
+
+.status-ok .status-dot {
+  background: var(--ok);
+}
+
+.status-error {
+  color: var(--error);
+}
+
+.status-error .status-dot {
+  background: var(--error);
+}
