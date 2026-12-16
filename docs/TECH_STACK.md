@@ -1,6 +1,6 @@
 # Axiom — Technology Stack
 
-> **Status (Session 1.4):** frontend, backend and database foundation are in place, with frontend routing (React Router) and a layered backend. Tailwind CSS and shadcn/ui are **chosen but not installed yet**. **Docker is no longer part of the stack** (see Infrastructure). Tool versions were verified on the development machine on 2026-12-16.
+> **Status (Session 1.5):** frontend, backend and database foundation are in place, with frontend routing, a layered backend, and the design system (Tailwind CSS 4 + shadcn/ui components, see `DESIGN_SYSTEM.md`). **Docker is no longer part of the stack** (see Infrastructure). Tool versions were verified on the development machine on 2026-12-16.
 
 ## Development environment
 
@@ -33,14 +33,39 @@ Managed with **pnpm**; exact versions are locked in `frontend/pnpm-lock.yaml`. S
 | `react-router` | 8.5 | runtime | Client-side routing (added in Session 1.4): URL → page, nested layouts (`<Outlet />`), `NavLink` active states, 404 and error routes. The standard React router; we use its data-router API (`createBrowserRouter`) without loaders for now |
 | `oxlint` | 1.98 | dev | Linter (the template's default; a fast Rust-based alternative to ESLint). Rules: React hooks, TypeScript |
 
-No other dependencies. API calls use the browser's built-in `fetch`, wrapped once in `src/lib/api-client.ts` (no axios or React Query yet).
+API calls use the browser's built-in `fetch`, wrapped once in `src/lib/api-client.ts` (no axios or React Query yet).
+
+### Added in Session 1.5 (design system)
+
+| Package | Version | Kind | Purpose / why |
+|---|---|---|---|
+| `tailwindcss` | 4.3 | dev | Utility-first styling. v4 is configured **in CSS** (`@theme` in `src/index.css`); there is no `tailwind.config.js`. Axiom's tokens replace Tailwind's default palette and scales |
+| `@tailwindcss/vite` | 4.3 | dev | Tailwind's Vite plugin: scans source files and generates only the utilities used (27 kB CSS, 8 kB gzipped) |
+| `class-variance-authority` | 0.7 | runtime | Declares component variants (`variant`, `size`) as typed data instead of hand-written conditionals. Used by shadcn components |
+| `cn` | 0.5 | runtime | Joins class names and resolves Tailwind conflicts (`px-2` + `px-4` → `px-4`) so callers can override a component's classes. shadcn's current replacement for `clsx` + `tailwind-merge` |
+| `radix-ui` | 1.8 | runtime | Unstyled, accessible behavior primitives (`Slot` for `asChild`, `Label`; later dialogs, menus, tooltips: focus trapping, keyboard handling, ARIA) under shadcn components. One package, tree-shaken |
+| `lucide-react` | 1.92 | runtime | The single icon set: consistent 24px grid and stroke, tree-shaken per icon, shadcn's default |
+| `@fontsource-variable/atkinson-hyperlegible-next` | 5.3 | runtime | Self-hosted typeface for all text. Designed so look-alike characters stay distinct, which matters for DOIs, IDs and parameters |
+| `@fontsource-variable/atkinson-hyperlegible-mono` | 5.3 | runtime | Self-hosted monospace (code, parameters, identifiers), same family |
+
+Newsreader, Instrument Sans and JetBrains Mono were installed earlier in the session and **removed** when the first visual direction was rejected (they read as Claude's own interface).
+
+**Supply-chain policy:** pnpm 12 refuses package versions published less than 24 hours ago (`minimumReleaseAge`). `lucide-react` 1.93.0 was hours old, so pnpm added an exception file (`pnpm-workspace.yaml`); we removed it and pinned 1.92.0 instead, keeping the policy exception-free.
+
+Fonts are self-hosted (bundled by Vite) rather than loaded from Google Fonts: no third-party requests from a research tool, works offline, no layout shift from a slow CDN.
+
+**shadcn/ui** is not a dependency: it's a CLI that **copies component source into our repo** (`src/components/ui/`), which we restyle and own. It's run on demand with `pnpm dlx shadcn@4.24.1 add <component>`, configured by a hand-written `components.json` (style `radix-nova`, Lucide icons, `@/` aliases). `shadcn init` was **not** used, because it rewrites `index.css` with its own theme and adds `tw-animate-css`; Axiom's tokens are written by hand instead, with shadcn-compatible names so added components pick them up.
+
+The `@/` import alias (→ `src/`) is defined in `vite.config.ts` and `tsconfig*.json` (both are needed: Vite resolves imports, TypeScript type-checks them).
 
 ## Frontend: planned
 
-| Technology | Purpose | Why |
+| Technology | When | Why |
 |---|---|---|
-| **Tailwind CSS** | Utility-first styling | Styling stays next to the markup; design tokens keep the ten modules consistent |
-| **shadcn/ui** | Component source code (built on Radix primitives) | Components are **copied into our repo** rather than installed as a black-box dependency, so we fully own and restyle them for Axiom's distinctive design |
+| `tw-animate-css` | First overlay component (dialog, menu, tooltip) | Enter/exit animations shadcn overlay components expect |
+| Chart / data-viz library and a data palette | Visual Lab and Experiment Lab | Chosen with those modules; data colors are a separate, validated palette |
+| PDF renderer (e.g. PDF.js) | Intelligent Reader | Chosen with the Reader |
+| Graph rendering library | Research Graph | Chosen with the Graph |
 
 ## Backend: installed
 
@@ -98,7 +123,9 @@ Transitive: `mako` (Alembic's migration-file templates), `tzdata`. `greenlet` is
 | Redis / Celery / message queues | No background-job requirement yet; decided when Library ingestion is built |
 | A state-management library (Redux, etc.) | Decided once real frontend data needs exist |
 | axios / React Query | `fetch` + our small `api-client.ts` and `useApiQuery` hook are enough so far. Caching, deduplication and mutations (React Query's strengths) get decided when real data screens exist |
-| A frontend test runner (Vitest) | No frontend logic worth unit-testing yet; added when there is |
+| A frontend test runner (Vitest) | No frontend logic worth unit-testing yet; added when there is. UI is verified in headless Edge (screenshots, keyboard focus and hover via the DevTools Protocol) |
+| A light theme / theme switcher | Axiom is dark by design (long sessions; the Reader's paper surface is the light area). Tokens are semantic, so a light theme can be added later by redefining them |
+| CSS-in-JS, Sass, a component library (MUI, Chakra) | Tailwind + owned shadcn source covers styling without a runtime or a theme to fight |
 | Docker / Docker Compose | Dropped in Session 1.3 (see Infrastructure). Affects the future Experiment Lab sandbox decision |
 | An async database stack (`asyncpg`, `AsyncSession`) | Sync SQLAlchemy is simpler and sufficient; psycopg 3 allows async later without a driver change |
 | `fastapi[standard]` extras | Pulls in many packages we don't need; we install `fastapi` + `uvicorn` directly |

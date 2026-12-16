@@ -2,7 +2,7 @@
 
 **An AI-powered research and experimentation platform.** Discover literature, read it deeply, map a field, find open problems, visualize ideas, run experiments, and delegate multi-step research to AI agents, all in one connected workspace.
 
-> **Status:** Phase 1 · Session 1.4. The frontend (React + Vite + React Router), backend (FastAPI, versioned `/api/v1`) and database foundation (PostgreSQL 16 + pgvector, SQLAlchemy, Alembic) are set up and verified. All ten modules have routes and placeholder pages. Product features and data models have not been built yet.
+> **Status:** Phase 1 · Session 1.5. The frontend (React + Vite + React Router, styled with Tailwind CSS and an Axiom design system), backend (FastAPI, versioned `/api/v1`) and database foundation (PostgreSQL 16 + pgvector, SQLAlchemy, Alembic) are set up and verified. All ten modules have routes and placeholder pages. Product features and data models have not been built yet.
 
 ## Modules
 

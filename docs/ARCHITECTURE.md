@@ -206,23 +206,25 @@ There's no repository pattern, dependency-injection framework, or microservices 
 | Folder | Contains | Rule |
 |---|---|---|
 | `app/` | `App.tsx`, `router.tsx`, `modules.ts` | App-wide wiring only |
-| `layouts/` | `AppLayout` | Page frames that wrap routes via `<Outlet />` |
+| `layouts/` | `AppLayout` (navigation frame), `DocumentLayout` (an archetype) | Page frames; the shell wraps routes via `<Outlet />`, each page picks its archetype |
 | `pages/` | One component per route | Composes features and components; little logic of its own |
 | `features/<name>/` | A capability's UI, hooks and **typed API calls** | Self-contained; may use `components/`, `hooks/`, `lib/`, `types/` |
-| `components/` | Shared presentational UI | No data fetching, no feature knowledge |
+| `components/ui/` | Design-system primitives (Button, Input, Label, Badge, Card), source from shadcn/ui, owned and restyled | Styled only with tokens; no app knowledge |
+| `components/` | Shared presentational UI (`PageHeader`, `navigation/`) | No data fetching, no feature knowledge |
 | `hooks/` | Shared hooks (`useApiQuery`, `useDocumentTitle`) | Generic; not tied to one feature |
-| `lib/` | `api-client.ts` | Framework-agnostic infrastructure |
+| `lib/` | `api-client.ts`, `utils.ts` (`cn`) | Framework-agnostic infrastructure |
 | `types/` | Shared types (`ModuleDefinition`) | Types used across features |
 
-Dependencies point inward: `pages → features → components/hooks/lib/types`. Features don't import from other features (shared code moves down to `components/`, `hooks/` or `lib/`).
+Imports use the `@/` alias for `src/` (`@/components/ui/button`). Dependencies point inward: `pages → features → components/hooks/lib/types`. Features don't import from other features (shared code moves down to `components/`, `hooks/` or `lib/`).
 
 ### 5.2 Routing
 
 - **Library:** React Router 8 (`createBrowserRouter` + `RouterProvider`), using the History API, so URLs are clean (`/library`, not `/#/library`).
 - **Route table** (`app/router.tsx`): one root route renders `AppLayout`; its children are `/` (Dashboard), one route per module generated from `MODULES`, and `*` (NotFound). `errorElement` catches rendering errors.
-- **Module registry** (`app/modules.ts`): the ten modules (id, number, name, path, summary) defined once. The routes, sidebar navigation and dashboard index are all generated from it.
+- **Module registry** (`app/modules.ts`): the ten modules (id, name, path, summary, icon, layout archetype) defined once. The routes, sidebar navigation and dashboard index are all generated from it.
 - **Placeholders:** all ten module routes currently render the shared `ModulePage`. When a module is built, its route points at `features/<module>/…Page` instead.
-- Verified in headless Edge: all 11 routes plus an unknown path render the right heading, active nav item and document title.
+- **Dev-only route:** `/design-system` (the design-system reference) is registered only when `import.meta.env.DEV`, and lazily imported, so it is absent from production bundles (verified).
+- Verified in headless Edge: all 11 routes, `/design-system` and an unknown path render the right heading, active nav item and document title.
 
 ### 5.3 API client (`lib/api-client.ts`)
 
@@ -231,11 +233,17 @@ Dependencies point inward: `pages → features → components/hooks/lib/types`. 
 - Features wrap it in typed endpoint functions (`features/system-status/api.ts`); components use them through `useApiQuery`, which tracks `loading | success | error` and cancels on unmount.
 - A scan confirms that no file outside `api-client.ts` contains a URL or `/api/` path.
 
-### 5.4 Adding a module's frontend (the pattern)
+### 5.4 Styling and the design system
+
+Styling is Tailwind CSS 4 utilities over **design tokens** defined once in `src/index.css` (raw palette → semantic tokens → `@theme` utilities). Tailwind's default palette is removed, so only tokens can be used. Shared primitives live in `components/ui/`. Full reference: `docs/DESIGN_SYSTEM.md`.
+
+`AppLayout` owns only the navigation frame (sidebar ≥ 768px; top bar + disclosure menu below). Pages choose one of four **layout archetypes** (document, reader, canvas, console), so the Reader, Graph, Visual Lab and Experiment Lab are not forced into the same page template.
+
+### 5.5 Adding a module's frontend (the pattern)
 
 ```
 1. features/library/api.ts        typed endpoint functions (mirror app/schemas/library.py)
-2. features/library/LibraryPage.tsx (+ components, hooks)
+2. features/library/LibraryPage.tsx (+ components, hooks), using the module's layout archetype and components/ui primitives
 3. app/router.tsx                 point the module's route at LibraryPage instead of ModulePage
 ```
 

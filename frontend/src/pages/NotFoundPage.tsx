@@ -1,17 +1,19 @@
 import { Link, useLocation } from 'react-router'
-import { PageHeader } from '../components/PageHeader'
-import { useDocumentTitle } from '../hooks/useDocumentTitle'
+import { PageHeader } from '@/components/PageHeader'
+import { Button } from '@/components/ui/button'
+import { useDocumentTitle } from '@/hooks/useDocumentTitle'
+import { DocumentLayout } from '@/layouts/DocumentLayout'
 
 export function NotFoundPage() {
   useDocumentTitle('Page not found')
   const { pathname } = useLocation()
 
   return (
-    <>
-      <PageHeader eyebrow="404" title="Page not found" description={`Nothing lives at ${pathname}.`} />
-      <p>
-        <Link to="/">Back to the dashboard</Link>
-      </p>
-    </>
+    <DocumentLayout>
+      <PageHeader title="Page not found" description={`There's no page at ${pathname}. Check the address, or pick a module from the menu.`} />
+      <Button asChild variant="secondary">
+        <Link to="/">Go to the dashboard</Link>
+      </Button>
+    </DocumentLayout>
   )
 }

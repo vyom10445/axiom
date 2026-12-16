@@ -1,210 +1,234 @@
-/* Structural placeholder styles for the app shell. The real design system
-   (Tailwind CSS + shadcn/ui, design tokens) replaces this in a later Phase 1 session. */
+/* =============================================================================
+   Axiom design system: tokens and base styles
+   Direction: "Lab notebook". Blue-black ink on cool notebook paper, a ballpoint
+   blue for actions, and one signature: the highlighter, which marks where you
+   are and what you've marked. See docs/DESIGN_SYSTEM.md.
+   ============================================================================= */
 
+@import 'tailwindcss';
+
+/* Self-hosted variable fonts (no requests to third-party font CDNs).
+   One superfamily: Atkinson Hyperlegible, designed so that look-alike characters
+   (l I 1, 0 O, rn m) stay distinct: DOIs, parameters and citations read correctly. */
+@import '@fontsource-variable/atkinson-hyperlegible-next/wght.css'; /* weight 200–800 */
+@import '@fontsource-variable/atkinson-hyperlegible-next/wght-italic.css';
+@import '@fontsource-variable/atkinson-hyperlegible-mono/wght.css';
+
+/* -----------------------------------------------------------------------------
+   1. Raw palette. The only place hex values appear. Components never use these
+      directly; they use the semantic tokens in section 2.
+      Contrast ratios are against paper / sheet / tray.
+   -------------------------------------------------------------------------- */
 :root {
-  --paper: #f4f1ea;
-  --paper-raised: #ebe6db;
-  --ink: #1c1b19;
-  --muted: #6b665c;
-  --rule: #d8d2c4;
-  --ok: #2f6b4f;
-  --error: #9b2c2c;
+  --paper: #f2f3ee; /* app canvas: cool notebook paper, deliberately not cream */
+  --sheet: #fbfbf8; /* panels, cards, inputs: a fresh sheet laid on the page */
+  --tray: #e8eae2; /* hover, secondary buttons */
+  --tray-pressed: #dde0d6; /* active/pressed */
+  --rule: #d4d7cc; /* dividers (decorative) */
+  --rule-strong: #7b8175; /* control boundaries: 3.6 / 3.9 / 3.3 */
 
-  --font-serif: ui-serif, Georgia, 'Times New Roman', serif;
-  --font-sans: ui-sans-serif, system-ui, 'Segoe UI', sans-serif;
-  --font-mono: ui-monospace, 'Cascadia Code', Consolas, monospace;
+  --ink: #1b2130; /* primary text, blue-black: 14.4 / 15.5 / 13.2 */
+  --graphite: #4f5663; /* secondary text: 6.6 / 7.1 / 6.1 */
+  --pencil: #5e6571; /* tertiary text, placeholders: 5.3 / 5.7 / 4.8 */
 
-  color: var(--ink);
-  background: var(--paper);
-  font-family: var(--font-sans);
-  line-height: 1.5;
-  -webkit-font-smoothing: antialiased;
+  --ballpoint: #2541b2; /* actions, links, focus: 7.6 / 8.2 / 7.0; white on it 8.5 */
+  --ballpoint-hover: #1e3694;
+  --ballpoint-pressed: #172b7a;
+
+  --highlighter: #f5e15a; /* the signature: current location, selection, marks. Ink on it 12.1 */
+
+  --moss: #2d6a4f; /* success: 5.7 / 6.2 / 5.3 */
+  --ochre: #8a5800; /* warning: 5.4 / 5.8 / 5.0 */
+  --red-pen: #b42318; /* danger: 5.9 / 6.3 / 5.4 */
 }
 
-* {
-  box-sizing: border-box;
+/* -----------------------------------------------------------------------------
+   2. Semantic tokens. Names follow shadcn/ui's conventions so components added
+      with `shadcn add` pick up Axiom's theme automatically.
+      Watch out: in shadcn, "accent" means a subtle HOVER background, not the
+      brand color. Axiom's action color (ballpoint) is "primary".
+   -------------------------------------------------------------------------- */
+:root {
+  color-scheme: light;
+
+  --background: var(--paper);
+  --foreground: var(--ink);
+  --card: var(--sheet);
+  --card-foreground: var(--ink);
+  --popover: var(--sheet);
+  --popover-foreground: var(--ink);
+  --primary: var(--ballpoint);
+  --primary-foreground: #ffffff;
+  --secondary: var(--tray);
+  --secondary-foreground: var(--ink);
+  --muted: var(--tray);
+  --muted-foreground: var(--graphite);
+  --subtle-foreground: var(--pencil);
+  --accent: var(--tray);
+  --accent-foreground: var(--ink);
+  --highlight: var(--highlighter);
+  --highlight-foreground: var(--ink);
+  --destructive: var(--red-pen);
+  --success: var(--moss);
+  --warning: var(--ochre);
+  --border: var(--rule);
+  --input: var(--rule-strong);
+  --ring: var(--ballpoint);
 }
 
-body {
-  margin: 0;
+@theme inline {
+  /* Remove Tailwind's default palette, scales and effects: only Axiom tokens exist. */
+  --color-*: initial;
+  --text-*: initial;
+  --radius-*: initial;
+  --shadow-*: initial;
+  --font-*: initial;
+
+  /* Colors → utilities like bg-card, text-muted-foreground, border-input */
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-primary-hover: var(--ballpoint-hover);
+  --color-primary-pressed: var(--ballpoint-pressed);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-subtle-foreground: var(--subtle-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-pressed: var(--tray-pressed);
+  --color-highlight: var(--highlight);
+  --color-highlight-foreground: var(--highlight-foreground);
+  --color-destructive: var(--destructive);
+  --color-success: var(--success);
+  --color-warning: var(--warning);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-transparent: transparent;
+  --color-current: currentColor;
+
+  /* Typefaces → font-sans (everything), font-mono (code, parameters, IDs only) */
+  --font-sans: 'Atkinson Hyperlegible Next Variable', ui-sans-serif, system-ui, sans-serif;
+  --font-mono: 'Atkinson Hyperlegible Mono Variable', ui-monospace, Consolas, monospace;
+
+  /* Type scale (classic typographic progression), each step with its own line height.
+     UI base is 14px (text-sm); reading body is 18px (text-lg). */
+  --text-xs: 0.75rem; /* 12 */
+  --text-xs--line-height: 1rem;
+  --text-sm: 0.875rem; /* 14: UI base */
+  --text-sm--line-height: 1.25rem;
+  --text-base: 1rem; /* 16 */
+  --text-base--line-height: 1.5rem;
+  --text-lg: 1.125rem; /* 18: reading body */
+  --text-lg--line-height: 1.75rem; /* 1.55 for long reading */
+  --text-xl: 1.3125rem; /* 21 */
+  --text-xl--line-height: 1.75rem;
+  --text-2xl: 1.5rem; /* 24 */
+  --text-2xl--line-height: 2rem;
+  --text-3xl: 2.25rem; /* 36 */
+  --text-3xl--line-height: 2.625rem;
+  --text-4xl: 3rem; /* 48 */
+  --text-4xl--line-height: 3.375rem;
+
+  /* Radius encodes hierarchy: controls < panels; docked tool panes use none. */
+  --radius-sm: 4px; /* buttons, inputs, badges */
+  --radius-md: 6px; /* panels, cards, popovers */
+  --radius-full: 9999px; /* status dots only */
+
+  /* Depth comes from lightness + a 1px line. Shadows are for true overlays only. */
+  --shadow-overlay: 0 10px 30px -10px rgb(27 33 48 / 0.25), 0 0 0 1px var(--rule);
+
+  /* Motion: short, on color/background only. */
+  --ease-out: cubic-bezier(0.2, 0, 0, 1);
+  --default-transition-duration: 120ms;
+  --default-transition-timing-function: var(--ease-out);
+
+  /* Widths for the Document archetype: prose stays under ~72 characters. */
+  --container-reading: 42rem;
+  --container-page: 64rem;
 }
 
-a {
-  color: inherit;
-}
+/* -----------------------------------------------------------------------------
+   3. Base styles
+   -------------------------------------------------------------------------- */
+@layer base {
+  html {
+    background: var(--background);
+    color: var(--foreground);
+    font-family: var(--font-sans);
+    font-size: 100%;
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
+  }
 
-/* --- Shell ------------------------------------------------------------- */
+  body {
+    margin: 0;
+    font-size: var(--text-sm);
+    line-height: var(--text-sm--line-height);
+  }
 
-.app-shell {
-  display: grid;
-  grid-template-columns: 17rem 1fr;
-  min-height: 100vh;
-}
+  * {
+    border-color: var(--border);
+    /* Set the focus color up front: `transition-colors` animates outline-color,
+       so without this the focus ring would fade in from the text color
+       instead of appearing instantly. */
+    outline-color: var(--ring);
+  }
 
-.sidebar {
-  position: sticky;
-  top: 0;
-  display: flex;
-  flex-direction: column;
-  height: 100vh;
-  padding: 1.5rem 1rem;
-  border-right: 1px solid var(--rule);
-  overflow-y: auto;
-}
+  /* One focus style everywhere: a 2px ballpoint outline, offset from the element.
+     `outline` (not box-shadow) also survives Windows High Contrast mode. */
+  :focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: 2px;
+  }
 
-.sidebar-wordmark {
-  margin: 0 0.5rem 1.5rem;
-  font-family: var(--font-serif);
-  font-size: 1.75rem;
-  letter-spacing: -0.02em;
-  text-decoration: none;
-}
+  /* Selecting text looks like marking it with a highlighter. */
+  ::selection {
+    background: var(--highlighter);
+    color: var(--ink);
+  }
 
-.nav-list {
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
+  /* Icon system: Lucide everywhere, one stroke weight. Sizes come from the
+     context (16px default in controls, 14px in small controls and badges). */
+  svg.lucide {
+    stroke-width: 1.75;
+  }
 
-.nav-link {
-  display: flex;
-  gap: 0.75rem;
-  padding: 0.375rem 0.5rem;
-  border-radius: 4px;
-  color: var(--muted);
-  font-size: 0.875rem;
-  text-decoration: none;
-}
+  /* The highlighter stroke: a band across the lower part of the text, like a
+     real highlighter pass. Wraps cleanly across lines. Used for the page title
+     (where you are) and for marked passages. Not for decoration. */
+  .highlighted {
+    background-image: linear-gradient(
+      transparent 52%,
+      var(--highlight) 52%,
+      var(--highlight) 90%,
+      transparent 90%
+    );
+    box-decoration-break: clone;
+    -webkit-box-decoration-break: clone;
+    padding-inline: 0.12em;
+    margin-inline: -0.12em;
+  }
 
-.nav-link:hover {
-  color: var(--ink);
-}
+  /* Tabular figures for any numbers that sit in columns. */
+  .tabular {
+    font-variant-numeric: tabular-nums;
+  }
 
-.nav-link.active {
-  background: var(--paper-raised);
-  color: var(--ink);
-  font-weight: 600;
-}
-
-.nav-number {
-  font-family: var(--font-mono);
-  font-size: 0.75rem;
-  line-height: 1.75;
-}
-
-.content {
-  max-width: 48rem;
-  padding: 3.5rem 3rem;
-}
-
-/* --- Page parts -------------------------------------------------------- */
-
-.page-header {
-  margin-bottom: 2rem;
-  padding-bottom: 1.25rem;
-  border-bottom: 1px solid var(--rule);
-}
-
-.page-eyebrow {
-  margin: 0 0 0.25rem;
-  color: var(--muted);
-  font-family: var(--font-mono);
-  font-size: 0.75rem;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-}
-
-.page-title {
-  margin: 0;
-  font-family: var(--font-serif);
-  font-size: 2.5rem;
-  font-weight: 400;
-  letter-spacing: -0.02em;
-}
-
-.page-description {
-  margin: 0.5rem 0 0;
-  color: var(--muted);
-  font-size: 1.0625rem;
-}
-
-.placeholder-note {
-  color: var(--muted);
-  font-family: var(--font-mono);
-  font-size: 0.875rem;
-}
-
-.module-index {
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.module-index a {
-  display: grid;
-  grid-template-columns: 2.5rem 15rem 1fr;
-  gap: 1rem;
-  padding: 0.75rem 0;
-  border-bottom: 1px solid var(--rule);
-  text-decoration: none;
-}
-
-.module-index a:hover .module-index-name {
-  text-decoration: underline;
-}
-
-.module-index-number {
-  color: var(--muted);
-  font-family: var(--font-mono);
-  font-size: 0.875rem;
-}
-
-.module-index-summary {
-  color: var(--muted);
-}
-
-/* --- System status ----------------------------------------------------- */
-
-.system-status {
-  margin-top: auto;
-  padding: 1rem 0.5rem 0;
-  border-top: 1px solid var(--rule);
-}
-
-.system-status ul {
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.status-row {
-  display: grid;
-  grid-template-columns: 0.5rem 4.5rem 1fr;
-  gap: 0.5rem;
-  align-items: baseline;
-  font-family: var(--font-mono);
-  font-size: 0.6875rem;
-}
-
-.status-label {
-  color: var(--muted);
-}
-
-.status-dot {
-  width: 0.5rem;
-  height: 0.5rem;
-  border-radius: 50%;
-  background: var(--muted);
-}
-
-.status-success .status-dot {
-  background: var(--ok);
-}
-
-.status-error {
-  color: var(--error);
-}
-
-.status-error .status-dot {
-  background: var(--error);
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+    }
+  }
 }
