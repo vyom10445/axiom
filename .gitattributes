@@ -1,0 +1,20 @@
+# Normalize line endings: store text files with LF in the repository and
+# check them out with LF, regardless of each machine's core.autocrlf setting.
+# LF is required by shell scripts and config files used inside Linux containers.
+* text=auto eol=lf
+
+# Windows-only scripts need CRLF to run correctly.
+*.bat  text eol=crlf
+*.cmd  text eol=crlf
+*.ps1  text eol=crlf
+
+# Binary files: never touch their bytes.
+*.png  binary
+*.jpg  binary
+*.jpeg binary
+*.gif  binary
+*.ico  binary
+*.webp binary
+*.pdf  binary
+*.woff binary
+*.woff2 binary

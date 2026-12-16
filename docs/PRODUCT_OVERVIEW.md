@@ -1,0 +1,123 @@
+# Axiom — Product Overview
+
+Axiom is an **AI-powered research and experimentation platform**. It covers the whole research lifecycle in one connected environment: finding literature, reading and understanding it, analysing a field, spotting open problems, visualizing ideas, running experiments, delegating multi-step work to AI agents, and organizing all of it in a workspace.
+
+> **This vision is fixed.** All ten modules are part of the product. Development is phased, but capabilities are never dropped or redefined just to fit a timeline. If something is deferred, it is recorded as *deferred*, not removed.
+
+> **Note:** The capability lists below are the **initial working definition** of each module, written in Session 1.1 from the module names and the product goal. They should be reviewed and refined with the product owner before each module is built.
+
+---
+
+## Product principles
+
+1. **Grounded, not generated.** Every AI output (summaries, answers, gaps, agent results) must trace back to its sources: the paper, section, or data it came from.
+2. **The researcher stays in control.** AI suggests, drafts, and automates; the user reviews, edits, and decides. Agent actions are transparent and interruptible.
+3. **One connected system.** The modules share one library, one knowledge graph, and one workspace. Something learned in one module is available in all the others.
+4. **Research-grade quality.** Correct citations, reproducible experiments, and clear provenance matter more than flashy output.
+5. **A distinctive, premium, research-oriented interface.** Calm, dense with information where it needs to be, and consistent across all ten modules. No generic AI-SaaS look.
+
+---
+
+## The ten modules
+
+### 1. Research Discovery
+*Find the right literature.*
+- Search across scholarly sources (candidate sources such as arXiv, Semantic Scholar, OpenAlex, and PubMed are still to be decided).
+- Keyword search plus **semantic search**: find papers by meaning, not just matching words.
+- Recommendations based on the user's library and current project.
+- Follow topics, authors, and venues, with alerts for new work.
+- Save results straight into the Research Library.
+
+### 2. Research Library
+*The user's organized collection of sources.*
+- Import papers by PDF upload, DOI, arXiv ID, URL, or BibTeX.
+- Automatic metadata extraction and duplicate detection.
+- Collections, tags, reading status, and full-text search.
+- Citation export (BibTeX and common styles).
+- The single source of truth that every other module reads from.
+
+### 3. Intelligent Reader
+*Read and understand a paper deeply.*
+- High-quality paper viewing with highlights and annotations.
+- Explanations of terms, equations, and figures in context.
+- Q&A about the paper, with answers cited to specific passages.
+- Section-by-section summaries and previews of referenced works.
+- Annotations flow into the Workspace and the Research Graph.
+
+### 4. Research Intelligence
+*Understand a body of literature, not just one paper.*
+- Structured extraction across papers: problem, method, datasets, metrics, results, limitations.
+- Comparison tables across selected papers.
+- Cited synthesis, such as literature-review drafts and "state of the art" summaries.
+- Tracking claims and evidence: which papers support or contradict a claim.
+
+### 5. Research Graph
+*See how research connects.*
+- A knowledge graph of papers, authors, concepts, methods, datasets, and their relationships (citation, similarity, "uses", "extends", "contradicts").
+- Interactive exploration: expand, filter, and find paths between ideas.
+- Similarity links based on semantic embeddings.
+- Graph context feeds Discovery, Gap Intelligence, and Agents.
+
+### 6. Research Gap Intelligence
+*Find what hasn't been done yet.*
+- Collect stated limitations and future-work sections across the literature.
+- Detect under-explored combinations (for example, a method never applied to a dataset or domain), contradictions, and gaps in trends.
+- Produce candidate research questions, each backed by supporting evidence and citations.
+- Send a promising gap to the Experiment Lab or the Workspace.
+
+### 7. Visual Lab
+*Think and communicate visually.*
+- Charts from extracted results (for example, benchmark comparisons across papers).
+- Concept maps and method/architecture diagrams.
+- Trend visualizations over time, by topic, venue, or method.
+- Export publication-ready figures.
+
+### 8. Experiment Lab
+*Turn ideas into evidence.*
+- Write down hypotheses and design experiments (variables, baselines, metrics).
+- Run code and notebooks in a sandboxed environment.
+- Track parameters, runs, and results; compare runs.
+- Reproduce results from papers and link experiments back to their sources and gaps.
+
+### 9. AI Research Agents
+*Delegate multi-step research work.*
+- Agents that carry out multi-step tasks across modules, for example: a literature survey, a paper reproduction, a gap analysis, or an experiment sweep.
+- Human-in-the-loop by design: visible plans, step-by-step progress, approval points, and the ability to stop them.
+- Every agent output is cited and saved to the Workspace.
+
+### 10. Research Workspace
+*The home where everything comes together.*
+- Projects that group sources, notes, graphs, gaps, experiments, and agent runs.
+- Notes and long-form writing with inline citations from the Library.
+- Tasks, version history, and (later) collaboration.
+- The navigation hub that ties the other nine modules into one product.
+
+---
+
+## How the modules connect
+
+```
+ Discovery ──▶ Library ◀──────────────┐
+                 │                     │
+                 ▼                     │
+              Reader ──▶ Intelligence ─┤
+                 │            │        │
+                 ▼            ▼        │
+           Research Graph ◀───┘        │
+                 │                     │
+                 ▼                     │
+          Gap Intelligence ──▶ Experiment Lab
+                 │                     │
+                 ▼                     ▼
+             Visual Lab          AI Research Agents (act across all modules)
+                 │                     │
+                 └──────▶ Research Workspace ◀──┘
+```
+
+The **Library** is the shared data foundation; the **Workspace** is the shared user-facing home; the **Agents** can act on any module on the user's behalf.
+
+---
+
+## Development approach
+
+Axiom is built in phases. **Phase 1 — Foundation and Product Interface** sets up the repository, environment, and core architecture, and establishes the design system and application shell that all ten modules will use. Later phases build the modules. Progress is recorded in [`SESSION_LOG.md`](SESSION_LOG.md).

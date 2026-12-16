@@ -1,0 +1,56 @@
+# ---------------------------------------------------------------
+# Axiom .gitignore
+# Rule of thumb: commit source and lockfiles; never commit things
+# that can be regenerated (dependencies, builds, caches) or secrets.
+# ---------------------------------------------------------------
+
+# --- Secrets & local environment ---
+.env
+.env.*
+!.env.example
+
+# --- Node / frontend ---
+node_modules/
+dist/
+dist-ssr/
+*.local
+.vite/
+.pnpm-store/
+npm-debug.log*
+pnpm-debug.log*
+
+# --- Python / backend ---
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+*.egg-info/
+build/
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.coverage
+htmlcov/
+
+# --- Test & coverage output ---
+coverage/
+
+# --- Logs ---
+*.log
+logs/
+
+# --- Editors & OS ---
+.idea/
+.vscode/*
+!.vscode/extensions.json
+!.vscode/settings.json
+Thumbs.db
+Desktop.ini
+.DS_Store
+
+# --- Personal docs (kept locally, not published) ---
+docs/LEARNING_NOTES.md
+docs/SESSION_LOG.md
+
+# --- Claude Code personal settings (shared settings.json is fine to commit) ---
+.claude/settings.local.json
