@@ -47,6 +47,7 @@ API calls use the browser's built-in `fetch`, wrapped once in `src/lib/api-clien
 | `lucide-react` | 1.92 | runtime | The single icon set: consistent 24px grid and stroke, tree-shaken per icon, shadcn's default |
 | `@fontsource-variable/atkinson-hyperlegible-next` | 5.3 | runtime | Self-hosted typeface for all text. Designed so look-alike characters stay distinct, which matters for DOIs, IDs and parameters |
 | `@fontsource-variable/atkinson-hyperlegible-mono` | 5.3 | runtime | Self-hosted monospace (code, parameters, identifiers), same family |
+| `@fontsource-variable/mona-sans` | 5.3 | runtime | Display face (titles, wordmark), OFL licence. Added in the "Instrument" redesign: Atkinson is built for legibility, not for a recognizable display voice. Mona Sans has a variable **width** axis, so Axiom's titles are set expanded, which gives the brand a distinct silhouette while body text keeps Atkinson. Only the `wdth` file (width + weight) is imported |
 
 Newsreader, Instrument Sans and JetBrains Mono were installed earlier in the session and **removed** when the first visual direction was rejected (they read as Claude's own interface).
 
@@ -57,6 +58,12 @@ Fonts are self-hosted (bundled by Vite) rather than loaded from Google Fonts: no
 **shadcn/ui** is not a dependency: it's a CLI that **copies component source into our repo** (`src/components/ui/`), which we restyle and own. It's run on demand with `pnpm dlx shadcn@4.24.1 add <component>`, configured by a hand-written `components.json` (style `radix-nova`, Lucide icons, `@/` aliases). `shadcn init` was **not** used, because it rewrites `index.css` with its own theme and adds `tw-animate-css`; Axiom's tokens are written by hand instead, with shadcn-compatible names so added components pick them up.
 
 The `@/` import alias (→ `src/`) is defined in `vite.config.ts` and `tsconfig*.json` (both are needed: Vite resolves imports, TypeScript type-checks them).
+
+### Session 1.6 (application shell and dashboard)
+
+**No new dependencies.** Tooltips and dropdown menus use the Radix primitives already in `radix-ui`; toasts are ~80 lines of our own code (`components/feedback/Toaster.tsx`) rather than a library such as Sonner, because Axiom needs only one simple behavior and the live-region detail is worth owning.
+
+**Build chunking** (`vite.config.ts`, `build.rolldownOptions.output.codeSplitting`): Vite 8 bundles with Rolldown. Third-party code is split into a `react` chunk (React, React DOM, React Router; 99 kB gzipped) and a `vendor` chunk (Radix, Lucide, the rest; 49 kB gzipped), and each module page is lazily loaded. Axiom's own code is 16 kB gzipped, so an app update doesn't invalidate the cached libraries. This also cleared Vite's 500 kB chunk warning, which had appeared once the tooltip and menu primitives were added.
 
 ## Frontend: planned
 

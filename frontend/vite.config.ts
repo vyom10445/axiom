@@ -13,6 +13,20 @@ export default defineConfig({
     // Keep in sync with "paths" in tsconfig.json / tsconfig.app.json.
     alias: { '@': path.resolve(import.meta.dirname, './src') },
   },
+  build: {
+    rolldownOptions: {
+      output: {
+        // Third-party code in its own chunks: it changes far less often than
+        // Axiom's code, so browsers keep it cached across our releases.
+        codeSplitting: {
+          groups: [
+            { name: 'react', test: /node_modules[\\/](react|react-dom|scheduler|react-router)[\\/]/ },
+            { name: 'vendor', test: /node_modules[\\/]/ },
+          ],
+        },
+      },
+    },
+  },
   server: {
     port: 5173,
     // Fail instead of silently moving to another port: the backend's CORS

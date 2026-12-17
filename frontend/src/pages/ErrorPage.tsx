@@ -12,7 +12,7 @@ export function ErrorPage() {
 
   return (
     <main className="max-w-reading px-5 py-12 md:px-10">
-      <h1 className="m-0 text-3xl font-normal tracking-tight">This page failed to load</h1>
+      <h1 className="m-0 type-title">This page failed to load</h1>
       <p className="mt-3 text-base text-muted-foreground">
         The error was: <code className="font-mono text-sm text-foreground">{message}</code>. Reload the page to try again.
       </p>

@@ -21,23 +21,25 @@ function StatusRow<T>({ label, query, detail }: StatusRowProps<T>) {
         : null
 
   return (
-    <li data-check={label.toLowerCase()} className="grid grid-cols-[0.5rem_1fr] items-baseline gap-x-2.5">
+    <li data-check={label.toLowerCase()} title={query.status === 'success' ? detail(query.data) : undefined} className="grid grid-cols-[0.5rem_1fr] items-baseline gap-x-2.5">
       <span
         aria-hidden="true"
         className={cn(
-          'size-2 translate-y-px rounded-full',
-          query.status === 'success' && 'bg-success',
+          'relative size-2 translate-y-px rounded-full',
+          query.status === 'success' && 'bg-success shadow-[0_0_0_3px_color-mix(in_oklab,var(--success-ink)_18%,transparent)]',
           query.status === 'error' && 'bg-destructive',
-          query.status === 'loading' && 'bg-subtle-foreground',
+          query.status === 'loading' && 'bg-subtle-foreground motion-safe:animate-pulse',
         )}
       />
-      <p className="m-0 flex justify-between gap-2 text-xs">
+      <p className="m-0 flex justify-between gap-2 type-meta">
         <span className="text-muted-foreground">{label}</span>
         <span className={cn('font-medium', query.status === 'error' ? 'text-destructive' : 'text-foreground')}>
           {STATE_LABEL[query.status]}
         </span>
       </p>
-      {secondary && <p className="col-start-2 m-0 text-xs text-subtle-foreground">{secondary}</p>}
+      {secondary && (
+        <p className={cn('col-start-2 m-0 type-meta font-normal text-subtle-foreground', query.status === 'success' && 'sr-only')}>{secondary}</p>
+      )}
     </li>
   )
 }
@@ -48,8 +50,8 @@ export function SystemStatus() {
   const database = useApiQuery(getDatabaseHealth)
 
   return (
-    <section aria-label="System status" className="border-t border-border px-2.5 pt-4">
-      <ul role="status" aria-live="polite" className="m-0 flex list-none flex-col gap-3 p-0">
+    <section aria-label="System status" className="px-2">
+      <ul role="status" aria-live="polite" className="m-0 flex list-none flex-col gap-1.5 p-0">
         <StatusRow label="API" query={api} detail={(d) => `Version ${d.version}, ${d.environment}`} />
         <StatusRow
           label="Database"

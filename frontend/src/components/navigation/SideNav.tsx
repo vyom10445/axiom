@@ -1,11 +1,12 @@
 import { LayoutDashboard } from 'lucide-react'
-import { MODULES } from '@/app/modules'
+import { MODULES, STAGE_STYLES, STAGES } from '@/app/modules'
+import { cn } from '@/lib/utils'
 import { NavItem } from './NavItem'
 
-/** The primary navigation: Dashboard, then the ten modules from the registry. */
+/** The primary navigation: Dashboard, then the ten modules grouped by research stage. */
 export function SideNav({ onNavigate }: { onNavigate?: () => void }) {
   return (
-    <nav aria-label="Main">
+    <nav aria-label="Main" className="flex flex-col gap-5">
       <ul className="m-0 flex list-none flex-col gap-0.5 p-0">
         <li>
           <NavItem to="/" end icon={LayoutDashboard} onNavigate={onNavigate}>
@@ -13,16 +14,26 @@ export function SideNav({ onNavigate }: { onNavigate?: () => void }) {
           </NavItem>
         </li>
       </ul>
-      <h2 className="mt-5 mb-1.5 px-2.5 text-xs font-medium text-subtle-foreground">Modules</h2>
-      <ul className="m-0 flex list-none flex-col gap-0.5 p-0">
-        {MODULES.map((module) => (
-          <li key={module.id}>
-            <NavItem to={module.path} icon={module.icon} onNavigate={onNavigate}>
-              {module.name}
-            </NavItem>
-          </li>
-        ))}
-      </ul>
+      {STAGES.map((stage) => {
+        const headingId = `nav-stage-${stage.id}`
+        return (
+          <section key={stage.id} aria-labelledby={headingId}>
+            <h2 id={headingId} className="m-0 mb-1 flex items-center gap-2 px-2 type-meta text-subtle-foreground">
+              <span aria-hidden="true" className={cn('size-1.5 rounded-full', STAGE_STYLES[stage.id].bg)} />
+              {stage.name}
+            </h2>
+            <ul className="m-0 flex list-none flex-col gap-0.5 p-0">
+              {MODULES.filter((m) => m.stage === stage.id).map((module) => (
+                <li key={module.id}>
+                  <NavItem to={module.path} icon={module.icon} stage={module.stage} onNavigate={onNavigate}>
+                    {module.name}
+                  </NavItem>
+                </li>
+              ))}
+            </ul>
+          </section>
+        )
+      })}
     </nav>
   )
 }

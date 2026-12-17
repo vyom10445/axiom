@@ -6,6 +6,15 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="description" content="Axiom — an AI-powered research and experimentation platform." />
     <title>Axiom</title>
+    <!-- Dark is the default theme (no attribute). Apply a saved light choice before first
+         paint, so it never flashes dark. Must stay tiny and synchronous; the rest of the
+         theme logic is in src/hooks/useTheme.ts. -->
+    <script>
+      try {
+        if (localStorage.getItem('axiom-theme') === 'light') document.documentElement.dataset.theme = 'light'
+      } catch {}
+    </script>
+    <meta name="color-scheme" content="dark light" />
   </head>
   <body>
     <div id="root"></div>

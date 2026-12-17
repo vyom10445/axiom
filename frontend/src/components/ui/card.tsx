@@ -2,7 +2,7 @@ import * as React from 'react'
 import { cn } from '@/lib/utils'
 
 // Source from shadcn/ui (radix-nova), restyled for Axiom's tokens.
-// A Card is a bounded panel on the sheet surface: 1px line, 6px radius, no shadow.
+// A Card is an object on the raised plane: white, 10px radius, hairline ring + soft shadow.
 // Use it for a self-contained object (a run, a paper, a setting group), not as
 // a wrapper for every section: plain headings and dividers usually suffice.
 
@@ -10,7 +10,7 @@ function Card({ className, ...props }: React.ComponentProps<'div'>) {
   return (
     <div
       data-slot="card"
-      className={cn('flex flex-col rounded-md border border-border bg-card text-card-foreground', className)}
+      className={cn('flex flex-col rounded-md bg-card text-card-foreground shadow-raised', className)}
       {...props}
     />
   )
@@ -27,7 +27,7 @@ function CardHeader({ className, ...props }: React.ComponentProps<'div'>) {
 }
 
 function CardTitle({ className, ...props }: React.ComponentProps<'h3'>) {
-  return <h3 data-slot="card-title" className={cn('m-0 text-sm font-semibold', className)} {...props} />
+  return <h3 data-slot="card-title" className={cn('m-0 text-base font-semibold', className)} {...props} />
 }
 
 function CardDescription({ className, ...props }: React.ComponentProps<'p'>) {

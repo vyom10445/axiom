@@ -1,5 +1,7 @@
 import { Download, FlaskConical, Plus, Search, Trash2 } from 'lucide-react'
-import { MODULES } from '@/app/modules'
+import { MODULES, STAGE_STYLES, STAGES } from '@/app/modules'
+import { ModuleGlyph } from '@/components/ModuleGlyph'
+import { Kbd } from '@/components/ui/kbd'
 import { PageHeader } from '@/components/PageHeader'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -13,25 +15,45 @@ import { useDocumentTitle } from '@/hooks/useDocumentTitle'
 // system can be checked visually in one place.
 
 const SWATCHES = [
-  { name: 'Paper', token: 'background', role: 'App canvas' },
-  { name: 'Sheet', token: 'card', role: 'Panels, cards, inputs' },
-  { name: 'Tray', token: 'accent', role: 'Hover, secondary buttons' },
+  { name: 'Chassis', token: 'background', role: 'The frame: navigation sits on it' },
+  { name: 'Sheet', token: 'sheet', role: 'The working surface' },
+  { name: 'Raised', token: 'card', role: 'Cards, inputs, menus, current nav item' },
+  { name: 'Well', token: 'muted', role: 'Recessed areas, readouts' },
   { name: 'Rule', token: 'border', role: 'Dividers' },
   { name: 'Rule strong', token: 'input', role: 'Control boundaries' },
   { name: 'Ink', token: 'foreground', role: 'Primary text' },
   { name: 'Graphite', token: 'muted-foreground', role: 'Secondary text' },
   { name: 'Pencil', token: 'subtle-foreground', role: 'Tertiary text, placeholders' },
-  { name: 'Ballpoint', token: 'primary', role: 'Actions, links, keyboard focus' },
-  { name: 'Highlighter', token: 'highlight', role: 'Current location, selection, marked text' },
-  { name: 'Moss', token: 'success', role: 'Success state' },
-  { name: 'Ochre', token: 'warning', role: 'Warning state' },
-  { name: 'Red pen', token: 'destructive', role: 'Danger state' },
+  { name: 'Signal', token: 'primary', role: 'Actions, links, keyboard focus' },
+  { name: 'Highlighter', token: 'highlight', role: 'Selection and marked passages' },
+  { name: 'Success', token: 'success', role: 'Success state' },
+  { name: 'Warning', token: 'warning', role: 'Warning state' },
+  { name: 'Danger', token: 'destructive', role: 'Danger state' },
+]
+
+/** The type roles from index.css §4, in hierarchy order. Written out in full so Tailwind sees them. */
+const TYPE_ROLES = [
+  { role: 'type-display', use: 'Dashboard greeting', sample: 'Good evening' },
+  { role: 'type-title', use: 'Page titles (h1)', sample: 'Attention is all you need' },
+  { role: 'type-heading', use: 'Section headings (h2)', sample: 'Planned layout' },
+  { role: 'type-subheading', use: 'Card and group titles (h3)', sample: 'Run 14: ViT-B/16, cosine schedule' },
+  { role: 'type-lead', use: 'Page descriptions', sample: 'Read and understand a paper deeply.' },
+  { role: 'type-body', use: 'Interface text', sample: 'Compare runs by learning rate and batch size.' },
+  { role: 'type-meta', use: 'Metadata, captions, hints', sample: 'Updated 2 minutes ago, 14 runs' },
+]
+
+const PLANES = [
+  { name: 'Chassis', className: 'bg-background', note: 'Plane 0. No shadow.' },
+  { name: 'Sheet', className: 'bg-sheet shadow-sheet', note: 'Plane 1. shadow-sheet' },
+  { name: 'Raised', className: 'bg-card shadow-raised', note: 'Plane 2. shadow-raised' },
+  { name: 'Raised, hover', className: 'bg-card-hover shadow-raised-hover', note: 'surface-interactive on hover' },
+  { name: 'Overlay', className: 'bg-popover shadow-overlay', note: 'Plane 3. shadow-overlay' },
 ]
 
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
   return (
     <section className="border-t border-border py-8 first-of-type:border-t-0 first-of-type:pt-0">
-      <h2 className="m-0 mb-5 text-base font-semibold">{title}</h2>
+      <h2 className="m-0 mb-5 type-heading">{title}</h2>
       {children}
     </section>
   )
@@ -63,17 +85,54 @@ export function DesignSystemPage() {
         </ul>
       </Section>
 
+      <Section title="Planes">
+        <p className="m-0 mb-4 max-w-reading text-sm text-muted-foreground">
+          Depth tells you what kind of thing you're looking at. Each plane has one surface color and one shadow.
+        </p>
+        <div className="grid gap-4 rounded-md bg-background p-5 sm:grid-cols-5">
+          {PLANES.map((p) => (
+            <div key={p.name} className={`rounded-md p-4 ${p.className}`}>
+              <p className="m-0 text-sm font-medium">{p.name}</p>
+              <p className="m-0 mt-1 text-xs text-muted-foreground">{p.note}</p>
+            </div>
+          ))}
+        </div>
+      </Section>
+
+      <Section title="Stages">
+        <p className="m-0 mb-4 max-w-reading text-sm text-muted-foreground">
+          Each stage of research has a hue. It colors module icons, the map and stage labels, never decoration.
+        </p>
+        <ul className="m-0 grid list-none gap-4 p-0 sm:grid-cols-2 lg:grid-cols-4">
+          {STAGES.map((stage) => (
+            <li key={stage.id} className="grid gap-2">
+              <p className={`m-0 text-sm font-medium ${STAGE_STYLES[stage.id].text}`}>{stage.name}</p>
+              <p className="m-0 text-xs text-muted-foreground">{stage.summary}</p>
+              <div className="flex gap-2">
+                {MODULES.filter((m) => m.stage === stage.id).map((m) => (
+                  <ModuleGlyph key={m.id} module={m} size="sm" />
+                ))}
+              </div>
+            </li>
+          ))}
+        </ul>
+      </Section>
+
       <Section title="Typography">
         <div className="grid gap-6">
+          <dl className="m-0 grid gap-5">
+            {TYPE_ROLES.map(({ role, use, sample }) => (
+              <div key={role} className="grid gap-1 sm:grid-cols-[11rem_1fr] sm:items-baseline sm:gap-6">
+                <dt className="type-meta text-subtle-foreground">
+                  <code className="font-mono text-foreground">{role}</code>
+                  <span className="block font-normal">{use}</span>
+                </dt>
+                <dd className={`m-0 text-foreground ${role}`}>{sample}</dd>
+              </div>
+            ))}
+          </dl>
           <div>
-            <p className="m-0 mb-1 text-xs text-subtle-foreground">Page titles, 48 and 36, with the highlighter stroke</p>
-            <p className="m-0 text-4xl tracking-tight">
-              <span className="highlighted">Attention is all you need</span>
-            </p>
-            <p className="m-0 text-3xl tracking-tight">Scaling laws for neural language models</p>
-          </div>
-          <div>
-            <p className="m-0 mb-1 text-xs text-subtle-foreground">Reading, 18</p>
+            <p className="m-0 mb-1 text-xs text-subtle-foreground">Reading: Atkinson Hyperlegible, 18. Marked passage uses the highlighter</p>
             <p className="m-0 max-w-reading text-lg text-foreground">
               We propose a new network architecture based solely on attention mechanisms, dispensing with
               recurrence and convolutions entirely. <span className="highlighted">Experiments on two machine translation tasks
@@ -164,6 +223,9 @@ export function DesignSystemPage() {
           <Badge variant="success">Completed</Badge>
           <Badge variant="warning">Diverging</Badge>
           <Badge variant="danger">Failed</Badge>
+          <span className="ml-4 flex items-center gap-1.5 text-xs text-muted-foreground">
+            Shortcut hint <Kbd>Ctrl K</Kbd>
+          </span>
         </div>
       </Section>
 

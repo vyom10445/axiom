@@ -1,79 +1,154 @@
 /* =============================================================================
    Axiom design system: tokens and base styles
-   Direction: "Lab notebook". Blue-black ink on cool notebook paper, a ballpoint
-   blue for actions, and one signature: the highlighter, which marks where you
-   are and what you've marked. See docs/DESIGN_SYSTEM.md.
+   Direction: "Instrument". Work happens on a sheet inset into a darker chassis;
+   raised objects and overlays sit on further planes, each lit by a hairline from
+   above. Four stage hues (collect, understand, create, orchestrate) carry meaning.
+   Dark ("Night lab") is the default; light ("Daylight") is opt-in.
+   See docs/DESIGN_SYSTEM.md.
    ============================================================================= */
 
 @import 'tailwindcss';
 
 /* Self-hosted variable fonts (no requests to third-party font CDNs).
-   One superfamily: Atkinson Hyperlegible, designed so that look-alike characters
-   (l I 1, 0 O, rn m) stay distinct: DOIs, parameters and citations read correctly. */
-@import '@fontsource-variable/atkinson-hyperlegible-next/wght.css'; /* weight 200–800 */
+   Mona Sans (width + weight axes) is the display voice, set expanded.
+   Atkinson Hyperlegible is the reading and data voice: look-alike characters
+   (l I 1, 0 O, rn m) stay distinct, so DOIs, parameters and citations read correctly. */
+@import '@fontsource-variable/mona-sans/wdth.css'; /* width 75–125%, weight 200–900 */
+@import '@fontsource-variable/atkinson-hyperlegible-next/wght.css';
 @import '@fontsource-variable/atkinson-hyperlegible-next/wght-italic.css';
 @import '@fontsource-variable/atkinson-hyperlegible-mono/wght.css';
 
+/* `light:` variant for the rare component that needs a theme-specific tweak. */
+@custom-variant light (&:where([data-theme='light'], [data-theme='light'] *));
+
 /* -----------------------------------------------------------------------------
-   1. Raw palette. The only place hex values appear. Components never use these
-      directly; they use the semantic tokens in section 2.
-      Contrast ratios are against paper / sheet / tray.
+   1. Raw palette. The only place hex values appear.
+      Default: dark ("Night lab"). Contrast is text against
+      chassis / sheet / raised / raised-hover / overlay, checked with a WCAG
+      script (text ≥ 4.5:1, control boundaries ≥ 3:1). See DESIGN_SYSTEM.md.
    -------------------------------------------------------------------------- */
 :root {
-  --paper: #f2f3ee; /* app canvas: cool notebook paper, deliberately not cream */
-  --sheet: #fbfbf8; /* panels, cards, inputs: a fresh sheet laid on the page */
-  --tray: #e8eae2; /* hover, secondary buttons */
-  --tray-pressed: #dde0d6; /* active/pressed */
-  --rule: #d4d7cc; /* dividers (decorative) */
-  --rule-strong: #7b8175; /* control boundaries: 3.6 / 3.9 / 3.3 */
+  /* Surfaces, darkest to lightest: each plane one step up. */
+  --chassis: #08090e; /* the frame: navigation lives here */
+  --well: #0b0d12; /* recessed: readouts, tracks, code */
+  --sheet: #0e1016; /* the working surface */
+  --raised: #151821; /* objects on the sheet: cards, inputs, nodes */
+  --raised-hover: #1b1f2a; /* a raised object under the pointer */
+  --overlay: #181c26; /* palette, menus, tooltips */
+  --rule: #1e2330; /* decorative dividers */
+  --rule-strong: #656c82; /* control boundaries: ≥ 3.0 on every surface */
 
-  --ink: #1b2130; /* primary text, blue-black: 14.4 / 15.5 / 13.2 */
-  --graphite: #4f5663; /* secondary text: 6.6 / 7.1 / 6.1 */
-  --pencil: #5e6571; /* tertiary text, placeholders: 5.3 / 5.7 / 4.8 */
+  --ink: #eceef4; /* 17.2 / 16.4 / 15.3 / 14.2 / 14.7 */
+  --graphite: #a3a8b9; /* 8.4 / 8.0 / 7.5 / 6.9 / 7.2 */
+  --pencil: #868b9e; /* 5.9 / 5.6 / 5.2 / 4.9 / 5.0 */
 
-  --ballpoint: #2541b2; /* actions, links, focus: 7.6 / 8.2 / 7.0; white on it 8.5 */
-  --ballpoint-hover: #1e3694;
-  --ballpoint-pressed: #172b7a;
+  --signal: #8a9bff; /* actions, links, focus: 7.8 / 7.4 / 6.9 / 6.4 / 6.7 */
+  --signal-hover: #9dabff;
+  --signal-pressed: #7487f5;
+  --on-signal: #08090e; /* 7.8 on signal */
 
-  --highlighter: #f5e15a; /* the signature: current location, selection, marks. Ink on it 12.1 */
+  --highlighter: #e9d65a; /* selection and marked passages */
+  --on-highlighter: #12152a; /* stays dark in both themes */
 
-  --moss: #2d6a4f; /* success: 5.7 / 6.2 / 5.3 */
-  --ochre: #8a5800; /* warning: 5.4 / 5.8 / 5.0 */
-  --red-pen: #b42318; /* danger: 5.9 / 6.3 / 5.4 */
+  --success-ink: #4cc38a; /* ≥ 7.4 */
+  --warning-ink: #e3a73b; /* ≥ 7.7 */
+  --danger-ink: #ff7a6e; /* ≥ 6.4 */
+
+  /* Stage hues: what part of the research process a module belongs to. All ≥ 6.8. */
+  --collect: #3ccfbd;
+  --understand: #a19cff;
+  --create: #e8b23a;
+  --orchestrate: #f283c0;
+
+  /* Elevation: a hairline ring, a 1px top highlight (light from above), and a
+     shadow that only deepens with the plane. No blur, no glow. */
+  --elev-sheet: 0 0 0 1px rgb(255 255 255 / 0.06), inset 0 1px 0 rgb(255 255 255 / 0.04), 0 30px 60px -30px rgb(0 0 0 / 0.8);
+  --elev-raised: 0 0 0 1px rgb(255 255 255 / 0.07), inset 0 1px 0 rgb(255 255 255 / 0.05), 0 1px 2px rgb(0 0 0 / 0.4), 0 4px 12px -6px rgb(0 0 0 / 0.6);
+  --elev-raised-hover: 0 0 0 1px rgb(255 255 255 / 0.11), inset 0 1px 0 rgb(255 255 255 / 0.07), 0 2px 4px rgb(0 0 0 / 0.4), 0 10px 24px -10px rgb(0 0 0 / 0.7);
+  --elev-overlay: 0 0 0 1px rgb(255 255 255 / 0.09), inset 0 1px 0 rgb(255 255 255 / 0.06), 0 24px 64px -12px rgb(0 0 0 / 0.8);
+  /* The sheet's ambient light: a faint lift at the top edge, fading out. */
+  --sheet-light: radial-gradient(110% 380px at 50% 0%, rgb(255 255 255 / 0.028), transparent 70%);
+  --scrim: rgb(3 4 8 / 0.62);
+}
+
+/* Light theme ("Daylight"). Same roles, retuned values. */
+[data-theme='light'] {
+  --chassis: #e8eaf0;
+  --well: #f2f3f7;
+  --sheet: #fcfcfd;
+  --raised: #ffffff;
+  --raised-hover: #ffffff;
+  --overlay: #ffffff;
+  --rule: #e1e3ea;
+  --rule-strong: #7c8194; /* 3.2 / 3.8 / 3.9 */
+
+  --ink: #12152a; /* 15.0 / 17.6 / 18.0 */
+  --graphite: #4b5064; /* 6.6 / 7.8 / 8.0 */
+  --pencil: #5c6175; /* 5.1 / 6.0 / 6.1 */
+
+  --signal: #2a48e0; /* 5.6 / 6.6 / 6.8; white on it 6.8 */
+  --signal-hover: #2340c8;
+  --signal-pressed: #1c33a6;
+  --on-signal: #ffffff;
+
+  --highlighter: #f7e463;
+
+  --success-ink: #1d7350;
+  --warning-ink: #8a5700;
+  --danger-ink: #bd241b;
+
+  --collect: #08716a;
+  --understand: #4f43e0;
+  --create: #875900;
+  --orchestrate: #b5327b;
+
+  --elev-sheet: 0 0 0 1px rgb(18 21 42 / 0.06), 0 1px 2px rgb(18 21 42 / 0.04), 0 12px 32px -16px rgb(18 21 42 / 0.16);
+  --elev-raised: 0 0 0 1px rgb(18 21 42 / 0.08), 0 1px 2px rgb(18 21 42 / 0.06), 0 3px 8px -3px rgb(18 21 42 / 0.08);
+  --elev-raised-hover: 0 0 0 1px rgb(18 21 42 / 0.12), 0 2px 4px rgb(18 21 42 / 0.06), 0 8px 20px -8px rgb(18 21 42 / 0.16);
+  --elev-overlay: 0 0 0 1px rgb(18 21 42 / 0.08), 0 4px 8px -2px rgb(18 21 42 / 0.08), 0 24px 56px -12px rgb(18 21 42 / 0.28);
+  --sheet-light: none;
+  --scrim: rgb(18 21 42 / 0.28);
 }
 
 /* -----------------------------------------------------------------------------
    2. Semantic tokens. Names follow shadcn/ui's conventions so components added
       with `shadcn add` pick up Axiom's theme automatically.
       Watch out: in shadcn, "accent" means a subtle HOVER background, not the
-      brand color. Axiom's action color (ballpoint) is "primary".
+      brand color. Axiom's action color (signal) is "primary".
    -------------------------------------------------------------------------- */
 :root {
-  color-scheme: light;
+  color-scheme: dark;
 
-  --background: var(--paper);
+  --background: var(--chassis);
   --foreground: var(--ink);
-  --card: var(--sheet);
+  --card: var(--raised);
+  --card-hover: var(--raised-hover);
   --card-foreground: var(--ink);
-  --popover: var(--sheet);
+  --popover: var(--overlay);
   --popover-foreground: var(--ink);
-  --primary: var(--ballpoint);
-  --primary-foreground: #ffffff;
-  --secondary: var(--tray);
+  --primary: var(--signal);
+  --primary-foreground: var(--on-signal);
+  --secondary: var(--well);
   --secondary-foreground: var(--ink);
-  --muted: var(--tray);
+  --muted: var(--well);
   --muted-foreground: var(--graphite);
   --subtle-foreground: var(--pencil);
-  --accent: var(--tray);
+  /* Hover and pressed are translucent ink, so they work on every plane. */
+  --accent: color-mix(in oklab, var(--ink) 6%, transparent);
   --accent-foreground: var(--ink);
+  --pressed: color-mix(in oklab, var(--ink) 10%, transparent);
   --highlight: var(--highlighter);
-  --highlight-foreground: var(--ink);
-  --destructive: var(--red-pen);
-  --success: var(--moss);
-  --warning: var(--ochre);
+  --highlight-foreground: var(--on-highlighter);
+  --destructive: var(--danger-ink);
+  --success: var(--success-ink);
+  --warning: var(--warning-ink);
   --border: var(--rule);
   --input: var(--rule-strong);
-  --ring: var(--ballpoint);
+  --ring: var(--signal);
+}
+
+[data-theme='light'] {
+  color-scheme: light;
 }
 
 @theme inline {
@@ -84,17 +159,19 @@
   --shadow-*: initial;
   --font-*: initial;
 
-  /* Colors → utilities like bg-card, text-muted-foreground, border-input */
+  /* Colors → utilities like bg-sheet, text-muted-foreground, border-input */
   --color-background: var(--background);
   --color-foreground: var(--foreground);
+  --color-sheet: var(--sheet);
   --color-card: var(--card);
+  --color-card-hover: var(--card-hover);
   --color-card-foreground: var(--card-foreground);
   --color-popover: var(--popover);
   --color-popover-foreground: var(--popover-foreground);
   --color-primary: var(--primary);
   --color-primary-foreground: var(--primary-foreground);
-  --color-primary-hover: var(--ballpoint-hover);
-  --color-primary-pressed: var(--ballpoint-pressed);
+  --color-primary-hover: var(--signal-hover);
+  --color-primary-pressed: var(--signal-pressed);
   --color-secondary: var(--secondary);
   --color-secondary-foreground: var(--secondary-foreground);
   --color-muted: var(--muted);
@@ -102,7 +179,7 @@
   --color-subtle-foreground: var(--subtle-foreground);
   --color-accent: var(--accent);
   --color-accent-foreground: var(--accent-foreground);
-  --color-pressed: var(--tray-pressed);
+  --color-pressed: var(--pressed);
   --color-highlight: var(--highlight);
   --color-highlight-foreground: var(--highlight-foreground);
   --color-destructive: var(--destructive);
@@ -111,15 +188,22 @@
   --color-border: var(--border);
   --color-input: var(--input);
   --color-ring: var(--ring);
+  --color-scrim: var(--scrim);
+  --color-stage-collect: var(--collect);
+  --color-stage-understand: var(--understand);
+  --color-stage-create: var(--create);
+  --color-stage-orchestrate: var(--orchestrate);
   --color-transparent: transparent;
   --color-current: currentColor;
 
-  /* Typefaces → font-sans (everything), font-mono (code, parameters, IDs only) */
+  /* Typefaces: font-display (titles, wordmark; set expanded), font-sans
+     (everything else), font-mono (code, parameters, identifiers only). */
+  --font-display: 'Mona Sans Variable', 'Atkinson Hyperlegible Next Variable', ui-sans-serif, sans-serif;
   --font-sans: 'Atkinson Hyperlegible Next Variable', ui-sans-serif, system-ui, sans-serif;
   --font-mono: 'Atkinson Hyperlegible Mono Variable', ui-monospace, Consolas, monospace;
 
-  /* Type scale (classic typographic progression), each step with its own line height.
-     UI base is 14px (text-sm); reading body is 18px (text-lg). */
+  /* Raw type scale. Prefer the type-* roles in section 4: they pair each size
+     with its weight, line height and family. */
   --text-xs: 0.75rem; /* 12 */
   --text-xs--line-height: 1rem;
   --text-sm: 0.875rem; /* 14: UI base */
@@ -127,32 +211,40 @@
   --text-base: 1rem; /* 16 */
   --text-base--line-height: 1.5rem;
   --text-lg: 1.125rem; /* 18: reading body */
-  --text-lg--line-height: 1.75rem; /* 1.55 for long reading */
+  --text-lg--line-height: 1.75rem;
   --text-xl: 1.3125rem; /* 21 */
   --text-xl--line-height: 1.75rem;
   --text-2xl: 1.5rem; /* 24 */
   --text-2xl--line-height: 2rem;
   --text-3xl: 2.25rem; /* 36 */
-  --text-3xl--line-height: 2.625rem;
+  --text-3xl--line-height: 2.5rem;
   --text-4xl: 3rem; /* 48 */
-  --text-4xl--line-height: 3.375rem;
+  --text-4xl--line-height: 3.25rem;
+  --text-5xl: 4rem; /* 64 */
+  --text-5xl--line-height: 4rem;
 
-  /* Radius encodes hierarchy: controls < panels; docked tool panes use none. */
-  --radius-sm: 4px; /* buttons, inputs, badges */
-  --radius-md: 6px; /* panels, cards, popovers */
-  --radius-full: 9999px; /* status dots only */
+  /* Radius grows with the plane: the larger the surface, the softer its corner. */
+  --radius-xs: 4px; /* badges, kbd */
+  --radius-sm: 6px; /* buttons, inputs, nav items */
+  --radius-md: 10px; /* cards, panels, popovers, map nodes */
+  --radius-lg: 14px; /* the sheet, dialogs */
+  --radius-full: 9999px; /* dots, avatars */
 
-  /* Depth comes from lightness + a 1px line. Shadows are for true overlays only. */
-  --shadow-overlay: 0 10px 30px -10px rgb(27 33 48 / 0.25), 0 0 0 1px var(--rule);
+  /* Elevation by plane (values switch with the theme). */
+  --shadow-sheet: var(--elev-sheet);
+  --shadow-raised: var(--elev-raised);
+  --shadow-raised-hover: var(--elev-raised-hover);
+  --shadow-overlay: var(--elev-overlay);
 
-  /* Motion: short, on color/background only. */
+  /* Motion: short and decisive. One curve for state changes, one for entrances. */
   --ease-out: cubic-bezier(0.2, 0, 0, 1);
-  --default-transition-duration: 120ms;
+  --ease-spring: cubic-bezier(0.3, 1.3, 0.5, 1);
+  --default-transition-duration: 150ms;
   --default-transition-timing-function: var(--ease-out);
 
-  /* Widths for the Document archetype: prose stays under ~72 characters. */
+  /* Widths: prose stays under ~72 characters; pages cap at 72rem. */
   --container-reading: 42rem;
-  --container-page: 64rem;
+  --container-page: 72rem;
 }
 
 /* -----------------------------------------------------------------------------
@@ -177,12 +269,11 @@
   * {
     border-color: var(--border);
     /* Set the focus color up front: `transition-colors` animates outline-color,
-       so without this the focus ring would fade in from the text color
-       instead of appearing instantly. */
+       so without this the focus ring would fade in from the text color. */
     outline-color: var(--ring);
   }
 
-  /* One focus style everywhere: a 2px ballpoint outline, offset from the element.
+  /* One focus style everywhere: a 2px signal outline, offset from the element.
      `outline` (not box-shadow) also survives Windows High Contrast mode. */
   :focus-visible {
     outline: 2px solid var(--ring);
@@ -192,29 +283,31 @@
   /* Selecting text looks like marking it with a highlighter. */
   ::selection {
     background: var(--highlighter);
-    color: var(--ink);
+    color: var(--on-highlighter);
   }
 
-  /* Icon system: Lucide everywhere, one stroke weight. Sizes come from the
-     context (16px default in controls, 14px in small controls and badges). */
+  /* The display face is always set expanded. Tracking utilities still override. */
+  .font-display {
+    font-stretch: 118%;
+    letter-spacing: -0.025em;
+  }
+
+  /* Icon system: Lucide everywhere, one stroke weight. */
   svg.lucide {
     stroke-width: 1.75;
   }
 
-  /* The highlighter stroke: a band across the lower part of the text, like a
-     real highlighter pass. Wraps cleanly across lines. Used for the page title
-     (where you are) and for marked passages. Not for decoration. */
+  /* A marked passage (Reader highlights, matched search terms). The mark covers
+     the full line so dark ink on it stays readable in both themes (a half-height
+     stroke left the top of each glyph dark-on-dark in the dark theme). */
   .highlighted {
-    background-image: linear-gradient(
-      transparent 52%,
-      var(--highlight) 52%,
-      var(--highlight) 90%,
-      transparent 90%
-    );
+    background-color: var(--highlight);
+    color: var(--on-highlighter);
+    border-radius: 2px;
     box-decoration-break: clone;
     -webkit-box-decoration-break: clone;
-    padding-inline: 0.12em;
-    margin-inline: -0.12em;
+    padding: 0.05em 0.15em;
+    margin-inline: -0.15em;
   }
 
   /* Tabular figures for any numbers that sit in columns. */
@@ -231,4 +324,203 @@
       transition-duration: 0.01ms !important;
     }
   }
+}
+
+/* -----------------------------------------------------------------------------
+   4. Type roles. Each pairs family, size, weight, line height and tracking, so
+      hierarchy is consistent everywhere. Color is applied separately.
+        type-display   dashboard greeting           Mona 600, 40 → 56
+        type-title     page titles (h1)             Mona 600, 30 → 40
+        type-heading   section headings (h2)        Mona 600, 18
+        type-subheading card / group titles (h3)    Atkinson 600, 14
+        type-lead      page descriptions            Atkinson 400, 16 / 26
+        type-body      interface text               Atkinson 400, 14 / 20
+        type-meta      metadata, captions, hints    Atkinson 500, 12 / 16
+   -------------------------------------------------------------------------- */
+@utility type-display {
+  font-family: var(--font-display);
+  font-stretch: 118%;
+  font-weight: 600;
+  font-size: 2.5rem;
+  line-height: 1.05;
+  letter-spacing: -0.03em;
+  @media (width >= 48rem) {
+    font-size: 3.5rem;
+  }
+}
+
+@utility type-title {
+  font-family: var(--font-display);
+  font-stretch: 115%;
+  font-weight: 600;
+  font-size: 1.875rem;
+  line-height: 1.1;
+  letter-spacing: -0.025em;
+  @media (width >= 48rem) {
+    font-size: 2.5rem;
+  }
+}
+
+@utility type-heading {
+  font-family: var(--font-display);
+  font-stretch: 108%;
+  font-weight: 600;
+  font-size: 1.125rem;
+  line-height: 1.5rem;
+  letter-spacing: -0.012em;
+}
+
+@utility type-subheading {
+  font-family: var(--font-sans);
+  font-weight: 600;
+  font-size: 0.875rem;
+  line-height: 1.25rem;
+}
+
+@utility type-lead {
+  font-family: var(--font-sans);
+  font-weight: 400;
+  font-size: 1rem;
+  line-height: 1.625rem;
+}
+
+@utility type-body {
+  font-family: var(--font-sans);
+  font-weight: 400;
+  font-size: 0.875rem;
+  line-height: 1.25rem;
+}
+
+@utility type-meta {
+  font-family: var(--font-sans);
+  font-weight: 500;
+  font-size: 0.75rem;
+  line-height: 1rem;
+  font-variant-numeric: tabular-nums;
+}
+
+/* -----------------------------------------------------------------------------
+   5. Surface utilities
+   -------------------------------------------------------------------------- */
+
+/* Measurement grid: the dotted field behind instruments (map, blueprints). */
+@utility bg-field {
+  background-image: radial-gradient(circle at 1px 1px, color-mix(in oklab, var(--ink) 11%, transparent) 1px, transparent 0);
+  background-size: 20px 20px;
+}
+
+/* The sheet's ambient top light, layered over its surface color. */
+@utility bg-sheet-lit {
+  background-color: var(--sheet);
+  background-image: var(--sheet-light);
+  background-repeat: no-repeat;
+}
+
+/* A raised object that responds to the pointer: lifts one step on hover. */
+@utility surface-interactive {
+  background-color: var(--card);
+  box-shadow: var(--elev-raised);
+  transition:
+    background-color 150ms var(--ease-out),
+    box-shadow 150ms var(--ease-out),
+    translate 150ms var(--ease-out);
+  &:hover {
+    background-color: var(--card-hover);
+    box-shadow: var(--elev-raised-hover);
+  }
+  &:active {
+    translate: 0 1px;
+  }
+}
+
+/* -----------------------------------------------------------------------------
+   6. Motion. Entrances answer navigation; nothing loops except progress.
+   -------------------------------------------------------------------------- */
+
+/* Each page enters with a short fade and a 4px rise when the route changes. */
+@keyframes page-in {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+}
+
+/* Research map: edges draw in once on first view. */
+@keyframes draw-edge {
+  from {
+    stroke-dashoffset: 100;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+@keyframes rise-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+
+/* A signal travelling along an edge, in answer to hover/focus/selection. */
+@keyframes flow {
+  to {
+    stroke-dashoffset: -10;
+  }
+}
+
+@keyframes overlay-in {
+  from {
+    opacity: 0;
+    transform: translateY(-4px) scale(0.985);
+  }
+}
+
+@keyframes pop-in {
+  from {
+    opacity: 0;
+    transform: scale(0.96);
+  }
+}
+
+@keyframes scrim-in {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes toast-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px) scale(0.98);
+  }
+}
+
+/* Route progress: an indeterminate sweep along the top of the sheet. */
+@keyframes progress-sweep {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(250%);
+  }
+}
+
+@keyframes shimmer {
+  to {
+    background-position: -200% 0;
+  }
+}
+
+/* Skeleton placeholder for loading content. */
+@utility skeleton {
+  border-radius: var(--radius-xs);
+  background: linear-gradient(
+    90deg,
+    color-mix(in oklab, var(--ink) 6%, transparent) 0%,
+    color-mix(in oklab, var(--ink) 11%, transparent) 50%,
+    color-mix(in oklab, var(--ink) 6%, transparent) 100%
+  );
+  background-size: 200% 100%;
+  animation: shimmer 1.6s linear infinite;
 }

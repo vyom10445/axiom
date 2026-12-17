@@ -2,7 +2,7 @@ import { createBrowserRouter, type RouteObject } from 'react-router'
 import { AppLayout } from '@/layouts/AppLayout'
 import { DashboardPage } from '@/pages/DashboardPage'
 import { ErrorPage } from '@/pages/ErrorPage'
-import { ModulePage } from '@/pages/ModulePage'
+import { LoadingScreen } from '@/components/LoadingScreen'
 import { NotFoundPage } from '@/pages/NotFoundPage'
 import { MODULES } from './modules'
 
@@ -30,11 +30,18 @@ export const router = createBrowserRouter([
     path: '/',
     element: <AppLayout />,
     errorElement: <ErrorPage />,
+    hydrateFallbackElement: <LoadingScreen />,
     children: [
       { index: true, element: <DashboardPage /> },
       ...MODULES.map((module) => ({
         path: module.path.slice(1), // child paths are relative: "discovery", not "/discovery"
-        element: <ModulePage module={module} />,
+        // Code-split: each module page loads on first visit (the shell shows
+        // a progress bar meanwhile). Today they share one placeholder page;
+        // as modules are built, each gets its own chunk.
+        lazy: async () => {
+          const { ModulePage } = await import('@/pages/ModulePage')
+          return { element: <ModulePage module={module} /> }
+        },
       })),
       ...devRoutes,
       { path: '*', element: <NotFoundPage /> },

@@ -1,118 +1,206 @@
 # Axiom: Design System
 
-> Established in Session 1.5. Tokens live in `frontend/src/index.css`, primitives in `frontend/src/components/`. A live reference of every token and component state is at **`/design-system`** (development builds only).
+> Established in Session 1.5 ("Instrument"), refined in Session 1.6: dark-first, type roles, surface depth, the re-routed research map and the interaction layer. Tokens live in `frontend/src/index.css`, primitives in `frontend/src/components/`. A live reference of every token and component state is at **`/design-system`** (development builds only).
 
-## 1. Direction: "Lab notebook"
+## 1. Direction: "Instrument"
 
-Axiom is where researchers read, mark up, compare and test. Its look comes from the research notebook rather than from software templates: **blue-black ink on cool notebook paper**, a **ballpoint blue** for actions, and one signature, the **highlighter**.
+Axiom should feel like a precision instrument a researcher keeps open all day, not a dashboard template. Three ideas carry that:
 
-- **Paper, not cream.** The canvas is a cool grey-green notebook paper (#F2F3EE). It keeps the calm, light feel of the first placeholder, while staying clear of the warm-cream-plus-serif look that most AI products (including Claude) use.
-- **The highlighter is the one bold thing.** It marks *where you are* (the current nav item and the page title) and *what you've marked* (selected text, highlighted passages). Nothing decorative uses it.
-- **Ballpoint for action.** Primary buttons, links and keyboard focus are ballpoint blue. Text is ink; secondary text is graphite and pencil.
-- **Color means something.** Moss, ochre and red-pen appear only for success, warning and danger. Data colors (charts, graph clusters) are a separate palette, designed with Visual Lab.
-- **One typeface, chosen for reading data.** Atkinson Hyperlegible (below).
+- **Planes, not lines.** The interface is built from stacked surfaces. Navigation sits on a dark **chassis**; work happens on a **sheet** inset into it; objects on the sheet (cards, inputs, the current nav item, map nodes) are **raised**; the command palette, menus, tooltips and toasts are **overlays**. Each plane is one step lighter and lit by a 1px highlight on its top edge, so depth reads without heavy shadows or blur.
+- **The research map is the signature.** The dashboard's "How Axiom works" is the module graph from `PRODUCT_OVERVIEW.md` drawn as an interactive instrument. The logomark is the same language: an "A" drawn as nodes and edges, its apex lit in the signal color.
+- **Color carries meaning.** Four **stage hues** (Collect teal, Understand indigo, Create amber, Orchestrate magenta) mark which part of the research process a module belongs to. **Signal blue** is for actions, links and focus. The **highlighter** is for text selection and marked passages. Nothing is colored for decoration; no gradients except the sheet's barely visible top light.
 
-Revised in Session 1.5 after review: the first direction ("Cyanotype", dark Prussian blue with Newsreader + Instrument Sans) was rejected as too dark, and its fonts read as Claude's own interface.
+**Dark ("Night lab") is the default; light ("Daylight") is opt-in.** Researchers spend hours in the product, often in the evening.
+
+Inspirations named by the product owner: Linear (density, the command palette), Arc (the inset sheet), Readwise Reader (reading comfort), Notion (calm), Spline (a live, spatial hero). Rejected along the way: "Cyanotype" (too dark as a default and fonts read as Claude's), "Lab notebook" (too flat, no signature, dated layout).
 
 ## 2. Tokens
 
 Two layers in `index.css`:
 
-1. **Raw palette** (`:root`): the only place hex values appear (`--paper`, `--ballpoint`, `--highlighter`, ...).
-2. **Semantic tokens** (`:root`), named after shadcn/ui's conventions (`--background`, `--primary`, `--muted-foreground`, ...), plus `--highlight`. Components only use these, via Tailwind utilities (`bg-card`, `text-muted-foreground`, `bg-highlight`).
+1. **Raw palette**: `:root` holds the dark values, `[data-theme='light']` the light ones. The only place hex values appear.
+2. **Semantic tokens**, named after shadcn/ui's conventions (`--background`, `--card`, `--primary`, ...), plus Axiom's `--sheet`, `--card-hover`, `--highlight`, `--pressed`, `--scrim` and the four `--stage-*` hues. Components only use these, via Tailwind utilities.
 
-`@theme inline` maps the semantic tokens to Tailwind utilities and **removes Tailwind's default palette and scales**, so `bg-purple-500` or `rounded-xl` don't exist: off-system values fail to style rather than drift in.
+`@theme inline` maps semantic tokens to utilities and **removes Tailwind's default palette and scales**, so `bg-purple-500` or `rounded-xl` don't exist.
+
+### Planes
+
+| Plane | Utility | Dark | Light | Shadow | Holds |
+|---|---|---|---|---|---|
+| 0 Chassis | `bg-background` | #08090E | #E8EAF0 | none | Sidebar, mobile top bar |
+| Well | `bg-muted` | #0B0D12 | #F2F3F7 | none | Recessed: readouts, palette footer |
+| 1 Sheet | `bg-sheet-lit` | #0E1016 | #FCFCFD | `shadow-sheet` | The page and its toolbar. `-lit` adds a faint top light in dark |
+| 2 Raised | `bg-card` | #151821 | #FFFFFF | `shadow-raised` | Cards, inputs, secondary buttons, current nav item, map nodes |
+| 2 Raised, hover | `bg-card-hover` | #1B1F2A | #FFFFFF | `shadow-raised-hover` | A raised object under the pointer |
+| 3 Overlay | `bg-popover` | #181C26 | #FFFFFF | `shadow-overlay` | Palette, menus, tooltips, toasts (palette over `bg-scrim`) |
+
+Shadows in dark are a hairline ring (6–11% white), a 1px inset top highlight (4–7% white) and a black drop shadow that only deepens with the plane. **`surface-interactive`** is the utility for anything raised and clickable: it applies raised, steps to raised-hover on hover, and gives 1px on press. Hover and pressed for flat items (`bg-accent`, `bg-pressed`) are translucent ink, so they work on any plane.
 
 ### Color
 
-| Name | Token | Hex | Role | Contrast (paper / sheet / tray) |
+Contrast is text against chassis / sheet / raised / raised-hover / overlay, checked with a WCAG script. Every text value ≥ 4.5:1; control boundaries ≥ 3:1.
+
+| Role | Token | Dark | Light | Dark contrast (min) | Light contrast (min) |
+|---|---|---|---|---|---|
+| Primary text | `foreground` | #ECEEF4 | #12152A | 14.2 | 15.0 |
+| Secondary text | `muted-foreground` | #A3A8B9 | #4B5064 | 6.9 | 6.6 |
+| Tertiary text, placeholders | `subtle-foreground` | #868B9E | #5C6175 | 4.9 | 5.1 |
+| Divider (decorative) | `border` | #1E2330 | #E1E3EA | — | — |
+| Control boundary | `input` | #656C82 | #7C8194 | ≥ 3.0 | 3.2 |
+| Signal: actions, links, focus | `primary`, `ring` | #8A9BFF | #2A48E0 | 6.4 | 5.6 |
+| Text on signal | `primary-foreground` | #08090E (7.8) | #FFFFFF (6.8) | | |
+| Highlighter | `highlight` | #E9D65A | #F7E463 | ink on it 12.2 | 13.9 |
+| Success / warning / danger | `success`, `warning`, `destructive` | #4CC38A / #E3A73B / #FF7A6E | #1D7350 / #8A5700 / #BD241B | ≥ 6.4 | ≥ 4.8 |
+
+### Stage hues
+
+| Stage | Utilities | Dark | Light | Modules |
 |---|---|---|---|---|
-| Paper | `background` | #F2F3EE | App canvas | — |
-| Sheet | `card`, `popover` | #FBFBF8 | Panels, cards, inputs | — |
-| Tray | `accent`, `secondary`, `muted` | #E8EAE2 | Hover, secondary buttons | — |
-| Tray pressed | `pressed` | #DDE0D6 | Active (pressed) state | — |
-| Rule | `border` | #D4D7CC | Dividers (decorative) | — |
-| Rule strong | `input` | #7B8175 | Control boundaries | 3.6 / 3.9 / 3.3 (≥ 3:1) |
-| Ink | `foreground` | #1B2130 | Primary text | 14.4 / 15.5 / 13.2 |
-| Graphite | `muted-foreground` | #4F5663 | Secondary text | 6.6 / 7.1 / 6.1 |
-| Pencil | `subtle-foreground` | #5E6571 | Tertiary text, placeholders | 5.3 / 5.7 / 4.8 |
-| Ballpoint | `primary`, `ring` | #2541B2 | Actions, links, focus | 7.6 / 8.2 / 7.0; white on it 8.5 |
-| Highlighter | `highlight` | #F5E15A | Current location, selection, marks | ink on it 12.1 |
-| Moss | `success` | #2D6A4F | Success | 5.7 / 6.2 / 5.3 |
-| Ochre | `warning` | #8A5800 | Warning | 5.4 / 5.8 / 5.0 |
-| Red pen | `destructive` | #B42318 | Danger | 5.9 / 6.3 / 5.4 |
+| Collect | `*-stage-collect` | #3CCFBD | #08716A | Discovery, Library |
+| Understand | `*-stage-understand` | #A19CFF | #4F43E0 | Reader, Intelligence, Graph |
+| Create | `*-stage-create` | #E8B23A | #875900 | Gap Intelligence, Visual Lab, Experiment Lab |
+| Orchestrate | `*-stage-orchestrate` | #F283C0 | #B5327B | AI Research Agents, Workspace |
 
-Every text token meets WCAG AA (4.5:1) on every surface; control boundaries meet 3:1. The Reader shows papers on `sheet`.
+All pass 4.5:1 as text on every plane. Stages are defined in `src/app/modules.ts`. Use `STAGE_STYLES[stage]` for class names (`text`, `bg`, `tint` 12% fill, `ring`, `ringStrong`, `stroke`, `fill`). **Tailwind only generates classes it can find as literal strings**: never build one at runtime (`'bg-' + x`, `.replace(...)`); add a literal entry instead.
 
-### Typography
+## 3. Typography
 
-**Atkinson Hyperlegible Next** for everything, **Atkinson Hyperlegible Mono** for code, parameters and identifiers (not for labels). The family was designed by the Braille Institute so that easily confused characters stay distinct (`I l 1`, `O 0`, `rn m`). In a research tool that matters: DOIs, arXiv IDs, hyperparameters and citations must be read exactly. One superfamily keeps the voice consistent; hierarchy comes from size and weight.
+Three faces, self-hosted through `@fontsource-variable/*`:
 
-Self-hosted through `@fontsource-variable/*` (no third-party font requests). Scale (px): 12, 14 (interface default), 16, 18 (reading, line-height 1.55), 21, 24, 36, 48. Page titles: regular weight, slight negative tracking, with the highlighter stroke (`.highlighted`). No all-caps labels. Use `.tabular` for numbers in columns.
+- **Mona Sans**, set **expanded** (width 108–118%): display, titles and section headings. The width is the brand's voice.
+- **Atkinson Hyperlegible Next**: everything else. Designed so easily confused characters stay distinct (`I l 1`, `O 0`, `rn m`): DOIs, arXiv IDs and parameters must be read exactly.
+- **Atkinson Hyperlegible Mono**: code, parameters, identifiers. Not for labels or shortcut hints.
 
-### Space, radius, elevation, motion
+### Type roles
 
-- **Spacing:** Tailwind's 4px grid (`gap-2`, `px-3`, ...). Controls are 28px (`sm`), 32px (`md`, default) and 40px (`lg`) tall.
-- **Widths:** `max-w-reading` (42rem, about 70 characters) for prose; `max-w-page` (64rem) for wider document pages.
-- **Radius:** `rounded-sm` (4px) for controls, `rounded-md` (6px) for panels and cards, `rounded-full` for dots. That's all.
-- **Elevation:** none for flat UI; surfaces separate by lightness and 1px lines. `shadow-overlay` is reserved for floating layers (menus, popovers, canvas tool palettes).
-- **Motion:** 120ms ease-out color transitions on interactive elements. Nothing moves on its own. `prefers-reduced-motion` disables transitions and the loading spinner's rotation.
+Use these utilities (defined in `index.css` §4) instead of combining size, weight and family by hand. They fix family, size, weight, line height and tracking; color is applied separately.
 
-## 3. States
+| Role | Use | Face, weight | Size / line height |
+|---|---|---|---|
+| `type-display` | Dashboard greeting only | Mona 600, 118% wide, −0.03em | 40 → 56 (≥ 768px) / 1.05 |
+| `type-title` | Page titles (h1) | Mona 600, 115%, −0.025em | 30 → 40 / 1.1 |
+| `type-heading` | Section headings (h2) | Mona 600, 108%, −0.012em | 18 / 24 |
+| `type-subheading` | Card, group and list-item titles (h3) | Atkinson 600 | 14 / 20 |
+| `type-lead` | Page descriptions | Atkinson 400 | 16 / 26 |
+| `type-body` | Interface text | Atkinson 400 | 14 / 20 |
+| `type-meta` | Metadata, captions, hints, stage labels | Atkinson 500, tabular figures | 12 / 16 |
+
+Rules: three weights only (400 text, 500 meta, 600 headings and emphasis). Color sets the second axis of hierarchy: titles and subheadings `text-foreground`, descriptions `text-muted-foreground`, meta `text-subtle-foreground`. Reading text (the Reader) is 18/28. Sentence case; no all-caps labels.
+
+## 4. Space, radius, motion
+
+- **Spacing:** Tailwind's 4px grid. Controls are 28px (`sm`), 32px (`md`) and 40px (`lg`); the dashboard command field is 48px. Pages: 20px side padding on mobile, 48px from 768px.
+- **Widths:** `max-w-reading` (42rem) for prose; `max-w-page` (72rem) for wide pages.
+- **Radius grows with the plane:** `rounded-xs` 4px (badges, kbd), `rounded-sm` 6px (controls, nav items), `rounded-md` 10px (cards, panels, map nodes, menus), `rounded-lg` 14px (the sheet, the palette), `rounded-full` (dots, avatar).
+- **Texture:** `bg-field` (a 20px dot grid) marks instrument surfaces only: the map and blueprints.
+
+### Motion and interaction
+
+| What | How | Duration / curve |
+|---|---|---|
+| State changes (hover, pressed, color) | `transition-*` on the changed properties only | 150ms `--ease-out` |
+| Press feedback | Buttons `scale(0.97)`, nav items `0.985`, raised tiles 1px down | 150ms |
+| Page change | The page fades in and rises 4px (`page-in`), keyed by path; the sheet scrolls back to the top | 220ms |
+| Lazy page loading | A 2px signal-blue sweep along the top of the sheet (`useNavigation`) | while loading |
+| First load of a split page | `LoadingScreen`: the mark breathing on the chassis | while loading |
+| Overlays | Palette `overlay-in`; menus, tooltips `pop-in`; toasts `toast-in` with `--ease-spring` | 120–220ms |
+| Theme switch | Cross-fade via the View Transitions API, where supported | browser default |
+| Research map | Edges draw in once; on hover/focus/selection connections light up with a travelling signal | 800ms once; 1.1s loop while active |
+
+**Nothing moves on its own** except loading indicators and the one draw-in on the dashboard. `prefers-reduced-motion` turns every animation and transition off (and the theme switch becomes instant).
+
+### Feedback
+
+- **Toasts** (`useToast()`): the outcome of an action the user just took, named with the action's own verb. Bottom right, 4.5s, paused under the pointer, announced politely. Today they also say honestly when an action belongs to a module that isn't built yet.
+- **Tooltips** (`Tooltip`): icon-only buttons and shortcut teaching. They appear on hover and keyboard focus. Never the only place for essential information.
+- **Empty states** (`EmptyState`): what will be here, why it's empty and how to fill it. A dashed outline marks a slot waiting for content; an optional faint preview sketches its shape (list, timeline or tiles) and carries no data. **No fake data:** sample content must be labelled as such, and Session 1.6 uses none.
+
+## 5. States
 
 | State | Treatment |
 |---|---|
-| Hover | One surface step lighter (`hover:bg-accent`); primary button goes to `primary-hover` |
-| Active | `active:bg-pressed` (primary: `primary-pressed`) |
-| Focus | Global `:focus-visible` rule: 2px ballpoint outline, 2px offset (inputs: 0 offset + ballpoint border). Shown for keyboard, not mouse clicks |
-| Current location | Nav item filled with the highlighter, driven by `aria-current="page"`; the page title carries the highlighter stroke |
-| Disabled | 50% opacity, `not-allowed` cursor, no hover change (`enabled:` variants) |
-| Loading | `Button loading`: spinner replaces the icon, `aria-busy`, disabled |
-| Invalid | `aria-invalid="true"` on an input: red border and focus outline; pair with an error message linked by `aria-describedby` |
+| Hover | Raised objects step to raised-hover (`surface-interactive`); flat items `bg-accent`; primary `primary-hover` |
+| Active (pressed) | Slight scale-down; `bg-pressed`; primary `primary-pressed` |
+| Focus | Global `:focus-visible`: 2px signal outline, 2px offset (map nodes 3px; inputs 0 + signal border). Keyboard only |
+| Current location | Nav item lifts onto the raised plane, semibold; breadcrumbs name stage and module |
+| Selected (map) | 2px ring in the module's stage hue (`ringStrong`), `aria-pressed="true"` |
+| Previewed (map hover/focus) | 1px stage ring, connected edges lit, unrelated modules dimmed to 35% |
+| Disabled | 50% opacity, `not-allowed`, no hover change; menu items say why ("Accounts aren't available yet") |
+| Loading | Skeleton (`skeleton` utility), `Button loading`, route progress bar, status dot pulse |
+| Invalid | `aria-invalid="true"`: red border and outline, message linked by `aria-describedby` |
 
-## 4. Icons
+## 6. Icons
 
-**Lucide** (`lucide-react`) only. Stroke width 1.75 everywhere (global rule in `index.css`). 16px in normal controls, 14px in small ones and badges, sized by the parent component (`[&_svg]:size-4`) so call sites just write `<Search />`. Decorative icons get `aria-hidden`; icon-only buttons need an `aria-label`. Each module's icon is defined in `src/app/modules.ts`.
+**Lucide** only, stroke 1.75. 16px in controls, 14px in small controls, badges and map nodes. Module icons appear in their stage hue. Decorative icons get `aria-hidden`; icon-only buttons need an `aria-label` and usually a `Tooltip`.
 
-## 5. Components
+## 7. Components
 
-`src/components/ui/` holds primitives whose source came from **shadcn/ui** and was restyled for Axiom. We own this code: edit it directly.
+`src/components/ui/`: primitives whose source came from **shadcn/ui** (or follow its pattern over Radix), restyled for Axiom. We own this code.
 
 | Component | Variants / parts | Use |
 |---|---|---|
-| `Button` | `primary` (one per region), `secondary` (default), `outline`, `ghost`, `destructive`, `link`; sizes `sm`, `md`, `lg`, `icon`, `icon-sm`; `loading`; `asChild` (render a router `<Link>` as a button) | Actions |
-| `Input` | text, file; `aria-invalid` | Single-line entry |
-| `Label` | — | Labels for controls (`htmlFor`) |
-| `Badge` | `neutral` (default), `primary`, `success`, `warning`, `danger` | Status or category, not decoration |
-| `Card` | `CardHeader`, `CardTitle`, `CardDescription`, `CardAction`, `CardContent`, `CardFooter` | A self-contained object (a run, a paper). Not a wrapper for every section |
+| `Button` | `primary` (one per region), `secondary` (raised, default), `outline`, `ghost`, `destructive`, `link`; sizes `sm`, `md`, `lg`, `icon`, `icon-sm`; `loading`; `asChild` (link styling works too) | Actions |
+| `Input`, `Label` | — | Single-line entry |
+| `Badge` | `neutral`, `primary`, `success`, `warning`, `danger` | Status or category |
+| `Card` | Header, Title, Description, Action, Content, Footer | A self-contained object on the raised plane |
+| `Kbd` | — | Shortcut hints (hide on touch layouts) |
+| `Tooltip`, `TooltipProvider` | `label`, `shortcut`, `side` | Radix Tooltip |
+| `DropdownMenu` + `Content`, `Item`, `Label`, `Separator`, `Trigger` | — | Radix menu: arrow keys, typeahead, Escape |
 
-Others: `components/navigation/NavItem` + `SideNav` (primary navigation), `components/PageHeader` (serif title + description + actions).
+Shared, outside `ui/`:
 
-Adding another shadcn component: `pnpm dlx shadcn@4.24.1 add <name>` (uses `components.json`), then restyle it to the tokens: remove `dark:` variants, `rounded-lg`/`xl`, `ring-*` focus styles (the global focus rule handles focus), and check it on `/design-system`.
+| Component | Where | What |
+|---|---|---|
+| `AxiomMark`, `Wordmark` | `components/brand/` | Logomark and name |
+| `CommandPaletteProvider` | `components/command/` | Ctrl/⌘ K palette. `useCommandPalette()`, `MOD_KEY` in `command-palette-context.ts` |
+| `Toaster` | `components/feedback/` | Toasts. `useToast()` in `toast-context.ts` |
+| `SideNav`, `NavItem`, `Toolbar`, `SearchTrigger`, `ProfileMenu` | `components/navigation/` | Navigation by stage; sheet toolbar (breadcrumbs, theme); sidebar search; account placeholder and preferences |
+| `PageHeader` | `components/` | Context (icon + meta) → title → description, plus contextual actions |
+| `EmptyState` | `components/` | Empty regions with a preview and next actions |
+| `ModuleGlyph` | `components/` | A module's icon on a stage-tinted raised tile |
+| `ArchetypeBlueprint` | `components/` | Schematic of a layout archetype |
+| `LoadingScreen` | `components/` | First-load fallback |
+| `ResearchMap` | `features/research-map/` | The dashboard instrument (below) |
 
-## 6. Layout archetypes
+Adding another shadcn component: `pnpm dlx shadcn@4.24.1 add <name>`, then restyle to the tokens: remove `dark:` variants (themes come from tokens), off-scale radii and `ring-*` focus styles, use the type roles, and check it on `/design-system` in both themes.
 
-The ten modules do different kinds of work, so they don't share one page template. `AppLayout` provides only the navigation frame; each page picks one archetype. The archetype per module is recorded in `modules.ts` (`layout`).
+### The research map
+
+- **Layout from meaning:** Research Library is a rail along the bottom ("the shared data foundation"), AI Research Agents a rail along the top ("act on any module"). The other eight modules sit between, left to right in the order work flows, on three rows, over the four stage bands.
+- **Routing:** every edge is an explicit orthogonal route with 12px rounded corners (`ROUTES` in `ResearchMap.tsx`), ending in a chevron. Each edge has a casing in the surface color, so the one crossing the topology forces (Experiments → Library under Visual Lab → Workspace) reads as a bridge. Small dots ("taps") mark where edges meet a rail.
+- **States:** idle, previewed (hover/focus), selected, dimmed; see §5. The readout below the map describes the previewed module and, when one is selected, offers Clear and Open.
+- **Keyboard:** the map is one Tab stop (roving tabindex). Arrow keys move to the nearest module in that direction; Enter or Space selects; Enter on the selected module opens it (so does double-click); Escape clears. Selections are announced.
+- **Small screens:** the map becomes a list of modules.
+
+## 8. Layout archetypes
+
+`AppLayout` provides only the frame (chassis, sidebar, sheet, toolbar, providers). Each page picks one archetype inside the sheet; the archetype per module is in `modules.ts` (`layout`), described by `LAYOUT_LABEL`, drawn by `ArchetypeBlueprint`.
 
 ```
-Document                Reader                   Canvas                    Console
-┌──┬────────────┐       ┌──┬────────┬─────┐      ┌──┬────────────────┐      ┌──┬──────┬────────┐
-│  │ Title      │       │  │        │Notes│      │  │ ┌tools┐   ┌insp┐│      │  │ runs │ chart  │
-│  │ ─────────  │       │  │ paper  │ Q&A │      │  │ └─────┘   │    ││      │  │      ├────────┤
-│  │ prose/list │       │  │ (light │ cite│      │  │   full-bleed   ││      │  │      │ logs   │
-│  │  ≤ 42rem   │       │  │ paper) │     │      │  │   graph / plot └┘│      │  │      │ (mono) │
-└──┴────────────┘       └──┴────────┴─────┘      └──┴────────────────┘      └──┴──────┴────────┘
+chassis ─────────────────────────────────────────────────────
+│ ▲ Axiom       ┌ sheet ────────────────────────────────────┐
+│ [Search  ⌘K]  │ Axiom › Understand › Reader          ☼   │
+│ ▣ Dashboard   ├───────────────────────────────────────────┤
+│ • Collect     │                                           │
+│   Discovery   │   the page's archetype                    │
+│   Library     │   (document, reader, canvas or console)   │
+│ • Understand  │   scrolls inside the sheet                │
+│   ...         │                                           │
+│ ● API ● DB    │                                           │
+│ (◯) Local ⇅   └───────────────────────────────────────────┘
 ```
+
+**Only the sheet's inner area scrolls.** The column holding the sheet is pinned to the viewport (`md:h-dvh md:min-h-0`; a grid item is otherwise at least as tall as its content, which made the whole document scroll), and the sheet uses `overflow-clip`, which clips like `hidden` but can't be scrolled by `scrollIntoView` or find-in-page.
 
 | Archetype | Modules | Shape |
 |---|---|---|
-| **Document** | Discovery, Library, Research Intelligence, Gap Intelligence, Workspace | Padded, left-aligned, width-limited column (`DocumentLayout`; `wide` for tables) |
-| **Reader** | Intelligent Reader | Split: the paper on a `sheet` surface beside a side panel for notes, questions and citations; highlights use the highlighter. Resizable; side panel collapses below `lg` |
-| **Canvas** | Research Graph, Visual Lab | Full-bleed, no page padding or max width. Tools and inspector float on `popover` with `shadow-overlay` |
-| **Console** | Experiment Lab, AI Research Agents | Dense, resizable panes: run list, metrics, logs (monospace), compact 28px controls |
+| **Document** | Discovery, Library, Research Intelligence, Gap Intelligence, Workspace | Padded, left-aligned, width-limited column (`DocumentLayout`; `wide` for tables and the dashboard) |
+| **Reader** | Intelligent Reader | The paper on a raised surface beside a panel for notes, questions and citations |
+| **Canvas** | Research Graph, Visual Lab | Full-bleed inside the sheet on `bg-field`; tools and inspector float on the overlay plane |
+| **Console** | Experiment Lab, AI Research Agents | Dense, resizable panes: runs, metrics, logs (monospace), 28px controls |
 
-Only `DocumentLayout` exists today; the other three are built with the modules that need them (and their dependencies, e.g. a PDF renderer or graph library, are chosen then).
+Only `DocumentLayout` exists today; the others are built with their modules.
 
-## 7. Writing
+## 9. Writing
 
-Sentence case. Plain verbs that say what happens ("Start run", not "Submit"). Errors say what happened and what to do. No middle-dot meta strings, no ALL-CAPS eyebrows, no decorative numbering.
+Sentence case. Plain verbs that say what happens ("Upload a paper", not "Submit"). An action keeps its name in its feedback. Errors say what happened and what to do. Empty states say what will be here and how to start. No middle-dot meta strings, no all-caps eyebrows, no decorative numbering, no arrows appended to button text.

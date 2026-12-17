@@ -1,6 +1,6 @@
 # Axiom — Architecture
 
-> **Status (Session 1.4):** the frontend, backend and database foundation are **built and verified**, and both apps are organized for the ten modules: a layered backend under `/api/v1`, and a routed frontend with placeholder pages for every module. The browser calls the API through CORS; the API connects to PostgreSQL 16 + pgvector through SQLAlchemy; Alembic manages the schema. **No application tables exist yet.** They are designed together with the Research Workspace and Research Library modules. Everything marked *planned* or **Open decision** is not built.
+> **Status (Session 1.6):** the frontend, backend and database foundation are **built and verified**, and both apps are organized for the ten modules: a layered backend under `/api/v1`, and a routed frontend with the application shell, the dashboard and a page for every module (empty states until each module is built). The browser calls the API through CORS; the API connects to PostgreSQL 16 + pgvector through SQLAlchemy; Alembic manages the schema. **No application tables exist yet.** They are designed together with the Research Workspace and Research Library modules. Everything marked *planned* or **Open decision** is not built.
 
 ---
 
@@ -205,13 +205,13 @@ There's no repository pattern, dependency-injection framework, or microservices 
 
 | Folder | Contains | Rule |
 |---|---|---|
-| `app/` | `App.tsx`, `router.tsx`, `modules.ts` | App-wide wiring only |
+| `app/` | `App.tsx`, `router.tsx`, `modules.ts` (registry, stages, flows), `module-content.ts` (per-module page copy) | App-wide wiring and app-wide data only |
 | `layouts/` | `AppLayout` (navigation frame), `DocumentLayout` (an archetype) | Page frames; the shell wraps routes via `<Outlet />`, each page picks its archetype |
 | `pages/` | One component per route | Composes features and components; little logic of its own |
 | `features/<name>/` | A capability's UI, hooks and **typed API calls** | Self-contained; may use `components/`, `hooks/`, `lib/`, `types/` |
-| `components/ui/` | Design-system primitives (Button, Input, Label, Badge, Card), source from shadcn/ui, owned and restyled | Styled only with tokens; no app knowledge |
-| `components/` | Shared presentational UI (`PageHeader`, `navigation/`) | No data fetching, no feature knowledge |
-| `hooks/` | Shared hooks (`useApiQuery`, `useDocumentTitle`) | Generic; not tied to one feature |
+| `components/ui/` | Design-system primitives (Button, Input, Label, Badge, Card, Kbd, Tooltip, DropdownMenu), source from shadcn/ui or its pattern over Radix, owned and restyled | Styled only with tokens; no app knowledge |
+| `components/` | Shared UI: `PageHeader`, `EmptyState`, `ModuleGlyph`, `ArchetypeBlueprint`, `LoadingScreen`, `brand/`, `navigation/` (SideNav, Toolbar, ProfileMenu), `command/` (palette), `feedback/` (toasts) | No data fetching, no feature knowledge |
+| `hooks/` | Shared hooks (`useApiQuery`, `useDocumentTitle`, `useTheme`) | Generic; not tied to one feature |
 | `lib/` | `api-client.ts`, `utils.ts` (`cn`) | Framework-agnostic infrastructure |
 | `types/` | Shared types (`ModuleDefinition`) | Types used across features |
 
@@ -222,9 +222,11 @@ Imports use the `@/` alias for `src/` (`@/components/ui/button`). Dependencies p
 - **Library:** React Router 8 (`createBrowserRouter` + `RouterProvider`), using the History API, so URLs are clean (`/library`, not `/#/library`).
 - **Route table** (`app/router.tsx`): one root route renders `AppLayout`; its children are `/` (Dashboard), one route per module generated from `MODULES`, and `*` (NotFound). `errorElement` catches rendering errors.
 - **Module registry** (`app/modules.ts`): the ten modules (id, name, path, summary, icon, layout archetype) defined once. The routes, sidebar navigation and dashboard index are all generated from it.
-- **Placeholders:** all ten module routes currently render the shared `ModulePage`. When a module is built, its route points at `features/<module>/…Page` instead.
+- **Placeholders:** all ten module routes currently render the shared `ModulePage` (header with the primary action, an empty state, what the module will do, its planned layout and its connections; copy in `app/module-content.ts`). When a module is built, its route points at `features/<module>/…Page` instead.
+- **Code splitting:** module routes use the router's `lazy` option, so each page's code loads on first visit. During that load the shell shows a progress bar (`useNavigation().state === 'loading'`); on the very first page load the root's `hydrateFallbackElement` (`LoadingScreen`) is shown. Vendor code is split into its own chunks (see TECH_STACK).
+- **Transitions:** the page area is keyed by path, so each page enters with a short fade; the sheet (the scroll container, not the window) is scrolled to the top on navigation.
 - **Dev-only route:** `/design-system` (the design-system reference) is registered only when `import.meta.env.DEV`, and lazily imported, so it is absent from production bundles (verified).
-- Verified in headless Edge: all 11 routes, `/design-system` and an unknown path render the right heading, active nav item and document title.
+- Verified in headless Edge (Session 1.6): all 11 routes and an unknown path render the right heading and active nav item, with no console errors or warnings.
 
 ### 5.3 API client (`lib/api-client.ts`)
 
@@ -236,6 +238,10 @@ Imports use the `@/` alias for `src/` (`@/components/ui/button`). Dependencies p
 ### 5.4 Styling and the design system
 
 Styling is Tailwind CSS 4 utilities over **design tokens** defined once in `src/index.css` (raw palette → semantic tokens → `@theme` utilities). Tailwind's default palette is removed, so only tokens can be used. Shared primitives live in `components/ui/`. Full reference: `docs/DESIGN_SYSTEM.md`.
+
+The shell (`layouts/AppLayout.tsx`) is built from planes: the sidebar on the chassis (navigation, system status, profile menu), the page on an inset sheet with a toolbar (breadcrumbs, theme). It provides three app-wide services through React context: `TooltipProvider`, `Toaster` (`useToast()`) and `CommandPaletteProvider` (`useCommandPalette()`, owns the Ctrl/⌘ K shortcut). Only the sheet's inner area scrolls: the sheet column is pinned to the viewport height and the sheet uses `overflow: clip`. A skip link jumps to `#main`. Dark is the default theme. The theme is stored on `<html data-theme>` and read through `hooks/useTheme.ts` (`useSyncExternalStore`), so every component sees the same value; an inline script in `index.html` applies it before first paint.
+
+`app/modules.ts` is the single source for modules **and** their relationships: `STAGES`, each module's `stage`, and `MODULE_FLOWS` (the "How the modules connect" diagram from `PRODUCT_OVERVIEW.md` as data). The navigation, breadcrumbs, command palette, research map and module pages all derive from it. If the product overview's diagram changes, change `MODULE_FLOWS`.
 
 `AppLayout` owns only the navigation frame (sidebar ≥ 768px; top bar + disclosure menu below). Pages choose one of four **layout archetypes** (document, reader, canvas, console), so the Reader, Graph, Visual Lab and Experiment Lab are not forced into the same page template.
 

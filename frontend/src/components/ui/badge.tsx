@@ -7,11 +7,11 @@ import { cn } from '@/lib/utils'
 // Badges label state or category. Color is reserved for meaning: use `neutral`
 // unless the badge reports a state (success / warning / danger) or the current selection (primary).
 const badgeVariants = cva(
-  'inline-flex h-5 w-fit shrink-0 items-center gap-1 rounded-sm border px-1.5 text-xs font-medium whitespace-nowrap [&>svg]:size-3 [&>svg]:shrink-0',
+  'inline-flex h-5 w-fit shrink-0 items-center gap-1 rounded-xs border px-1.5 text-xs font-medium whitespace-nowrap [&>svg]:size-3 [&>svg]:shrink-0',
   {
     variants: {
       variant: {
-        neutral: 'border-border bg-transparent text-muted-foreground',
+        neutral: 'border-border bg-muted text-muted-foreground',
         primary: 'border-primary/30 bg-primary/10 text-primary',
         success: 'border-success/30 bg-success/10 text-success',
         warning: 'border-warning/30 bg-warning/10 text-warning',
