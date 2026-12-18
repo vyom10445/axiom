@@ -2,7 +2,7 @@
 
 **An AI-powered research and experimentation platform.** Discover literature, read it deeply, map a field, find open problems, visualize ideas, run experiments, and delegate multi-step research to AI agents, all in one connected workspace.
 
-> **Status:** Phase 1 · Session 1.6. The application shell and dashboard are built: the "Instrument" design system (dark by default, light optional), stage-grouped navigation, a Ctrl/⌘ K command palette, an interactive research map of the ten modules, and a page for every module with its empty state and planned capabilities. Backend (FastAPI, versioned `/api/v1`) and database foundation (PostgreSQL 16 + pgvector, SQLAlchemy, Alembic) are set up and verified. Product features and data models have not been built yet; the dashboard shows honest empty states, not sample data.
+> **Status:** Phase 2 · Session 2.1. The application shell and dashboard are built: the "Instrument" design system (dark by default, light optional), stage-grouped navigation, a Ctrl/⌘ K command palette, an interactive research map of the ten modules, and a page for every module with its empty state and planned capabilities. Backend (FastAPI, versioned `/api/v1`) and database foundation (PostgreSQL 16 + pgvector, SQLAlchemy, Alembic) are set up and verified. The first data models exist (users, research workspaces, papers, and the workspace ↔ paper link; see `docs/ARCHITECTURE.md` §6.4), with no endpoints on top of them yet. Product features have not been built; the dashboard shows honest empty states, not sample data.
 
 ## Modules
 

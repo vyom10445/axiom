@@ -3,6 +3,7 @@
 - `client`: a TestClient that calls the app in-process (no server, no port).
 - `@pytest.mark.db`: marks tests that need PostgreSQL. If the database isn't
   reachable, they're skipped with a hint, and every other test still runs.
+- `db_session`: a real Session inside a transaction that is rolled back after the test.
 """
 
 from collections.abc import Iterator
@@ -11,6 +12,7 @@ import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import text
 from sqlalchemy.exc import OperationalError
+from sqlalchemy.orm import Session
 
 from app.db.session import engine
 from app.main import app
@@ -36,6 +38,25 @@ def pytest_collection_modifyitems(config: pytest.Config, items: list[pytest.Item
     for item in items:
         if "db" in item.keywords:
             item.add_marker(skip)
+
+
+@pytest.fixture
+def db_session() -> Iterator[Session]:
+    """A session whose work is always rolled back: tests can write freely and leave no rows.
+
+    The outer transaction is opened on the connection; the session joins it with
+    "create_savepoint", so even a test's own `session.commit()` only releases a
+    SAVEPOINT. The final rollback discards everything.
+    """
+    connection = engine.connect()
+    transaction = connection.begin()
+    session = Session(bind=connection, join_transaction_mode="create_savepoint")
+    try:
+        yield session
+    finally:
+        session.close()
+        transaction.rollback()
+        connection.close()
 
 
 @pytest.fixture

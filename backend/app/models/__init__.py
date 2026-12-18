@@ -1,8 +1,17 @@
 """ORM models: Python classes mapped to database tables (inherit from app.db.base.Base).
 
-No tables exist yet. They're designed with the Research Workspace and Research
-Library modules. When a model module is added (e.g. app/models/paper.py), import
-it here so Alembic's autogenerate sees it:
+Every model module is imported here so that `import app.models` registers all
+tables on `Base.metadata`. Alembic's env.py does exactly that before autogenerate,
+and SQLAlchemy needs all classes loaded to resolve string relationship targets
+like relationship("Paper").
 
-    from app.models.paper import Paper  # noqa: F401
+    users ─1:N─▶ workspaces ─┐
+      │                      ├─ workspace_papers (M:N link)
+      └──1:N─▶ papers ───────┘
 """
+
+from app.models.paper import Paper
+from app.models.user import User
+from app.models.workspace import Workspace, workspace_papers
+
+__all__ = ["Paper", "User", "Workspace", "workspace_papers"]

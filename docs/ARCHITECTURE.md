@@ -1,6 +1,6 @@
 # Axiom — Architecture
 
-> **Status (Session 1.6):** the frontend, backend and database foundation are **built and verified**, and both apps are organized for the ten modules: a layered backend under `/api/v1`, and a routed frontend with the application shell, the dashboard and a page for every module (empty states until each module is built). The browser calls the API through CORS; the API connects to PostgreSQL 16 + pgvector through SQLAlchemy; Alembic manages the schema. **No application tables exist yet.** They are designed together with the Research Workspace and Research Library modules. Everything marked *planned* or **Open decision** is not built.
+> **Status (Session 2.1):** the frontend, backend and database foundation are **built and verified**, and both apps are organized for the ten modules: a layered backend under `/api/v1`, and a routed frontend with the application shell, the dashboard and a page for every module (empty states until each module is built). The browser calls the API through CORS; the API connects to PostgreSQL 16 + pgvector through SQLAlchemy; Alembic manages the schema. The **first domain tables** exist (Session 2.1): `users`, `workspaces`, `papers` and the `workspace_papers` link (§6.4), with no endpoints on top of them yet. Everything marked *planned* or **Open decision** is not built.
 
 ---
 
@@ -67,10 +67,12 @@ axiom/
 │   │   ├── api/routes/health.py    # GET /api/v1/health, GET /api/v1/health/db
 │   │   ├── schemas/health.py       # Pydantic request/response models (the API contract)
 │   │   ├── services/health.py      # Logic (database status); knows nothing about HTTP
-│   │   └── models/__init__.py      # ORM table classes (none yet); imported by Alembic
+│   │   ├── models/__init__.py      # Imports every model so Base.metadata (and Alembic) sees it
+│   │   ├── models/mixins.py        # UUIDv7 primary key, created_at/updated_at
+│   │   └── models/{user,workspace,paper}.py  # Domain tables (§6.4)
 │   ├── migrations/                 # Alembic: env.py + versions/ (one file per schema change)
-│   └── tests/                      # Mirrors app/: api/, services/, test_config.py, test_db_session.py
-│       ├── conftest.py             #   `client` fixture + @pytest.mark.db (auto-skip if no DB)
+│   └── tests/                      # Mirrors app/: api/, services/, models/, test_config.py, test_db_session.py
+│       ├── conftest.py             #   `client`, `db_session` (rolled back) + @pytest.mark.db (auto-skip if no DB)
 │       └── fakes.py                #   test doubles (BrokenSession)
 ├── scripts/
 │   └── db.ps1                      # Local PostgreSQL: init / start / stop / status / psql
@@ -296,6 +298,7 @@ Configuration lives in `backend/pyproject.toml` (`[tool.alembic]`), plus `alembi
 | Revision | Description |
 |---|---|
 | `efb9b6e456fe` | Enable the `vector` extension (`CREATE EXTENSION IF NOT EXISTS vector`); downgrade drops it |
+| `fc15f150c5d9` | Add `users`, `workspaces`, `papers`, `workspace_papers` (additive; downgrade drops them in reverse order) |
 
 **Workflow for every future schema change** (all from `backend/`):
 
@@ -304,11 +307,39 @@ Configuration lives in `backend/pyproject.toml` (`[tool.alembic]`), plus `alembi
 3. **Read and edit the generated file.** Autogenerate misses some things (renames look like drop + add, extensions, data migrations, some server defaults).
 4. `uv run alembic upgrade head --sql` previews the exact SQL, if useful.
 5. `uv run alembic upgrade head` applies it locally, then `uv run alembic downgrade -1` and `upgrade head` again to prove it's reversible.
+   `uv run alembic check` then confirms the models and the database match (`tests/models/test_models.py` asserts the same).
 6. Commit the migration file **together with** the model change.
 
 Rules: never edit a migration that has been applied on a shared database (add a new one instead); never change the schema by hand; one logical change per migration.
 
-### 6.4 pgvector and semantic retrieval (planned)
+### 6.4 Data model: users, workspaces, papers (Session 2.1)
+
+```
+users ──1:N──▶ workspaces ──┐
+  │                         ├── workspace_papers (M:N: workspace_id + paper_id, added_at)
+  └───1:N──▶ papers ────────┘
+```
+
+| Table | Key columns | Constraints and indexes |
+|---|---|---|
+| `users` | `email` (≤320), `display_name` | `uq_users_email`; email must be lowercase; display name not blank |
+| `workspaces` | `owner_id → users`, `name` (≤200), `description` | `uq_workspaces_owner_id_name` (its index also serves "workspaces of user X"); name not blank |
+| `papers` | `owner_id → users`, `title`, `authors text[]` (default `{}`), `abstract`, `publication_year`, `venue`, `doi`, `arxiv_id`, `url` | `uq_papers_owner_id_doi`, `uq_papers_owner_id_arxiv_id` (NULLs never collide); title not blank; year 1000–2100 |
+| `workspace_papers` | composite PK `(workspace_id, paper_id)`, `added_at` | PK prevents duplicate links; `ix_workspace_papers_paper_id` for the reverse lookup and cascades |
+
+Every entity table has `id` (UUID), `created_at` and `updated_at` (`timestamptz`, `server_default now()`), from `app/models/mixins.py`.
+
+**Decisions**
+- **UUIDv7 primary keys**, generated in Python (`uuid.uuid7`, Python 3.14). They can't be guessed or enumerated in URLs, they're known before the INSERT, and because they're time-ordered, index inserts stay local (random UUIDv4 values scatter them). PostgreSQL 16 has no native v7 generator, so rows must be created through the ORM or supply an `id`.
+- **Papers belong to the user's Library, not to a workspace.** Workspaces *link* papers. One paper can be in several projects and is stored (and later parsed and embedded) once. This matches "the Library is the single source of truth".
+- **Ownership:** `owner_id` on workspaces and papers, `ON DELETE CASCADE`. Deleting a user deletes their research data; deleting a workspace deletes only its links; deleting a paper removes it from every workspace. The ORM relationships use `passive_deletes=True` so PostgreSQL does the cascade in one statement.
+- **Not enforced in the database:** that a workspace and a linked paper share an owner. A composite foreign key could enforce it, but shared workspaces (collaboration, planned) would break that rule. The service layer will check ownership when it adds links.
+- **Normalization is the service layer's job** (lowercase emails, canonical DOIs). Constraints are the last line of defence: the email check rejects un-normalized data instead of silently accepting it.
+- `updated_at` is bumped by SQLAlchemy (`onupdate`), not a trigger, so a raw SQL UPDATE leaves it unchanged.
+
+**Deferred (each to the session that needs it):** credentials and sessions (authentication is an open decision), PDF file references (storage), reading status, tags, collections, notes, text chunks and embeddings, normalized authors and citations (Research Graph), workspace members and roles (collaboration).
+
+### 6.5 pgvector and semantic retrieval (planned)
 
 pgvector adds a `vector(n)` column type, distance operators (`<->` L2, `<=>` cosine, `<#>` negative inner product), and approximate-nearest-neighbour indexes (**HNSW**, IVFFlat). It's enabled and smoke-tested (cosine and L2 distances return correct values); **no embedding columns, generation, or retrieval exist yet.**
 

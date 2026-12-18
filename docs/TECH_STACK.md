@@ -17,7 +17,7 @@
 | Anaconda / conda | 25.11.1 | Provides the isolated `axiom-pg` environment that holds PostgreSQL + pgvector (nothing else of Anaconda is used) |
 
 
-**Python note:** the backend is pinned to **Python 3.14** in `backend/.python-version`, and uv runs it from a project virtual environment (`backend/.venv`). Session 1.1 had proposed 3.13, but on this machine the only 3.13 is Anaconda's base interpreter, and building on it invites package conflicts. The python.org 3.14.5 build is clean, has been out for over a year, and is well supported. The system `python` on PATH (Anaconda) is never used for the project.
+**Python note:** the backend is pinned to **Python 3.14** in `backend/.python-version`, and uv runs it from a project virtual environment (`backend/.venv`). Session 1.1 had proposed 3.13, but on this machine the only 3.13 is Anaconda's base interpreter, and building on it invites package conflicts. The python.org 3.14.5 build is clean, has been out for over a year, and is well supported. The system `python` on PATH (Anaconda) is never used for the project. Since Session 2.1 the models also depend on 3.14: primary keys use the standard library's `uuid.uuid7()` (time-ordered UUIDs), so no extra package is needed.
 
 ## Frontend: installed
 

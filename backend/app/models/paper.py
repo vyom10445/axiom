@@ -1,0 +1,58 @@
+"""The `papers` table: one row per source in a user's Research Library.
+
+This is the minimum metadata every module needs to identify and show a paper.
+Deferred to the sessions that build them: the PDF file reference (uploads/storage),
+reading status, tags and collections (Library), text chunks and embeddings
+(ingestion), normalized authors and citations (Research Graph).
+"""
+
+import uuid
+from typing import TYPE_CHECKING
+
+from sqlalchemy import ARRAY, CheckConstraint, ForeignKey, SmallInteger, String, Text, UniqueConstraint
+from sqlalchemy.orm import Mapped, mapped_column, relationship
+
+from app.db.base import Base
+from app.models.mixins import TimestampMixin, UUIDPrimaryKeyMixin
+from app.models.workspace import workspace_papers
+
+if TYPE_CHECKING:
+    from app.models.user import User
+    from app.models.workspace import Workspace
+
+
+class Paper(UUIDPrimaryKeyMixin, TimestampMixin, Base):
+    __tablename__ = "papers"
+    __table_args__ = (
+        # Duplicate detection, per user: the same DOI or arXiv id can't be imported twice
+        # into one Library (two users may each have their own copy). PostgreSQL treats
+        # NULLs as distinct in UNIQUE constraints, so papers without a DOI never collide.
+        # The service layer normalizes ids (lowercase DOI, no "https://doi.org/") before
+        # saving; the constraint is the last line of defence.
+        # Both indexes start with owner_id, so they also serve "all papers of user X".
+        UniqueConstraint("owner_id", "doi", name="uq_papers_owner_id_doi"),
+        UniqueConstraint("owner_id", "arxiv_id", name="uq_papers_owner_id_arxiv_id"),
+        CheckConstraint("btrim(title) <> ''", name="title_not_blank"),
+        CheckConstraint("publication_year BETWEEN 1000 AND 2100", name="publication_year_range"),
+    )
+
+    owner_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
+    title: Mapped[str] = mapped_column(Text)
+    # Author names in byline order. A plain array is enough to display and search
+    # them; author identity (one row per person, linked across papers) comes
+    # with the Research Graph. The server default '{}' means "no authors", never NULL.
+    authors: Mapped[list[str]] = mapped_column(ARRAY(Text), server_default="{}")
+    abstract: Mapped[str | None] = mapped_column(Text)
+    publication_year: Mapped[int | None] = mapped_column(SmallInteger)
+    venue: Mapped[str | None] = mapped_column(String(300))  # journal or conference
+    doi: Mapped[str | None] = mapped_column(String(255))
+    arxiv_id: Mapped[str | None] = mapped_column(String(50))
+    url: Mapped[str | None] = mapped_column(String(2048))
+
+    owner: Mapped["User"] = relationship(back_populates="papers")
+    workspaces: Mapped[list["Workspace"]] = relationship(
+        secondary=workspace_papers, back_populates="papers", passive_deletes=True
+    )
+
+    def __repr__(self) -> str:
+        return f"<Paper {self.title[:40]!r}>"
