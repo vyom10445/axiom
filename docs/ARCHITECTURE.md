@@ -1,6 +1,6 @@
 # Axiom — Architecture
 
-> **Status (Session 2.2):** the frontend, backend and database foundation are **built and verified**, and both apps are organized for the ten modules: a layered backend under `/api/v1`, and a routed frontend with the application shell, the dashboard and a page for every module (empty states until each module is built). The browser calls the API through CORS; the API connects to PostgreSQL 16 + pgvector through SQLAlchemy; Alembic manages the schema. The **first domain tables** exist (Session 2.1): `users`, `workspaces`, `papers` and the `workspace_papers` link (§6.4), and the first domain API: workspace CRUD under `/api/v1/workspaces` (§4.4), acting as a **development-only identity** because authentication doesn't exist yet. Everything marked *planned* or **Open decision** is not built.
+> **Status (Session 2.3):** the frontend, backend and database foundation are **built and verified**, and both apps are organized for the ten modules: a layered backend under `/api/v1`, and a routed frontend with the application shell, the dashboard and a page for every module (empty states until each module is built). The browser calls the API through CORS; the API connects to PostgreSQL 16 + pgvector through SQLAlchemy; Alembic manages the schema. The **first domain tables** exist (Session 2.1): `users`, `workspaces`, `papers` and the `workspace_papers` link (§6.4), and the first domain API: workspace CRUD under `/api/v1/workspaces` (§4.4), acting as a **development-only identity** because authentication doesn't exist yet. The **Research Workspace module is the first one built end to end** (Session 2.3): list, create, view, edit and delete in the browser (§5.6), and the dashboard's Workspaces slot shows real data. Everything marked *planned* or **Open decision** is not built.
 
 ---
 
@@ -45,9 +45,10 @@ axiom/
 │       ├── layouts/AppLayout.tsx   # Shell: sidebar navigation + <Outlet /> + system status
 │       ├── pages/                  # Route-level screens: Dashboard, ModulePage (placeholder), NotFound, Error
 │       ├── features/               # One folder per product capability (UI + its API calls)
-│       │   └── system-status/      #   api.ts (typed endpoints), SystemStatus.tsx
-│       ├── components/             # Shared presentational UI (PageHeader)
-│       ├── hooks/                  # Shared React hooks (useApiQuery, useDocumentTitle)
+│       │   ├── system-status/      #   api.ts (typed endpoints), SystemStatus.tsx
+│       │   └── workspaces/         #   api.ts, WorkspacesPage, WorkspaceDetailPage, composer, ledger, edit form, delete dialog (§5.6)
+│       ├── components/             # Shared presentational UI (PageHeader, EmptyState, ErrorNotice, ui/ primitives)
+│       ├── hooks/                  # Shared React hooks (useApiQuery, useDocumentTitle, useTheme)
 │       ├── lib/api-client.ts       # The ONLY place that knows the API base URL; ApiError
 │       ├── types/                  # Shared TypeScript types (ModuleDefinition)
 │       ├── vite-env.d.ts           # Types for import.meta.env
@@ -251,7 +252,8 @@ Imports use the `@/` alias for `src/` (`@/components/ui/button`). Dependencies p
 - **Library:** React Router 8 (`createBrowserRouter` + `RouterProvider`), using the History API, so URLs are clean (`/library`, not `/#/library`).
 - **Route table** (`app/router.tsx`): one root route renders `AppLayout`; its children are `/` (Dashboard), one route per module generated from `MODULES`, and `*` (NotFound). `errorElement` catches rendering errors.
 - **Module registry** (`app/modules.ts`): the ten modules (id, name, path, summary, icon, layout archetype) defined once. The routes, sidebar navigation and dashboard index are all generated from it.
-- **Placeholders:** all ten module routes currently render the shared `ModulePage` (header with the primary action, an empty state, what the module will do, its planned layout and its connections; copy in `app/module-content.ts`). When a module is built, its route points at `features/<module>/…Page` instead.
+- **Built modules:** `BUILT_MODULES` in `router.tsx` gives a built module its own child routes (lazy-loaded). Today: `workspace` → `/workspace` (`WorkspacesPage`) and `/workspace/:workspaceId` (`WorkspaceDetailPage`). Below a module's page, the module breadcrumb becomes a link back up.
+- **Placeholders:** the other nine module routes render the shared `ModulePage` (header with the primary action, an empty state, what the module will do, its planned layout and its connections; copy in `app/module-content.ts`). When a module is built, its route points at `features/<module>/…Page` instead.
 - **Code splitting:** module routes use the router's `lazy` option, so each page's code loads on first visit. During that load the shell shows a progress bar (`useNavigation().state === 'loading'`); on the very first page load the root's `hydrateFallbackElement` (`LoadingScreen`) is shown. Vendor code is split into its own chunks (see TECH_STACK).
 - **Transitions:** the page area is keyed by path, so each page enters with a short fade; the sheet (the scroll container, not the window) is scrolled to the top on navigation.
 - **Dev-only route:** `/design-system` (the design-system reference) is registered only when `import.meta.env.DEV`, and lazily imported, so it is absent from production bundles (verified).
@@ -260,8 +262,8 @@ Imports use the `@/` alias for `src/` (`@/components/ui/button`). Dependencies p
 ### 5.3 API client (`lib/api-client.ts`)
 
 - `apiRequest<T>(path, { method, body, signal, timeoutMs })` is the only `fetch` call in the app. It builds the URL as `VITE_API_BASE_URL` + `/api/v1` + `path`, sends and parses JSON, and applies a 15 s timeout combined with the caller's abort signal.
-- Failures throw `ApiError` with `status` (the HTTP code, or **0** when no response arrived: backend down, CORS-blocked, offline, or timeout) and a message taken from FastAPI's `{"detail": ...}` when present.
-- Features wrap it in typed endpoint functions (`features/system-status/api.ts`); components use them through `useApiQuery`, which tracks `loading | success | error` and cancels on unmount.
+- Failures throw `ApiError` with `status` (the HTTP code, or **0** when no response arrived: backend down, CORS-blocked, offline, or timeout) and a message taken from FastAPI's `{"detail": ...}`; for 422 validation errors (a list), the first `msg`.
+- Features wrap it in typed endpoint functions (`features/<name>/api.ts`). **Reads** go through `useApiQuery(fetcher)`: it tracks `loading | success | error`, refetches when `fetcher` changes (wrap it in `useCallback` with its inputs, e.g. the id from the URL), cancels stale requests with `AbortController`, and returns `reload()` (Retry) and `setData()` (apply a mutation's response without refetching). "Loading" is derived during render (the stored result is tagged with the request that produced it), so the effect never sets state synchronously. **Writes** are called from event handlers with local `pending` / `error` state.
 - A scan confirms that no file outside `api-client.ts` contains a URL or `/api/` path.
 
 ### 5.4 Styling and the design system
@@ -283,6 +285,25 @@ The shell (`layouts/AppLayout.tsx`) is built from planes: the sidebar on the cha
 ```
 
 The registry entry, URL and navigation already exist.
+
+### 5.6 Research Workspace frontend (Session 2.3)
+
+```
+/workspace                      WorkspacesPage
+  useApiQuery(listWorkspaces) ──▶ GET /workspaces?limit=50&offset=0
+  WorkspaceComposer ── submit ──▶ POST /workspaces ──▶ setData: prepend the returned row, mark it "New"
+  WorkspaceLedger (rows link to /workspace/:id); "Show more" ──▶ GET ...&offset=<rows shown> (appended, de-duplicated)
+/workspace/:workspaceId         WorkspaceDetailPage
+  useApiQuery(getWorkspace(id)) ─▶ GET /workspaces/{id}     404/422 → "Workspace not found"; other errors → ErrorNotice + Try again
+  WorkspaceEditForm ── save ────▶ PATCH /workspaces/{id} (changed fields only; none → no request) ──▶ setData(response)
+  DeleteWorkspaceDialog ─ confirm ▶ DELETE /workspaces/{id} ──▶ navigate('/workspace', { replace: true }) + toast
+/ (dashboard)                   RecentWorkspaces: GET /workspaces?limit=4
+```
+
+- **No client-side cache.** Each page fetches when it mounts, so data is always as fresh as the database. Mutations update the page's state from the server's response, so nothing is invented on the client (no optimistic updates). A data-fetching library (TanStack Query) would add caching and deduplication; it's not needed until several views share the same data.
+- **Errors where they happen:** 409 (duplicate name) is shown on the name field (`aria-invalid` + `aria-describedby`); a failed delete stays inside the open dialog; load failures replace the content with `ErrorNotice` (Retry); action outcomes are toasts ("Workspace created", "Changes saved", "Workspace deleted").
+- **Validation** mirrors the backend (`NAME_MAX_LENGTH` 200, `DESCRIPTION_MAX_LENGTH` 5000, trimmed, required name), so most mistakes never reach the server; the server stays the authority.
+- The backend acts as the development-only local user; the frontend sends no identity.
 
 ## 6. Database
 

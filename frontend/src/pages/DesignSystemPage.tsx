@@ -8,6 +8,18 @@ import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
+import {
+  AlertDialog,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogTitle,
+  AlertDialogTrigger,
+} from '@/components/ui/alert-dialog'
+import { Textarea } from '@/components/ui/textarea'
+import { ErrorNotice } from '@/components/ErrorNotice'
+import { ApiError } from '@/lib/api-client'
 import { useDocumentTitle } from '@/hooks/useDocumentTitle'
 
 // Development-only reference page (route registered only when import.meta.env.DEV).
@@ -213,6 +225,39 @@ export function DesignSystemPage() {
             <Label htmlFor="ds-disabled">Dataset</Label>
             <Input id="ds-disabled" defaultValue="ImageNet-1k" disabled />
           </div>
+          <div className="grid gap-1.5 sm:col-span-2">
+            <Label htmlFor="ds-notes">Description</Label>
+            <Textarea id="ds-notes" placeholder="The question, its scope, or what you hope to find" />
+          </div>
+        </div>
+      </Section>
+
+      <Section title="Confirmation and errors">
+        <div className="grid max-w-reading gap-5">
+          <div>
+            <AlertDialog>
+              <AlertDialogTrigger asChild>
+                <Button variant="destructive">
+                  <Trash2 /> Delete run
+                </Button>
+              </AlertDialogTrigger>
+              <AlertDialogContent>
+                <div>
+                  <AlertDialogTitle>Delete “Run 14”?</AlertDialogTitle>
+                  <AlertDialogDescription>AlertDialog: for irreversible actions only. Focus starts on Cancel; Escape cancels.</AlertDialogDescription>
+                </div>
+                <AlertDialogFooter>
+                  <AlertDialogCancel asChild>
+                    <Button variant="ghost">Cancel</Button>
+                  </AlertDialogCancel>
+                  <AlertDialogCancel asChild>
+                    <Button variant="destructive">Delete run</Button>
+                  </AlertDialogCancel>
+                </AlertDialogFooter>
+              </AlertDialogContent>
+            </AlertDialog>
+          </div>
+          <ErrorNotice title="Couldn't load your workspaces" error={new ApiError('Could not reach the Axiom API', 0)} onRetry={() => {}} />
         </div>
       </Section>
 

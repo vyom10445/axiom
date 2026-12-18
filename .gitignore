@@ -44,10 +44,7 @@ logs/
 
 # --- Editors & OS ---
 .idea/
-.vscode/*
-.vscode
-!.vscode/extensions.json
-!.vscode/settings.json
+.vscode/
 Thumbs.db
 Desktop.ini
 .DS_Store

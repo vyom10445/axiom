@@ -43,9 +43,18 @@ function Breadcrumbs() {
             <li aria-hidden="true" className="hidden text-subtle-foreground sm:block [&_svg]:size-3.5">
               <ChevronRight />
             </li>
-            <li aria-current="page" className="truncate font-medium text-foreground">
-              {module.name}
-            </li>
+            {pathname === module.path ? (
+              <li aria-current="page" className="truncate font-medium text-foreground">
+                {module.name}
+              </li>
+            ) : (
+              // Below the module's page (e.g. /workspace/:id) the module crumb leads back up.
+              <li className="truncate">
+                <Link to={module.path} className="rounded-xs font-medium text-muted-foreground no-underline hover:text-foreground">
+                  {module.name}
+                </Link>
+              </li>
+            )}
           </>
         )}
       </ol>

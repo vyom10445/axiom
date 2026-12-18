@@ -141,6 +141,8 @@ Rules: three weights only (400 text, 500 meta, 600 headings and emphasis). Color
 |---|---|---|
 | `Button` | `primary` (one per region), `secondary` (raised, default), `outline`, `ghost`, `destructive`, `link`; sizes `sm`, `md`, `lg`, `icon`, `icon-sm`; `loading`; `asChild` (link styling works too) | Actions |
 | `Input`, `Label` | — | Single-line entry |
+| `Textarea` | — | Multi-line entry; grows with its text (`field-sizing: content`), 80–320px |
+| `AlertDialog` + `Content`, `Title`, `Description`, `Footer`, `Cancel`, `Trigger` | — | Radix AlertDialog on the overlay plane. **Only** to confirm irreversible actions: focus starts on Cancel, Escape cancels, no click-outside dismissal. Keep it open while the action runs, so failures show in it |
 | `Badge` | `neutral`, `primary`, `success`, `warning`, `danger` | Status or category |
 | `Card` | Header, Title, Description, Action, Content, Footer | A self-contained object on the raised plane |
 | `Kbd` | — | Shortcut hints (hide on touch layouts) |
@@ -157,6 +159,7 @@ Shared, outside `ui/`:
 | `SideNav`, `NavItem`, `Toolbar`, `SearchTrigger`, `ProfileMenu` | `components/navigation/` | Navigation by stage; sheet toolbar (breadcrumbs, theme); sidebar search; account placeholder and preferences |
 | `PageHeader` | `components/` | Context (icon + meta) → title → description, plus contextual actions |
 | `EmptyState` | `components/` | Empty regions with a preview and next actions |
+| `ErrorNotice` | `components/` | A failed load in place of its content: what failed, why (`ApiError`; network errors say to start the backend) and **Try again**. `role="alert"` |
 | `ModuleGlyph` | `components/` | A module's icon on a stage-tinted raised tile |
 | `ArchetypeBlueprint` | `components/` | Schematic of a layout archetype |
 | `LoadingScreen` | `components/` | First-load fallback |
@@ -204,3 +207,13 @@ Only `DocumentLayout` exists today; the others are built with their modules.
 ## 9. Writing
 
 Sentence case. Plain verbs that say what happens ("Upload a paper", not "Submit"). An action keeps its name in its feedback. Errors say what happened and what to do. Empty states say what will be here and how to start. No middle-dot meta strings, no all-caps eyebrows, no decorative numbering, no arrows appended to button text.
+
+## 10. Module patterns
+
+### Research Workspace (Session 2.3)
+
+- **Composer** (`WorkspaceComposer`): creation happens in place at the top of the list, as a raised field that echoes the dashboard's command field: name it, press Enter. A description field opens once there's a name (Ctrl Enter creates from it). The composer is the module's one bold element; the rest stays quiet.
+- **Ledger** (`WorkspaceLedger`): a list of records is **one raised panel with divided rows**, not a grid of separate cards. Each row is a single link: name (`type-subheading`), "Edited …" (`type-meta`, exact time in `title`), one line of description. Rows created in this view carry a `New` badge.
+- **Detail header:** context row (module glyph + name, with Edit and Delete on the right) → title → description (`type-lead`) → a `dl` of Created / Edited. Editing swaps the header for a form in the same place, and focus returns to Edit afterwards.
+- **States:** skeleton rows while loading, `EmptyState` when empty, `ErrorNotice` on failure, toasts for outcomes, field-level messages for conflicts. Nothing is sample data.
+- **Narrow screens:** in flex rows, give inputs `w-0 flex-1`. An `<input>` otherwise contributes its default ~20-character width to the row's minimum size, and since the sheet clips overflow (`overflow: clip`), the excess is silently cut off rather than scrollable.

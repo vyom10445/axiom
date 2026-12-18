@@ -6,6 +6,18 @@ import { LoadingScreen } from '@/components/LoadingScreen'
 import { NotFoundPage } from '@/pages/NotFoundPage'
 import { MODULES } from './modules'
 
+// Modules that have been built get their own pages instead of the shared
+// placeholder. Each entry is the module's child route table (lazily loaded).
+const BUILT_MODULES: Record<string, RouteObject[]> = {
+  workspace: [
+    { index: true, lazy: async () => ({ Component: (await import('@/features/workspaces/WorkspacesPage')).WorkspacesPage }) },
+    {
+      path: ':workspaceId',
+      lazy: async () => ({ Component: (await import('@/features/workspaces/WorkspaceDetailPage')).WorkspaceDetailPage }),
+    },
+  ],
+}
+
 // Development-only routes. In a production build `import.meta.env.DEV` is the
 // constant `false`, so Vite drops this array and the lazily imported page entirely.
 const devRoutes: RouteObject[] = import.meta.env.DEV
@@ -21,7 +33,8 @@ const devRoutes: RouteObject[] = import.meta.env.DEV
  * The route table. Every page renders inside AppLayout (via <Outlet />):
  *
  *   /                        → DashboardPage
- *   /discovery … /workspace  → ModulePage (one route per entry in MODULES)
+ *   /discovery … /agents     → ModulePage (one route per entry in MODULES)
+ *   /workspace               → WorkspacesPage; /workspace/:workspaceId → WorkspaceDetailPage
  *   /design-system           → DesignSystemPage (development only)
  *   anything else            → NotFoundPage
  */
@@ -33,16 +46,20 @@ export const router = createBrowserRouter([
     hydrateFallbackElement: <LoadingScreen />,
     children: [
       { index: true, element: <DashboardPage /> },
-      ...MODULES.map((module) => ({
-        path: module.path.slice(1), // child paths are relative: "discovery", not "/discovery"
-        // Code-split: each module page loads on first visit (the shell shows
-        // a progress bar meanwhile). Today they share one placeholder page;
-        // as modules are built, each gets its own chunk.
-        lazy: async () => {
-          const { ModulePage } = await import('@/pages/ModulePage')
-          return { element: <ModulePage module={module} /> }
-        },
-      })),
+      ...MODULES.map((module): RouteObject => {
+        const path = module.path.slice(1) // child paths are relative: "discovery", not "/discovery"
+        const built = BUILT_MODULES[module.id]
+        if (built) return { path, children: built }
+        return {
+          path,
+          // Code-split: each module page loads on first visit (the shell shows
+          // a progress bar meanwhile). Unbuilt modules share one placeholder page.
+          lazy: async () => {
+            const { ModulePage } = await import('@/pages/ModulePage')
+            return { element: <ModulePage module={module} /> }
+          },
+        }
+      }),
       ...devRoutes,
       { path: '*', element: <NotFoundPage /> },
     ],

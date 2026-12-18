@@ -41,12 +41,18 @@ function apiBaseUrl(): string {
   return base.replace(/\/+$/, '') // drop a trailing slash so paths join cleanly
 }
 
-/** FastAPI errors look like {"detail": "..."}; fall back to the status text. */
+/**
+ * FastAPI errors look like {"detail": "..."}. Validation errors (422) carry a
+ * list instead, {"detail": [{"loc": [...], "msg": "..."}]}: use the first message.
+ * Otherwise fall back to the status text.
+ */
 async function errorMessage(response: Response): Promise<string> {
   try {
     const body: unknown = await response.json()
-    if (body && typeof body === 'object' && 'detail' in body && typeof body.detail === 'string') {
-      return body.detail
+    if (body && typeof body === 'object' && 'detail' in body) {
+      const { detail } = body
+      if (typeof detail === 'string') return detail
+      if (Array.isArray(detail) && typeof detail[0]?.msg === 'string') return detail[0].msg
     }
   } catch {
     // Not JSON: use the status line below.

@@ -7,6 +7,7 @@ import { EmptyState } from '@/components/EmptyState'
 import { Button } from '@/components/ui/button'
 import { Kbd } from '@/components/ui/kbd'
 import { ResearchMap } from '@/features/research-map/ResearchMap'
+import { RecentWorkspaces } from '@/features/workspaces/RecentWorkspaces'
 import { useDocumentTitle } from '@/hooks/useDocumentTitle'
 import { DocumentLayout } from '@/layouts/DocumentLayout'
 import { cn } from '@/lib/utils'
@@ -42,8 +43,8 @@ function SectionHeading({ id, title, description, action }: { id: string; title:
 
 /**
  * The dashboard: a greeting and command field, quick actions, how Axiom works
- * (the research map), and the user's research. Until the Library, Workspace and
- * activity data exist, those sections are honest empty states, not sample data.
+ * (the research map), and the user's research. Workspaces come from the API;
+ * papers and activity are honest empty states until those modules exist (no sample data).
  */
 export function DashboardPage() {
   useDocumentTitle('Dashboard')
@@ -147,19 +148,7 @@ export function DashboardPage() {
           <h3 id="workspaces-title" className="m-0 type-subheading text-muted-foreground">
             Workspaces
           </h3>
-          <EmptyState
-            size="sm"
-            icon={FolderPlus}
-            tone={STAGE_STYLES.orchestrate.text}
-            preview="tiles"
-            title="No workspaces yet"
-            description="A workspace gathers the sources, notes, experiments and agent runs for one research question. Shortcuts to yours will appear here."
-            actions={
-              <Button asChild size="sm" variant="secondary">
-                <Link to="/workspace">Create a workspace</Link>
-              </Button>
-            }
-          />
+          <RecentWorkspaces />
         </section>
       </section>
     </DocumentLayout>

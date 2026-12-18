@@ -140,3 +140,5 @@ Transitive: `mako` (Alembic's migration-file templates), `tzdata`. `greenlet` is
 New dependencies are added only with a stated reason, recorded here.
 
 **Session 2.2:** no new dependencies. Email addresses aren't validated with `EmailStr` (which needs the `email-validator` package): the only email input is the development-only `X-Dev-User` header, and real email validation belongs to the authentication session.
+
+**Session 2.3:** no new dependencies. `AlertDialog` comes from the already-installed `radix-ui` package; dates use the browser's `Intl` APIs (no date library); data fetching stays on the project's own `useApiQuery` (TanStack Query was considered and deferred until several views share cached data).
