@@ -8,6 +8,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from app import __version__
+from app.api.errors import install_error_handlers
 from app.api.router import API_V1_PREFIX, api_router
 from app.core.config import get_settings
 
@@ -35,6 +36,7 @@ def create_app() -> FastAPI:
         allow_headers=["Content-Type", "Authorization"],
     )
 
+    install_error_handlers(app)  # domain errors from services → 404 / 409
     app.include_router(api_router)
 
     return app

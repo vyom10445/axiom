@@ -138,3 +138,5 @@ Transitive: `mako` (Alembic's migration-file templates), `tzdata`. `greenlet` is
 | `fastapi[standard]` extras | Pulls in many packages we don't need; we install `fastapi` + `uvicorn` directly |
 
 New dependencies are added only with a stated reason, recorded here.
+
+**Session 2.2:** no new dependencies. Email addresses aren't validated with `EmailStr` (which needs the `email-validator` package): the only email input is the development-only `X-Dev-User` header, and real email validation belongs to the authentication session.

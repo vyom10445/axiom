@@ -1,6 +1,6 @@
 # Axiom — Architecture
 
-> **Status (Session 2.1):** the frontend, backend and database foundation are **built and verified**, and both apps are organized for the ten modules: a layered backend under `/api/v1`, and a routed frontend with the application shell, the dashboard and a page for every module (empty states until each module is built). The browser calls the API through CORS; the API connects to PostgreSQL 16 + pgvector through SQLAlchemy; Alembic manages the schema. The **first domain tables** exist (Session 2.1): `users`, `workspaces`, `papers` and the `workspace_papers` link (§6.4), with no endpoints on top of them yet. Everything marked *planned* or **Open decision** is not built.
+> **Status (Session 2.2):** the frontend, backend and database foundation are **built and verified**, and both apps are organized for the ten modules: a layered backend under `/api/v1`, and a routed frontend with the application shell, the dashboard and a page for every module (empty states until each module is built). The browser calls the API through CORS; the API connects to PostgreSQL 16 + pgvector through SQLAlchemy; Alembic manages the schema. The **first domain tables** exist (Session 2.1): `users`, `workspaces`, `papers` and the `workspace_papers` link (§6.4), and the first domain API: workspace CRUD under `/api/v1/workspaces` (§4.4), acting as a **development-only identity** because authentication doesn't exist yet. Everything marked *planned* or **Open decision** is not built.
 
 ---
 
@@ -63,16 +63,21 @@ axiom/
 │   │   ├── db/base.py              # Base (declarative) + constraint naming convention
 │   │   ├── db/session.py           # engine (pool), SessionLocal, get_db dependency
 │   │   ├── api/router.py           # api_router: mounts every route module under /api/v1
-│   │   ├── api/deps.py             # Shared dependency aliases: DbSession, SettingsDep
+│   │   ├── api/deps.py             # Shared dependency aliases: DbSession, SettingsDep, CurrentUser
+│   │   ├── api/dev_identity.py     # DEVELOPMENT-ONLY acting user (not authentication; 501 in production)
+│   │   ├── api/errors.py           # Domain errors → HTTP (NotFoundError 404, ConflictError 409)
 │   │   ├── api/routes/health.py    # GET /api/v1/health, GET /api/v1/health/db
-│   │   ├── schemas/health.py       # Pydantic request/response models (the API contract)
+│   │   ├── api/routes/workspaces.py # Workspace CRUD (§4.4)
+│   │   ├── schemas/{common,health,workspaces}.py  # Pydantic request/response models (the API contract)
 │   │   ├── services/health.py      # Logic (database status); knows nothing about HTTP
+│   │   ├── services/{users,workspaces}.py  # Domain logic + queries, scoped by owner
+│   │   ├── services/errors.py      # Domain errors (ServiceError, NotFoundError, ConflictError)
 │   │   ├── models/__init__.py      # Imports every model so Base.metadata (and Alembic) sees it
 │   │   ├── models/mixins.py        # UUIDv7 primary key, created_at/updated_at
 │   │   └── models/{user,workspace,paper}.py  # Domain tables (§6.4)
 │   ├── migrations/                 # Alembic: env.py + versions/ (one file per schema change)
 │   └── tests/                      # Mirrors app/: api/, services/, models/, test_config.py, test_db_session.py
-│       ├── conftest.py             #   `client`, `db_session` (rolled back) + @pytest.mark.db (auto-skip if no DB)
+│       ├── conftest.py             #   `client`, `db_session` (rolled back), `db_client` + @pytest.mark.db (auto-skip if no DB)
 │       └── fakes.py                #   test doubles (BrokenSession)
 ├── scripts/
 │   └── db.ps1                      # Local PostgreSQL: init / start / stop / status / psql
@@ -200,6 +205,28 @@ Imports flow **downward only**: `api → services → models → db → core`. T
 ```
 
 There's no repository pattern, dependency-injection framework, or microservices until a real need appears.
+
+**Repositories (reconsidered in Session 2.2, still not added).** The Session 2.2 brief mentioned "service and repository logic". The workspace service's query functions (`get_workspace(db, owner_id, id)`, `list_workspaces(...)`) are exactly what a repository would contain, and a separate `repositories/` layer would only pass the same calls through. Services keep both the rules and the queries. A repository layer becomes worth it when the same queries are reused by several services, or when storage has to be swapped behind an interface.
+
+### 4.4 Errors, identity and the workspace API (Session 2.2)
+
+**Errors.** Services raise domain errors from `services/errors.py`; `api/errors.py` maps them once (`NotFoundError` → 404, `ConflictError` → 409) with the `{"detail": "..."}` body (`schemas/common.ErrorResponse`). Request validation errors stay FastAPI's 422, with a list of `{loc, msg, type}`. Unexpected errors (including integrity errors other than the known duplicate-name constraint) are 500s, never disguised.
+
+**Transactions.** Each service function that writes is one unit of work and commits it. `get_db` still closes the session, and anything uncommitted is rolled back.
+
+**Development-only identity (`api/dev_identity.py`).** This is **not authentication.** `CurrentUser` (in `deps.py`) resolves to the local user `dev@axiom.local`, created on first use (`INSERT ... ON CONFLICT DO NOTHING`, so it's race-safe), or to the email in an `X-Dev-User` header (used by tests to act as a second user). Anyone can send that header, so with `APP_ENV=production` every user-owned endpoint returns **501 Not Implemented**. CORS doesn't allow `X-Dev-User`, so browser code can only act as the default user. When authentication is built, only the function behind `CurrentUser` changes, and this file is deleted.
+
+**Workspace endpoints** (`api/routes/workspaces.py`):
+
+| Method & path | Body | Success | Errors |
+|---|---|---|---|
+| `POST /api/v1/workspaces` | `WorkspaceCreate {name, description?}` | 201 `WorkspaceRead` + `Location` | 409 name taken, 422 |
+| `GET /api/v1/workspaces?limit=50&offset=0` | none | 200 `WorkspaceList {items, total, limit, offset}`; newest `updated_at` first, `id` tie-break | 422 (`limit` 1–100, `offset` ≥ 0) |
+| `GET /api/v1/workspaces/{id}` | none | 200 `WorkspaceRead` | 404, 422 malformed UUID |
+| `PATCH /api/v1/workspaces/{id}` | `WorkspaceUpdate` (partial) | 200 `WorkspaceRead` | 404, 409, 422 |
+| `DELETE /api/v1/workspaces/{id}` | none | 204, no body (paper links cascade; papers stay) | 404 |
+
+Rules: names are stripped and must be 1–200 chars; descriptions ≤ 5000 chars, and blank becomes `null`. Request bodies are `extra="forbid"`, so `owner_id`, `id` or a typo is a 422. PATCH applies only the fields sent (`model_dump(exclude_unset=True)`): omitted means unchanged, `"description": null` clears it, `"name": null` is a 422. An empty or no-op PATCH writes nothing (`updated_at` unchanged). **Ownership:** every query filters by `owner_id`; another user's workspace is a 404, not a 403, so its existence isn't revealed. Duplicate names are caught from the database's unique constraint, not checked first (a check before the INSERT can race).
 
 ## 5. Frontend architecture
 

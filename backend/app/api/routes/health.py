@@ -15,7 +15,8 @@ from sqlalchemy.exc import SQLAlchemyError
 
 from app import __version__
 from app.api.deps import DbSession, SettingsDep
-from app.schemas.health import DatabaseHealthResponse, ErrorResponse, HealthResponse
+from app.schemas.common import ErrorResponse
+from app.schemas.health import DatabaseHealthResponse, HealthResponse
 from app.services import health as health_service
 
 logger = logging.getLogger(__name__)

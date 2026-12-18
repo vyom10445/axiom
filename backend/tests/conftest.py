@@ -4,6 +4,7 @@
 - `@pytest.mark.db`: marks tests that need PostgreSQL. If the database isn't
   reachable, they're skipped with a hint, and every other test still runs.
 - `db_session`: a real Session inside a transaction that is rolled back after the test.
+- `db_client`: a TestClient whose requests use `db_session` (API tests that write).
 """
 
 from collections.abc import Iterator
@@ -14,7 +15,7 @@ from sqlalchemy import text
 from sqlalchemy.exc import OperationalError
 from sqlalchemy.orm import Session
 
-from app.db.session import engine
+from app.db.session import engine, get_db
 from app.main import app
 
 
@@ -57,6 +58,14 @@ def db_session() -> Iterator[Session]:
         session.close()
         transaction.rollback()
         connection.close()
+
+
+@pytest.fixture
+def db_client(db_session: Session) -> Iterator[TestClient]:
+    """A TestClient whose requests all use `db_session`, so API writes are rolled back too."""
+    app.dependency_overrides[get_db] = lambda: db_session
+    yield TestClient(app)
+    app.dependency_overrides.clear()
 
 
 @pytest.fixture
