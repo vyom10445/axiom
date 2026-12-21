@@ -39,3 +39,107 @@ def make_pdf(text: str = "Axiom test paper", padding: int = 0) -> bytes:
     if padding:
         out += b"%" + b"x" * (padding - 2) + b"\n"
     return bytes(out)
+
+
+# --- research-paper-shaped PDFs (Session 2.5), built with PyMuPDF ---------------------
+
+LOREM = (
+    "We study the problem in depth and propose a method that improves on prior work. "
+    "Experiments on three benchmarks show consistent gains, and an ablation explains why. "
+)
+ABSTRACT = (
+    "Large collections of research papers are hard to navigate. We present a system that "
+    "extracts text and metadata from PDF files and organizes them for later analysis. "
+    "Our evaluation on a diverse set of documents shows that simple layout signals recover "
+    "titles and abstracts reliably, while author detection remains difficult."
+)
+
+
+def _wrap(text: str, width: int) -> list[str]:
+    import textwrap
+
+    return textwrap.wrap(text, width)
+
+
+def make_research_pdf(
+    title: str = "Organizing Research Papers with Layout Signals",
+    authors: tuple[str, ...] = ("Ada Lovelace", "Alan Turing"),
+    abstract: str | None = ABSTRACT,
+    *,
+    metadata: dict[str, str] | None = None,
+    arxiv_stamp: str | None = None,
+    extra_first_page_lines: tuple[str, ...] = (),
+    body_pages: int = 1,
+) -> bytes:
+    """A small paper: big title, author line, affiliation, "Abstract", "1 Introduction", body."""
+    import pymupdf
+
+    doc = pymupdf.open()
+    page = doc.new_page()  # A4 portrait
+    y = 80.0
+    for line in _wrap(title, 45):
+        page.insert_text((72, y), line, fontsize=20)
+        y += 26
+    y += 8
+    page.insert_text((72, y), ", ".join(authors), fontsize=11)
+    page.insert_text((72, y + 14), "Department of Computing, Example University", fontsize=10)
+    y += 44
+    for line in extra_first_page_lines:
+        page.insert_text((72, y), line, fontsize=10)
+        y += 14
+    if abstract is not None:
+        page.insert_text((72, y), "Abstract", fontsize=11)
+        y += 16
+        for line in _wrap(abstract, 90):
+            page.insert_text((72, y), line, fontsize=10)
+            y += 13
+        y += 14
+    page.insert_text((72, y), "1 Introduction", fontsize=11)
+    y += 16
+    for line in _wrap(LOREM * 6, 90):
+        page.insert_text((72, y), line, fontsize=10)
+        y += 13
+    if arxiv_stamp:
+        page.insert_text((30, 600), arxiv_stamp, fontsize=20, rotate=90)  # vertical, like arXiv's
+    for number in range(2, body_pages + 1):
+        extra = doc.new_page()
+        for i, line in enumerate(_wrap(f"Page {number}. " + LOREM * 8, 90)):
+            extra.insert_text((72, 80 + 13 * i), line, fontsize=10)
+    if metadata:
+        doc.set_metadata(metadata)
+    return doc.tobytes()
+
+
+def make_scanned_pdf(pages: int = 1, text_pages_first: bytes | None = None) -> bytes:
+    """Image-only pages (like a scan): no text layer. Optionally after the pages of another PDF."""
+    import pymupdf
+
+    doc = pymupdf.open("pdf", text_pages_first) if text_pages_first else pymupdf.open()
+    pixmap = pymupdf.Pixmap(pymupdf.csRGB, pymupdf.IRect(0, 0, 60, 80), False)
+    pixmap.set_rect(pixmap.irect, (200, 200, 190))
+    for _ in range(pages):
+        page = doc.new_page()
+        page.insert_image(page.rect, pixmap=pixmap)
+    return doc.tobytes()
+
+
+def make_blank_pdf(pages: int = 2) -> bytes:
+    import pymupdf
+
+    doc = pymupdf.open()
+    for _ in range(pages):
+        doc.new_page()
+    return doc.tobytes()
+
+
+def make_encrypted_pdf(user_password: str | None = "secret") -> bytes:
+    """AES-256 encrypted. With user_password=None it opens without one (permissions only)."""
+    import pymupdf
+
+    doc = pymupdf.open("pdf", make_research_pdf())
+    return doc.tobytes(
+        encryption=pymupdf.PDF_ENCRYPT_AES_256,
+        owner_pw="owner",
+        user_pw=user_password or "",
+        permissions=pymupdf.PDF_PERM_PRINT,
+    )

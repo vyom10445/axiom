@@ -7,9 +7,11 @@ create connections; they receive a session through `Depends(get_db)` (see the
     engine        - owns the connection pool; one per process
     SessionLocal  - factory that creates a new Session (unit of work) on demand
     get_db        - FastAPI dependency: one session per request, always closed
+    session_scope - a session for work outside a request (background tasks, scripts)
 """
 
 from collections.abc import Iterator
+from contextlib import contextmanager
 
 from sqlalchemy import create_engine
 from sqlalchemy.orm import Session, sessionmaker
@@ -38,6 +40,20 @@ def get_db() -> Iterator[Session]:
 
     Closing returns the connection to the pool. Any transaction that wasn't
     committed is rolled back, so a failed request never leaves half-written data.
+    """
+    session = SessionLocal()
+    try:
+        yield session
+    finally:
+        session.close()
+
+
+@contextmanager
+def session_scope() -> Iterator[Session]:
+    """A session for work that outlives a request, such as a background task.
+
+    A background task runs *after* the response is sent, when the request's session
+    has already been closed, so it opens its own: `with session_scope() as db: ...`.
     """
     session = SessionLocal()
     try:

@@ -1,8 +1,14 @@
 """Paper routes: PDF upload and controlled retrieval under /api/v1/papers.
 
-    POST /papers/upload        multipart upload → 201 + Location | 404 | 409 | 413 | 415 | 422 | 503
-    GET  /papers/{id}          paper metadata    → 200 | 404
-    GET  /papers/{id}/file     the PDF itself    → 200 application/pdf | 206 (Range) | 404 | 503
+    POST /papers/upload           multipart upload → 201 + Location | 404 | 409 | 413 | 415 | 422 | 503
+    GET  /papers/{id}             paper metadata + processing state → 200 | 404
+    GET  /papers/{id}/file        the PDF itself → 200 application/pdf | 206 (Range) | 404 | 503
+    POST /papers/{id}/extraction  (re-)run text extraction → 202 | 404 | 409 (already running)
+    GET  /papers/{id}/text        extracted text, page by page → 200 | 404 | 409 (not completed)
+
+Text extraction runs as a background task: the upload (or retry) responds first,
+with processing_status "uploaded"; the task then claims the file and moves it to
+"processing", then "completed" or "failed". Clients poll GET /papers/{id}.
 
 How multipart/form-data reaches the route: the browser sends one body split into
 "parts" by a boundary string; each part has its own headers (name, filename,
@@ -23,14 +29,15 @@ every other user-owned record. STORAGE_DIR itself is never mounted or exposed.
 import uuid
 from typing import Annotated
 
-from fastapi import APIRouter, File, Form, Request, Response, UploadFile, status
+from fastapi import APIRouter, BackgroundTasks, File, Form, Request, Response, UploadFile, status
 from fastapi.responses import FileResponse
 from pydantic import StringConstraints
 
-from app.api.deps import CurrentUser, DbSession, SettingsDep, StorageDep
+from app.api.deps import CurrentUser, DbSession, SessionScopeDep, SettingsDep, StorageDep
 from app.core.config import get_settings
 from app.schemas.common import ErrorResponse
-from app.schemas.papers import PaperRead
+from app.schemas.papers import PageRead, PaperRead, PaperTextRead
+from app.services import paper_processing
 from app.services import papers as paper_service
 
 router = APIRouter(prefix="/papers", tags=["papers"])
@@ -71,6 +78,8 @@ def upload_paper(
     user: CurrentUser,
     settings: SettingsDep,
     storage: StorageDep,
+    session_scope: SessionScopeDep,
+    background_tasks: BackgroundTasks,
     request: Request,
     response: Response,
     workspace_id: Annotated[uuid.UUID | None, Form(description="Also link the paper to this workspace")] = None,
@@ -88,6 +97,8 @@ def upload_paper(
         workspace_id=workspace_id,
     )
     response.headers["Location"] = str(request.url_for("get_paper", paper_id=str(paper.id)))
+    # Runs after the response is sent, in the worker thread pool, with its own session.
+    background_tasks.add_task(paper_processing.run_extraction, session_scope, storage, paper.file.id)
     return PaperRead.model_validate(paper)
 
 
@@ -122,4 +133,43 @@ def get_paper_file(paper_id: uuid.UUID, db: DbSession, user: CurrentUser, storag
             # A user's private document: browsers may cache it, shared caches may not.
             "Cache-Control": "private, no-cache",
         },
+    )
+
+
+@router.post(
+    "/{paper_id}/extraction",
+    status_code=status.HTTP_202_ACCEPTED,
+    response_model=PaperRead,
+    responses={**NOT_FOUND, status.HTTP_409_CONFLICT: _error("Extraction is already running")},
+)
+def retry_extraction(
+    paper_id: uuid.UUID,
+    db: DbSession,
+    user: CurrentUser,
+    storage: StorageDep,
+    session_scope: SessionScopeDep,
+    background_tasks: BackgroundTasks,
+) -> PaperRead:
+    """Run text extraction again (after a failure, or to pick up a newer extractor).
+
+    202 Accepted: the work is queued, not done. Safe to call twice: pages are replaced,
+    never duplicated, and a second concurrent run gives up at its claim.
+    """
+    paper = paper_processing.request_extraction(db, user.id, paper_id)
+    background_tasks.add_task(paper_processing.run_extraction, session_scope, storage, paper.file.id)
+    return PaperRead.model_validate(paper)
+
+
+@router.get(
+    "/{paper_id}/text",
+    response_model=PaperTextRead,
+    responses={**NOT_FOUND, status.HTTP_409_CONFLICT: _error("Extraction hasn't completed")},
+)
+def get_paper_text(paper_id: uuid.UUID, db: DbSession, user: CurrentUser) -> PaperTextRead:
+    paper_file, pages = paper_processing.get_paper_text(db, user.id, paper_id)
+    return PaperTextRead(
+        paper_id=paper_id,
+        page_count=len(pages),
+        char_count=sum(len(page.text) for page in pages),
+        pages=[PageRead.model_validate(page) for page in pages],
     )

@@ -5,9 +5,12 @@
   reachable, they're skipped with a hint, and every other test still runs.
 - `db_session`: a real Session inside a transaction that is rolled back after the test.
 - `db_client`: a TestClient whose requests use `db_session` (API tests that write).
+  Background tasks (text extraction) use it too, and TestClient runs them before
+  `client.post(...)` returns, so a test sees their result on its next request.
 """
 
 from collections.abc import Iterator
+from contextlib import contextmanager
 
 import pytest
 from fastapi.testclient import TestClient
@@ -15,6 +18,7 @@ from sqlalchemy import text
 from sqlalchemy.exc import OperationalError
 from sqlalchemy.orm import Session
 
+from app.api.deps import get_session_scope
 from app.db.session import engine, get_db
 from app.main import app
 
@@ -63,7 +67,13 @@ def db_session() -> Iterator[Session]:
 @pytest.fixture
 def db_client(db_session: Session) -> Iterator[TestClient]:
     """A TestClient whose requests all use `db_session`, so API writes are rolled back too."""
+
+    @contextmanager
+    def test_session_scope() -> Iterator[Session]:
+        yield db_session  # not closed here: the db_session fixture owns it
+
     app.dependency_overrides[get_db] = lambda: db_session
+    app.dependency_overrides[get_session_scope] = lambda: test_session_scope
     yield TestClient(app)
     app.dependency_overrides.clear()
 

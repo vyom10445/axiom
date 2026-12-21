@@ -1,6 +1,6 @@
 # Axiom — Architecture
 
-> **Status (Session 2.4):** the frontend, backend and database foundation are **built and verified**, and both apps are organized for the ten modules: a layered backend under `/api/v1`, and a routed frontend with the application shell, the dashboard and a page for every module (empty states until each module is built). The browser calls the API through CORS; the API connects to PostgreSQL 16 + pgvector through SQLAlchemy; Alembic manages the schema. The **first domain tables** exist (Session 2.1): `users`, `workspaces`, `papers` and the `workspace_papers` link (§6.4), and the first domain API: workspace CRUD under `/api/v1/workspaces` (§4.4), acting as a **development-only identity** because authentication doesn't exist yet. The **Research Workspace module is the first one built end to end** (Session 2.3): list, create, view, edit and delete in the browser (§5.6), and the dashboard's Workspaces slot shows real data. **PDF upload and private file storage** exist on the backend (Session 2.4): `POST /api/v1/papers/upload` validates and stores a PDF as a new Library paper (optionally linked to a workspace), and `GET /api/v1/papers/{id}/file` serves it back to its owner only (§4.5, §6.6). No text extraction, embeddings or upload UI yet. Everything marked *planned* or **Open decision** is not built.
+> **Status (Session 2.5):** the frontend, backend and database foundation are **built and verified**, and both apps are organized for the ten modules: a layered backend under `/api/v1`, and a routed frontend with the application shell, the dashboard and a page for every module (empty states until each module is built). The browser calls the API through CORS; the API connects to PostgreSQL 16 + pgvector through SQLAlchemy; Alembic manages the schema. The **first domain tables** exist (Session 2.1): `users`, `workspaces`, `papers` and the `workspace_papers` link (§6.4), and the first domain API: workspace CRUD under `/api/v1/workspaces` (§4.4), acting as a **development-only identity** because authentication doesn't exist yet. The **Research Workspace module is the first one built end to end** (Session 2.3): list, create, view, edit and delete in the browser (§5.6), and the dashboard's Workspaces slot shows real data. **PDF upload and private file storage** exist on the backend (Session 2.4): `POST /api/v1/papers/upload` validates and stores a PDF as a new Library paper (optionally linked to a workspace), and `GET /api/v1/papers/{id}/file` serves it back to its owner only (§4.5, §6.6). **Text extraction** (Session 2.5) runs in the background after each upload: PyMuPDF extracts page text and detects title, abstract, authors, DOI and arXiv id, each with a source and confidence, and processing status is tracked per file (`uploaded` → `processing` → `completed` | `failed`), with retry (§4.6, §6.7). No embeddings, semantic search, OCR, LLM metadata extraction or upload UI yet. Everything marked *planned* or **Open decision** is not built.
 
 ---
 
@@ -62,9 +62,9 @@ axiom/
 │   │   ├── main.py                 # Entry point: create_app(): settings → CORS → api_router
 │   │   ├── core/config.py          # Settings (pydantic-settings) from env / .env
 │   │   ├── db/base.py              # Base (declarative) + constraint naming convention
-│   │   ├── db/session.py           # engine (pool), SessionLocal, get_db dependency
+│   │   ├── db/session.py           # engine (pool), SessionLocal, get_db dependency, session_scope (background work)
 │   │   ├── api/router.py           # api_router: mounts every route module under /api/v1
-│   │   ├── api/deps.py             # Shared dependency aliases: DbSession, SettingsDep, CurrentUser, StorageDep
+│   │   ├── api/deps.py             # Shared dependency aliases: DbSession, SettingsDep, CurrentUser, StorageDep, SessionScopeDep
 │   │   ├── api/dev_identity.py     # DEVELOPMENT-ONLY acting user (not authentication; 501 in production)
 │   │   ├── api/errors.py           # Domain errors → HTTP (404, 409, 413, 415, 422, 503)
 │   │   ├── api/routes/health.py    # GET /api/v1/health, GET /api/v1/health/db
@@ -73,16 +73,18 @@ axiom/
 │   │   ├── schemas/{common,health,workspaces,papers}.py  # Pydantic request/response models (the API contract)
 │   │   ├── services/health.py      # Logic (database status); knows nothing about HTTP
 │   │   ├── services/{users,workspaces,papers}.py  # Domain logic + queries, scoped by owner
+│   │   ├── services/pdf_extraction.py  # Pure PyMuPDF parsing: page text + detected metadata (§6.7)
+│   │   ├── services/paper_processing.py # Extraction lifecycle: claim/lease, save, retry, read text (§6.7)
 │   │   ├── services/errors.py      # Domain errors (NotFound, Conflict, InvalidFile, UnsupportedFileType, FileTooLarge, Storage)
 │   │   ├── storage/local.py        # LocalFileStorage: private files under STORAGE_DIR (§6.6)
 │   │   ├── models/__init__.py      # Imports every model so Base.metadata (and Alembic) sees it
 │   │   ├── models/mixins.py        # UUIDv7 primary key, created_at/updated_at
-│   │   └── models/{user,workspace,paper,paper_file}.py  # Domain tables (§6.4)
+│   │   └── models/{user,workspace,paper,paper_file,paper_page}.py  # Domain tables (§6.4)
 │   ├── migrations/                 # Alembic: env.py + versions/ (one file per schema change)
 │   ├── storage/                    # STORAGE_DIR: uploaded PDFs (git-ignored, never served directly)
 │   └── tests/                      # Mirrors app/: api/, services/, models/, storage/, test_config.py, test_db_session.py
 │       ├── conftest.py             #   `client`, `db_session` (rolled back), `db_client` + @pytest.mark.db (auto-skip if no DB)
-│       └── fakes.py                #   test doubles (BrokenSession, make_pdf)
+│       └── fakes.py                #   test doubles (BrokenSession, make_pdf, make_research_pdf, make_scanned_pdf, …)
 ├── scripts/
 │   └── db.ps1                      # Local PostgreSQL: init / start / stop / status / psql
 ├── docs/                           # Product overview, architecture, tech stack (+ local-only notes)
@@ -264,6 +266,19 @@ Decisions:
 - **Filenames** are display metadata only: last path component, the three browser multipart escapes (`%22`, `%0D`, `%0A`) decoded, control and bidi characters removed, ≤255 chars. They're served back through Starlette's RFC 5987 encoding (`filename*=utf-8''…`), so they can't break the header.
 - **Retrieval** checks ownership like every user-owned read (another user's paper is 404). Responses carry `X-Content-Type-Options: nosniff`, `Cache-Control: private, no-cache` and `Content-Disposition: inline`. `FileResponse` streams from disk and supports `Range` (206), which PDF viewers (the future Reader) use to load pages on demand.
 
+### 4.6 Text extraction endpoints (Session 2.5)
+
+| Method & path | Success | Errors |
+|---|---|---|
+| `POST /api/v1/papers/upload` (unchanged contract) | 201; the response shows `processing_status: "uploaded"`; extraction is scheduled as a background task | as §4.5 |
+| `GET /api/v1/papers/{id}` | 200; `file` now carries `processing_status`, `processing_error_code`, `processing_error`, `processing_attempts`, `processing_started_at`, `processed_at`, `page_count`, `extracted_metadata`; the paper carries `metadata_sources` | 404 |
+| `POST /api/v1/papers/{id}/extraction` | **202 Accepted**: status back to `uploaded`, run scheduled | 404 (other user / no PDF), 409 (a run holds a fresh claim) |
+| `GET /api/v1/papers/{id}/text` | 200 `{paper_id, page_count, char_count, pages: [{page_number, text}]}` | 404, 409 until `completed` (the detail says why: not run yet, running, or the failure message) |
+
+Clients poll `GET /papers/{id}` for the status. Error codes (`processing_error_code`): `encrypted`, `unreadable`, `empty_document`, `no_text_layer`, `too_many_pages`, `file_missing`, `internal_error`. Messages are written for users; internal details go to the server log only.
+
+`extracted_metadata` holds every detected field as `{value, source, confidence}` (sources `pdf_metadata`, `pdf_layout`, `pdf_text`; confidence `high`, `medium`, `low`), `null` when not detected, plus `document` (page counts, producer, creator, encryption, repaired), `warnings`, and `extractor` (library, version, `pipeline_version`). **Detected is not verified:** a client should show medium and low values as suggestions.
+
 ## 5. Frontend architecture
 
 ### 5.1 Folders and their rules
@@ -401,7 +416,7 @@ Rules: never edit a migration that has been applied on a shared database (add a 
 users ──1:N──▶ workspaces ──┐
   │                         ├── workspace_papers (M:N: workspace_id + paper_id, added_at)
   └───1:N──▶ papers ────────┘
-                 └──1:1──▶ paper_files (the stored PDF; Session 2.4)
+                 └──1:1──▶ paper_files (the stored PDF; Session 2.4) ──1:N──▶ paper_pages (text; 2.5)
 ```
 
 | Table | Key columns | Constraints and indexes |
@@ -410,6 +425,9 @@ users ──1:N──▶ workspaces ──┐
 | `workspaces` | `owner_id → users`, `name` (≤200), `description` | `uq_workspaces_owner_id_name` (its index also serves "workspaces of user X"); name not blank |
 | `papers` | `owner_id → users`, `title`, `authors text[]` (default `{}`), `abstract`, `publication_year`, `venue`, `doi`, `arxiv_id`, `url` | `uq_papers_owner_id_doi`, `uq_papers_owner_id_arxiv_id` (NULLs never collide); title not blank; year 1000–2100 |
 | `paper_files` | `paper_id → papers` (unique: one PDF per paper), `owner_id → users`, `storage_key` (unique, ≤255), `original_filename`, `content_type`, `size_bytes bigint`, `sha256` | `uq_paper_files_owner_id_sha256` (duplicate detection); size > 0; sha256 is 64 hex chars. Migration `33b2681b31bb` |
+| `paper_files` (Session 2.5 columns) | `processing_status` (default `uploaded`), `processing_error_code`, `processing_error`, `processing_attempts` (the lease), `processing_started_at`, `processed_at`, `page_count`, `extracted_metadata jsonb` | status is one of four values; `(status = 'failed') = (error_code IS NOT NULL)`. Migration `3dc5059d878e` (the two checks were added by hand: autogenerate doesn't detect checks on existing tables) |
+| `paper_pages` | composite PK `(paper_file_id, page_number)`, `text` (`''` for an image-only page) | the PK makes duplicate pages impossible; `page_number >= 1`; cascades with the file |
+| `papers.metadata_sources` | `jsonb`, default `{}`: `{"title": "user" \| "filename" \| "pdf_layout" …}` | provenance per field; extraction only overwrites automatic sources |
 | `workspace_papers` | composite PK `(workspace_id, paper_id)`, `added_at` | PK prevents duplicate links; `ix_workspace_papers_paper_id` for the reverse lookup and cascades |
 
 Every entity table has `id` (UUID), `created_at` and `updated_at` (`timestamptz`, `server_default now()`), from `app/models/mixins.py`.
@@ -454,6 +472,41 @@ Keeping vectors in Postgres means one transaction covers both a paper's metadata
 
 **Disk ↔ database consistency.** The file is written before the rows; every failure after the write deletes the file. A process killed between the write and the commit can leave an **orphaned file, never a row without a file**. Deleting papers or users (cascades) removes rows but not bytes. A sweep that deletes files with no `paper_files` row is a **deferred** maintenance task (with paper deletion in the Library session).
 
+### 6.7 Text extraction and background processing (Session 2.5)
+
+```
+upload (2.4) ──▶ 201 response ──▶ BackgroundTasks: run_extraction(session_scope, storage, file_id)
+                                    1. claim:  UPDATE … SET status='processing', attempts+1
+                                               WHERE status<>'processing' OR started > 15 min ago
+                                               RETURNING attempts          ← the lease; COMMIT
+                                    2. parse:  pdf_extraction.extract_pdf(path)   (no transaction open)
+                                    3. save:   SELECT … FOR UPDATE WHERE attempts = lease AND status='processing'
+                                               DELETE pages; INSERT pages; apply metadata; status='completed'; COMMIT
+                                       or fail: same lease check; status='failed', code + message; COMMIT
+```
+
+**Parsing (`services/pdf_extraction.py`)** is pure: a path in, an `ExtractionResult` or an `ExtractionFailure(code, message)` out. PyMuPDF opens files with `filetype="pdf"` (never guessing another format), at most `MAX_PAGES` (2000) pages, text flags that expand ligatures and dehyphenate line breaks, and text cleaned for PostgreSQL (NUL removed, lone surrogates replaced, NFC). Detection rules, tuned on real papers:
+
+| Field | Rule | Confidence |
+|---|---|---|
+| title | largest **horizontal** font in the top half of page 1, if ≥ 1.15× the median size; consecutive lines joined (rotated arXiv stamps excluded). Info-dict title used if plausible (junk like `pone.0000217 1..8` or `Microsoft Word - x.docx` rejected) | high when both agree, else medium |
+| abstract | after an "Abstract" heading, up to Introduction/Background/Keywords, a footnote mark, an `arXiv:` stamp or a copyright line; 150–5000 chars | medium |
+| authors | Info "Author" if every part looks like a name → medium; else lines between title and abstract without `@` or affiliation words | medium / **low** |
+| DOI | Info dictionary, or `10.xxxx/…` labelled `doi`/`doi.org` on page 1; a bare one might be a cited work | high / low |
+| arXiv id | `arXiv:` stamp (version dropped) | high |
+| keywords | Info "Keywords" or a "Keywords:" line (stored only; no paper column) | medium / low |
+| year, venue | **not extracted**: the only signals (arXiv stamp date, creation date) aren't the publication date | — |
+
+**Failures:** password-protected → `encrypted`; MuPDF can't open it, or repaired it into 0 pages (truncated) → `unreadable`; no pages / only blank pages → `empty_document`; no text anywhere but images → `no_text_layer` (OCR deferred; Tesseract would be system software). Partly scanned, repaired-with-pages or garbled (>5 % U+FFFD) documents complete **with warnings**.
+
+**Applying metadata (`apply_detected_metadata`).** A detected value becomes the paper's value only if its confidence is high/medium, the field is empty or its `metadata_sources` entry is automatic (`filename`, `pdf_*`), and for DOI/arXiv id no other paper of the user has it (then a warning names that paper: a likely duplicate). User values (`"user"`, or a non-empty field with no recorded source) are never overwritten. Low-confidence values stay in `extracted_metadata` as candidates.
+
+**Idempotent retries.** Pages are replaced in the same transaction that marks the file completed; the `(paper_file_id, page_number)` key forbids duplicates. A failed retry clears the earlier pages and metadata (the row describes the latest attempt); values already applied to the paper stay. Verified with 10 concurrent retries: 6 accepted (202), 4 refused (409), 15 page rows for a 15-page paper.
+
+**Decision: FastAPI `BackgroundTasks` for now** (background processing is otherwise still an open decision, §8). Typical papers parse in 25–70 ms, so the in-process thread pool is enough, and the claim/lease logic is the same a real worker would use. Limits, accepted for development: work queued in a process that stops is lost (a file stays `uploaded`, or `processing` until stale, and needs a manual retry), no automatic retries, no isolation. **Isolation is the important missing piece:** MuPDF is C code parsing untrusted input, and a malicious file could crash or hang the API process. The extractor is pure so it can move into a separate worker process (with a time limit) unchanged; that, a PostgreSQL-backed job queue (`FOR UPDATE SKIP LOCKED`) and recovery of stuck files are deferred to the job-processing decision.
+
+**Testing.** `tests/fakes.py` builds research-shaped PDFs with PyMuPDF (title, authors, abstract, rotated arXiv stamp, Info metadata), scanned, blank and encrypted ones. `db_client` routes background tasks through the test session (`get_session_scope` override), and TestClient runs them before `post()` returns. Real papers (not committed: licences and size) were checked through the API; see the session log.
+
 ## 7. Security baseline (applies from the first line of code)
 
 - Secrets are never committed; they live in `.env` files (git-ignored), with a committed `.env.example`.
@@ -465,6 +518,7 @@ Keeping vectors in Postgres means one transaction covers both a paper's metadata
 - `DATABASE_URL` is a `SecretStr`; database errors return a generic 503 to clients, with details only in server logs.
 - The local database listens on loopback only and requires SCRAM passwords; `alembic.ini` deliberately contains no URL.
 - Uploaded files (PDFs) are treated as untrusted (Session 2.4, §4.5 and §6.6): request-body and per-file size limits, extension + declared type + `%PDF-` content check, server-generated storage names, private storage directory, owner-only retrieval with `nosniff`. Files are never executed or parsed on the server yet; text extraction (later) must treat them as hostile input too.
+- PDF parsing (Session 2.5) uses MuPDF on untrusted bytes: PDF parser forced, page cap, no rendering or JavaScript, failures recorded with safe messages. It runs in the API process; isolating it in a worker process with a time limit is deferred (§6.7).
 - Request bodies are capped app-wide at 1 MiB (`max_body_size` in `main.py`); routes that need more set their own limit.
 - Experiment Lab code execution must be **sandboxed** (designed when that module is built).
 
@@ -477,7 +531,8 @@ These are intentionally **not** decided yet. Each will be decided, with its trad
 | LLM provider(s) and embedding model (sets the vector dimension) | Reader / Intelligence / Agents / Library |
 | Chunking strategy and vector index type (HNSW vs IVFFlat) | Library / Discovery |
 | Authentication approach | Workspace / multi-user features |
-| Background job processing (PDF parsing, embeddings, agents) | Library ingestion |
+| Background job processing (PDF parsing, embeddings, agents): durable queue, worker process isolation, automatic retries | Library ingestion / embeddings. *Interim (Session 2.5): FastAPI `BackgroundTasks` + claim/lease on `paper_files`, §6.7* |
+| OCR for scanned PDFs (Tesseract is system software: needs approval) | Library ingestion |
 | Production file storage (object storage such as S3/MinIO vs. a mounted volume); orphaned-file sweep | Deployment / Library. *Development storage is decided: local disk, §6.6* |
 | PDF parsing and rendering approach | Library / Reader |
 | Graph storage and query approach (Postgres tables vs. a graph extension) | Research Graph |

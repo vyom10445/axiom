@@ -14,8 +14,8 @@ checked in layers, cheapest first, before anything is kept:
 
 None of this makes a PDF *safe*: a well-formed PDF can still exploit a PDF reader.
 Axiom never executes or renders uploads on the server; it stores them and serves
-them back only to their owner, as application/pdf. Parsing (text extraction) comes
-in a later session and will treat the file as hostile input too.
+them back only to their owner, as application/pdf. Text extraction runs after the
+upload (services/paper_processing.py) and treats the file as hostile input too.
 
 Consistency between disk and database: the file is written first, then the rows.
 If anything after the write fails (duplicate, constraint, crash of the commit), the
@@ -113,7 +113,7 @@ def upload_pdf(
 ) -> Paper:
     """Store an uploaded PDF as a new paper in the user's Library (and link it to a workspace).
 
-    `title` defaults to one derived from the filename: there's no text extraction yet.
+    `title` defaults to one derived from the filename; extraction may improve it later.
     Raises UnsupportedFileTypeError, FileTooLargeError, InvalidFileError, NotFoundError
     (unknown workspace), ConflictError (same PDF already uploaded) or StorageError.
     """
@@ -133,7 +133,13 @@ def upload_pdf(
         if existing is not None:
             raise ConflictError(f"This PDF is already in your Library as {existing.title!r}")
 
-        paper = Paper(owner_id=owner_id, title=title or title_from_filename(original_filename))
+        paper = Paper(
+            owner_id=owner_id,
+            title=title or title_from_filename(original_filename),
+            # Provenance: text extraction may later replace a filename-derived title,
+            # but never one the user typed (services/paper_processing.py).
+            metadata_sources={"title": "user" if title else "filename"},
+        )
         paper.file = PaperFile(
             owner_id=owner_id,
             storage_key=stored.key,

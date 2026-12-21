@@ -1,8 +1,9 @@
 """The `papers` table: one row per source in a user's Research Library.
 
 This is the minimum metadata every module needs to identify and show a paper.
-The uploaded PDF, if any, is a separate row in `paper_files` (see paper_file.py).
-Deferred to the sessions that build them: reading status, tags and collections (Library), text chunks and embeddings
+The uploaded PDF, if any, is a separate row in `paper_files` (see paper_file.py);
+its extracted text is in `paper_pages`. Deferred to the sessions that build them:
+reading status, tags and collections (Library), text chunks and embeddings
 (ingestion), normalized authors and citations (Research Graph).
 """
 
@@ -10,6 +11,7 @@ import uuid
 from typing import TYPE_CHECKING
 
 from sqlalchemy import ARRAY, CheckConstraint, ForeignKey, SmallInteger, String, Text, UniqueConstraint
+from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.db.base import Base
@@ -49,6 +51,11 @@ class Paper(UUIDPrimaryKeyMixin, TimestampMixin, Base):
     doi: Mapped[str | None] = mapped_column(String(255))
     arxiv_id: Mapped[str | None] = mapped_column(String(50))
     url: Mapped[str | None] = mapped_column(String(2048))
+    # Where each bibliographic field's value came from: "user", "filename" (derived at
+    # upload), or an extraction source ("pdf_metadata", "pdf_layout", "pdf_text").
+    # Extraction may only replace values it (or the filename) produced, never a
+    # user's. A field with no entry and a non-empty value is treated as the user's.
+    metadata_sources: Mapped[dict[str, str]] = mapped_column(JSONB, server_default="{}")
 
     owner: Mapped["User"] = relationship(back_populates="papers")
     workspaces: Mapped[list["Workspace"]] = relationship(

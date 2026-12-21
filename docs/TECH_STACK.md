@@ -106,6 +106,18 @@ Transitive: `mako` (Alembic's migration-file templates), `tzdata`. `greenlet` is
 
 **Not added:** a PDF library (pypdf, PyMuPDF). Validation needs only the `%PDF-` header; parsing PDFs belongs to the text-extraction session, where the library choice (and its security record, since it will parse untrusted files) gets decided. **Not written:** a custom body-size middleware. FastAPI 0.168's built-in `max_body_size` / `form_limits` cover it (see ARCHITECTURE §4.5). Hashing, unique names and file I/O use the standard library (`hashlib`, `uuid.uuid7`, `pathlib`).
 
+### Added in Session 2.5 (PDF text extraction)
+
+| Package | Version | Kind | Purpose / why |
+|---|---|---|---|
+| `pymupdf` | 2.3 (MuPDF 1.28.7) | runtime | Text and layout extraction from PDFs: per-page text, font sizes and positions (used to find titles), the Info dictionary, encryption and repair state. Fast (25–70 ms for a 15-page paper), C-based, mature. Requested in the session brief |
+
+**Licence: AGPL-3.0** (or a paid Artifex commercial licence). If Axiom is ever offered to other people over a network, its complete source must be available to them under the AGPL, or a commercial licence bought. Fine for a personal or open-source project; **revisit before any deployment** (decision recorded with the user in Session 2.5).
+
+**Version choice: 2.3, not 1.28.2** (decided with the user). PyMuPDF 2.x makes 11 packages mandatory for its AI layout features, which Axiom doesn't use: `pymupdf-layout`, `pymupdf4llm`, `onnxruntime` (49 MB), `numpy` (22 MB), `networkx`, `protobuf`, `flatbuffers`, `packaging`, `psutil`, `pyyaml`, `tabulate` (~85 MB on disk in total). `import pymupdf` loads none of them (checked: no onnxruntime/numpy in `sys.modules`), so they cost disk space and supply-chain surface, not speed or memory. 1.28.2 has no dependencies, but its last release was August 2026; security fixes ship on 2.x, and MuPDF parses untrusted uploads. If a slim 2.x package appears, switch to it.
+
+**Not added:** OCR (Tesseract is system software and needs approval; scanned PDFs fail with `no_text_layer` for now), a job queue (Celery/RQ/arq need Redis; background work uses FastAPI `BackgroundTasks` for now, ARCHITECTURE §6.7), GROBID (a Java service, better metadata; candidate for later), an LLM for metadata (out of scope by the brief).
+
 ## Backend: planned
 
 | Package | When | Why |
@@ -135,7 +147,7 @@ Transitive: `mako` (Alembic's migration-file templates), `tzdata`. `greenlet` is
 |---|---|
 | A separate Node.js backend | FastAPI covers the backend; a second backend adds complexity without a concrete need |
 | A dedicated vector database | pgvector is enough at our scale |
-| Redis / Celery / message queues | No background-job requirement yet; decided when Library ingestion is built |
+| Redis / Celery / message queues | Extraction runs in FastAPI `BackgroundTasks` with a claim/lease on the row (Session 2.5). A durable queue (likely PostgreSQL-backed, since Redis would need new infrastructure) is decided with embeddings / heavier ingestion |
 | A state-management library (Redux, etc.) | Decided once real frontend data needs exist |
 | axios / React Query | `fetch` + our small `api-client.ts` and `useApiQuery` hook are enough so far. Caching, deduplication and mutations (React Query's strengths) get decided when real data screens exist |
 | A frontend test runner (Vitest) | No frontend logic worth unit-testing yet; added when there is. UI is verified in headless Edge (screenshots, keyboard focus and hover via the DevTools Protocol) |

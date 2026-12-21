@@ -8,12 +8,13 @@ like relationship("Paper").
     users ─1:N─▶ workspaces ─┐
       │                      ├─ workspace_papers (M:N link)
       └──1:N─▶ papers ───────┘
-                 └─1:1─▶ paper_files (the stored PDF)
+                 └─1:1─▶ paper_files (the stored PDF) ─1:N─▶ paper_pages (extracted text)
 """
 
 from app.models.paper import Paper
 from app.models.paper_file import PaperFile
+from app.models.paper_page import PaperPage
 from app.models.user import User
 from app.models.workspace import Workspace, workspace_papers
 
-__all__ = ["Paper", "PaperFile", "User", "Workspace", "workspace_papers"]
+__all__ = ["Paper", "PaperFile", "PaperPage", "User", "Workspace", "workspace_papers"]

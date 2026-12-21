@@ -6,9 +6,12 @@ Writing `db: DbSession` in a route is the same as
 identity (app/api/dev_identity.py); when authentication exists, only the function
 behind this alias changes, and no route has to.
 `StorageDep` is the private file storage, rooted at STORAGE_DIR; tests swap it for
-one in a temporary directory.
+one in a temporary directory. `SessionScopeDep` is the session factory that
+background tasks use; tests swap it so background work joins the test transaction.
 """
 
+from collections.abc import Callable
+from contextlib import AbstractContextManager
 from typing import Annotated
 
 from fastapi import Depends
@@ -16,7 +19,7 @@ from sqlalchemy.orm import Session
 
 from app.api.dev_identity import get_current_user
 from app.core.config import Settings, get_settings
-from app.db.session import get_db
+from app.db.session import get_db, session_scope
 from app.models import User
 from app.storage import LocalFileStorage
 
@@ -30,3 +33,10 @@ def get_storage(settings: SettingsDep) -> LocalFileStorage:
 
 
 StorageDep = Annotated[LocalFileStorage, Depends(get_storage)]
+
+
+def get_session_scope() -> Callable[[], AbstractContextManager[Session]]:
+    return session_scope
+
+
+SessionScopeDep = Annotated[Callable[[], AbstractContextManager[Session]], Depends(get_session_scope)]

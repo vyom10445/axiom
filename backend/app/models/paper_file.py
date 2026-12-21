@@ -2,16 +2,26 @@
 
 Kept apart from `papers` on purpose. A paper is a bibliographic record and may have
 no file at all (imported by DOI, arXiv id or BibTeX). The file is a stored artifact
-with its own facts: where its bytes are, how big they are, their hash, and (later)
-the state of text extraction and embedding. A paper has at most one file for now
+with its own facts: where its bytes are, how big they are, their hash, and the
+state of text extraction (Session 2.5; embeddings come later). A paper has at most one file for now
 (`paper_id` is unique); relaxing that later (supplementary material, new versions)
 means dropping one constraint, not moving columns out of `papers`.
+
+Processing lifecycle (services/paper_processing.py):
+
+    uploaded ──claim──▶ processing ──▶ completed   (pages + extracted_metadata saved)
+        ▲                    │
+        └──── retry ─────────┴──────▶ failed      (processing_error_code says why)
+
+The extracted text lives in `paper_pages` (one row per page).
 """
 
 import uuid
-from typing import TYPE_CHECKING
+from datetime import datetime
+from typing import TYPE_CHECKING, Any
 
-from sqlalchemy import BigInteger, CheckConstraint, ForeignKey, String, UniqueConstraint
+from sqlalchemy import BigInteger, CheckConstraint, DateTime, ForeignKey, Integer, String, Text, UniqueConstraint
+from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.db.base import Base
@@ -19,6 +29,9 @@ from app.models.mixins import TimestampMixin, UUIDPrimaryKeyMixin
 
 if TYPE_CHECKING:
     from app.models.paper import Paper
+    from app.models.paper_page import PaperPage
+
+PROCESSING_STATUSES = ("uploaded", "processing", "completed", "failed")
 
 
 class PaperFile(UUIDPrimaryKeyMixin, TimestampMixin, Base):
@@ -31,6 +44,13 @@ class PaperFile(UUIDPrimaryKeyMixin, TimestampMixin, Base):
         UniqueConstraint("owner_id", "sha256", name="uq_paper_files_owner_id_sha256"),
         CheckConstraint("size_bytes > 0", name="size_positive"),
         CheckConstraint("sha256 ~ '^[0-9a-f]{64}$'", name="sha256_hex"),
+        CheckConstraint(
+            "processing_status IN ('uploaded', 'processing', 'completed', 'failed')", name="processing_status_valid"
+        ),
+        # A failure always says why, and only a failure has an error code.
+        CheckConstraint(
+            "(processing_status = 'failed') = (processing_error_code IS NOT NULL)", name="error_code_iff_failed"
+        ),
     )
 
     # unique=True: one file per paper (and its index serves "the file of paper X").
@@ -48,7 +68,25 @@ class PaperFile(UUIDPrimaryKeyMixin, TimestampMixin, Base):
     size_bytes: Mapped[int] = mapped_column(BigInteger)
     sha256: Mapped[str] = mapped_column(String(64))
 
+    # --- text extraction (Session 2.5) ---
+    # server_default: existing rows (uploaded before extraction existed) start as 'uploaded'.
+    processing_status: Mapped[str] = mapped_column(String(20), server_default="uploaded")
+    processing_error_code: Mapped[str | None] = mapped_column(String(50))  # machine-readable, e.g. "encrypted"
+    processing_error: Mapped[str | None] = mapped_column(Text)  # safe to show the user; never a traceback
+    processing_attempts: Mapped[int] = mapped_column(Integer, server_default="0")
+    processing_started_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    processed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    page_count: Mapped[int | None] = mapped_column(Integer)
+    # What the extractor found, each field with its source and confidence, plus
+    # warnings and the extractor version (services/pdf_extraction.py). JSONB because
+    # it's a self-describing document read as a whole, whose shape grows with the
+    # pipeline; the *accepted* values are copied into `papers` columns.
+    extracted_metadata: Mapped[dict[str, Any] | None] = mapped_column(JSONB)
+
     paper: Mapped["Paper"] = relationship(back_populates="file")
+    pages: Mapped[list["PaperPage"]] = relationship(
+        back_populates="paper_file", order_by="PaperPage.page_number", passive_deletes=True
+    )
 
     def __repr__(self) -> str:
         return f"<PaperFile {self.original_filename!r} {self.size_bytes} B>"

@@ -13,7 +13,7 @@ from app.api.dev_identity import DEV_USER_HEADER
 from app.core.config import get_settings
 from app.main import app
 from app.storage import LocalFileStorage
-from tests.fakes import make_pdf
+from tests.fakes import make_pdf, make_research_pdf, make_scanned_pdf
 
 URL = "/api/v1/papers"
 UPLOAD = f"{URL}/upload"
@@ -58,13 +58,23 @@ def test_upload_returns_201_with_location_and_metadata(api: TestClient, storage:
     body = response.json()
     assert body["title"] == "deep learning survey"
     assert body["workspace_ids"] == []
-    assert body["file"] == {
+    assert body["file"] | {"uploaded_at": None} == {
         "original_filename": "deep_learning_survey.pdf",
         "content_type": "application/pdf",
         "size_bytes": len(data),
         "sha256": hashlib.sha256(data).hexdigest(),
-        "uploaded_at": body["file"]["uploaded_at"],
+        "uploaded_at": None,
+        # The response is sent before the background extraction runs.
+        "processing_status": "uploaded",
+        "processing_error_code": None,
+        "processing_error": None,
+        "processing_attempts": 0,
+        "processing_started_at": None,
+        "processed_at": None,
+        "page_count": None,
+        "extracted_metadata": None,
     }
+    assert body["metadata_sources"] == {"title": "filename"}
     assert "storage_key" not in str(body)  # where the bytes live is never exposed
     assert response.headers["location"].endswith(f"/api/v1/papers/{body['id']}")
     assert len(stored_files(storage)) == 1
@@ -192,7 +202,10 @@ def test_get_paper_returns_metadata(api: TestClient) -> None:
     response = api.get(f"{URL}/{created['id']}")
 
     assert response.status_code == 200
-    assert response.json() == created
+    body = response.json()
+    # The same record, except what the background extraction has changed since.
+    assert body["id"] == created["id"] and body["file"]["sha256"] == created["file"]["sha256"]
+    assert body["file"]["processing_status"] == "completed"
 
 
 @pytest.mark.db
@@ -253,3 +266,86 @@ def test_missing_file_on_disk_is_503_without_details(api: TestClient, storage: L
 def test_storage_directory_is_not_served(client: TestClient) -> None:
     for path in ("/storage/pdfs/x.pdf", "/api/v1/storage/pdfs/x.pdf", "/pdfs/x.pdf"):
         assert client.get(path).status_code == 404
+
+
+# --- text extraction (Session 2.5) ------------------------------------------------------
+
+
+@pytest.mark.db
+def test_upload_runs_extraction_in_the_background(api: TestClient) -> None:
+    created = post_pdf(api, make_research_pdf(body_pages=2), name="draft_v2.pdf")
+    assert created.json()["file"]["processing_status"] == "uploaded"  # the response comes first
+
+    paper = api.get(f"{URL}/{created.json()['id']}").json()  # the task has run by now
+
+    assert paper["file"]["processing_status"] == "completed"
+    assert paper["file"]["page_count"] == 2
+    assert paper["title"] == "Organizing Research Papers with Layout Signals"  # replaced "draft v2"
+    assert paper["metadata_sources"]["title"] == "pdf_layout"
+    detected = paper["file"]["extracted_metadata"]
+    assert detected["title"] == {"value": paper["title"], "source": "pdf_layout", "confidence": "medium"}
+    assert detected["authors"]["confidence"] == "low" and paper["authors"] == []
+    assert detected["extractor"]["library"] == "pymupdf"
+
+
+@pytest.mark.db
+def test_text_endpoint_returns_pages(api: TestClient) -> None:
+    paper_id = post_pdf(api, make_research_pdf(body_pages=3)).json()["id"]
+
+    response = api.get(f"{URL}/{paper_id}/text")
+
+    assert response.status_code == 200
+    body = response.json()
+    assert body["page_count"] == 3 and [p["page_number"] for p in body["pages"]] == [1, 2, 3]
+    assert body["char_count"] == sum(len(p["text"]) for p in body["pages"])
+    assert body["pages"][1]["text"].startswith("Page 2.")
+
+
+@pytest.mark.db
+def test_a_scanned_upload_fails_and_its_text_is_409(api: TestClient) -> None:
+    paper_id = post_pdf(api, make_scanned_pdf()).json()["id"]
+
+    file = api.get(f"{URL}/{paper_id}").json()["file"]
+    assert (file["processing_status"], file["processing_error_code"]) == ("failed", "no_text_layer")
+
+    response = api.get(f"{URL}/{paper_id}/text")
+    assert response.status_code == 409 and "no text layer" in response.json()["detail"]
+
+
+@pytest.mark.db
+def test_retry_endpoint_reruns_without_duplicates(api: TestClient) -> None:
+    paper_id = post_pdf(api, make_research_pdf(body_pages=2)).json()["id"]
+
+    response = api.post(f"{URL}/{paper_id}/extraction")
+
+    assert response.status_code == 202
+    assert response.json()["file"]["processing_status"] == "uploaded"  # queued
+    file = api.get(f"{URL}/{paper_id}").json()["file"]
+    assert (file["processing_status"], file["processing_attempts"]) == ("completed", 2)
+    assert api.get(f"{URL}/{paper_id}/text").json()["page_count"] == 2
+
+
+@pytest.mark.db
+def test_retry_while_running_is_409(api: TestClient, db_session) -> None:
+    from sqlalchemy import func, update
+
+    from app.models import PaperFile
+
+    paper_id = post_pdf(api).json()["id"]
+    db_session.execute(
+        update(PaperFile)
+        .where(PaperFile.paper_id == uuid.UUID(paper_id))
+        .values(processing_status="processing", processing_error_code=None, processing_started_at=func.now())
+    )
+    db_session.commit()
+
+    assert api.post(f"{URL}/{paper_id}/extraction").status_code == 409
+
+
+@pytest.mark.db
+def test_extraction_endpoints_are_owner_only(api: TestClient) -> None:
+    paper_id = post_pdf(api).json()["id"]
+
+    assert api.get(f"{URL}/{paper_id}/text", headers=ALAN).status_code == 404
+    assert api.post(f"{URL}/{paper_id}/extraction", headers=ALAN).status_code == 404
+    assert api.get(f"{URL}/{uuid.uuid7()}/text").status_code == 404
