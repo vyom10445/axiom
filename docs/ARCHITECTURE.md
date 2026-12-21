@@ -1,6 +1,6 @@
 # Axiom — Architecture
 
-> **Status (Session 2.3):** the frontend, backend and database foundation are **built and verified**, and both apps are organized for the ten modules: a layered backend under `/api/v1`, and a routed frontend with the application shell, the dashboard and a page for every module (empty states until each module is built). The browser calls the API through CORS; the API connects to PostgreSQL 16 + pgvector through SQLAlchemy; Alembic manages the schema. The **first domain tables** exist (Session 2.1): `users`, `workspaces`, `papers` and the `workspace_papers` link (§6.4), and the first domain API: workspace CRUD under `/api/v1/workspaces` (§4.4), acting as a **development-only identity** because authentication doesn't exist yet. The **Research Workspace module is the first one built end to end** (Session 2.3): list, create, view, edit and delete in the browser (§5.6), and the dashboard's Workspaces slot shows real data. Everything marked *planned* or **Open decision** is not built.
+> **Status (Session 2.4):** the frontend, backend and database foundation are **built and verified**, and both apps are organized for the ten modules: a layered backend under `/api/v1`, and a routed frontend with the application shell, the dashboard and a page for every module (empty states until each module is built). The browser calls the API through CORS; the API connects to PostgreSQL 16 + pgvector through SQLAlchemy; Alembic manages the schema. The **first domain tables** exist (Session 2.1): `users`, `workspaces`, `papers` and the `workspace_papers` link (§6.4), and the first domain API: workspace CRUD under `/api/v1/workspaces` (§4.4), acting as a **development-only identity** because authentication doesn't exist yet. The **Research Workspace module is the first one built end to end** (Session 2.3): list, create, view, edit and delete in the browser (§5.6), and the dashboard's Workspaces slot shows real data. **PDF upload and private file storage** exist on the backend (Session 2.4): `POST /api/v1/papers/upload` validates and stores a PDF as a new Library paper (optionally linked to a workspace), and `GET /api/v1/papers/{id}/file` serves it back to its owner only (§4.5, §6.6). No text extraction, embeddings or upload UI yet. Everything marked *planned* or **Open decision** is not built.
 
 ---
 
@@ -56,7 +56,7 @@ axiom/
 ├── backend/                        # FastAPI app (uv)
 │   ├── pyproject.toml              # Project metadata, dependencies, pytest + Alembic config
 │   ├── .python-version             # Pins Python 3.14
-│   ├── .env.example                # Documents APP_ENV, CORS_ORIGINS, DATABASE_URL
+│   ├── .env.example                # Documents APP_ENV, CORS_ORIGINS, DATABASE_URL, STORAGE_DIR, MAX_UPLOAD_BYTES
 │   ├── alembic.ini                 # Alembic logging config (no database URL: it's a secret)
 │   ├── app/
 │   │   ├── main.py                 # Entry point: create_app(): settings → CORS → api_router
@@ -64,22 +64,25 @@ axiom/
 │   │   ├── db/base.py              # Base (declarative) + constraint naming convention
 │   │   ├── db/session.py           # engine (pool), SessionLocal, get_db dependency
 │   │   ├── api/router.py           # api_router: mounts every route module under /api/v1
-│   │   ├── api/deps.py             # Shared dependency aliases: DbSession, SettingsDep, CurrentUser
+│   │   ├── api/deps.py             # Shared dependency aliases: DbSession, SettingsDep, CurrentUser, StorageDep
 │   │   ├── api/dev_identity.py     # DEVELOPMENT-ONLY acting user (not authentication; 501 in production)
-│   │   ├── api/errors.py           # Domain errors → HTTP (NotFoundError 404, ConflictError 409)
+│   │   ├── api/errors.py           # Domain errors → HTTP (404, 409, 413, 415, 422, 503)
 │   │   ├── api/routes/health.py    # GET /api/v1/health, GET /api/v1/health/db
 │   │   ├── api/routes/workspaces.py # Workspace CRUD (§4.4)
-│   │   ├── schemas/{common,health,workspaces}.py  # Pydantic request/response models (the API contract)
+│   │   ├── api/routes/papers.py    # PDF upload + paper metadata + controlled file retrieval (§4.5)
+│   │   ├── schemas/{common,health,workspaces,papers}.py  # Pydantic request/response models (the API contract)
 │   │   ├── services/health.py      # Logic (database status); knows nothing about HTTP
-│   │   ├── services/{users,workspaces}.py  # Domain logic + queries, scoped by owner
-│   │   ├── services/errors.py      # Domain errors (ServiceError, NotFoundError, ConflictError)
+│   │   ├── services/{users,workspaces,papers}.py  # Domain logic + queries, scoped by owner
+│   │   ├── services/errors.py      # Domain errors (NotFound, Conflict, InvalidFile, UnsupportedFileType, FileTooLarge, Storage)
+│   │   ├── storage/local.py        # LocalFileStorage: private files under STORAGE_DIR (§6.6)
 │   │   ├── models/__init__.py      # Imports every model so Base.metadata (and Alembic) sees it
 │   │   ├── models/mixins.py        # UUIDv7 primary key, created_at/updated_at
-│   │   └── models/{user,workspace,paper}.py  # Domain tables (§6.4)
+│   │   └── models/{user,workspace,paper,paper_file}.py  # Domain tables (§6.4)
 │   ├── migrations/                 # Alembic: env.py + versions/ (one file per schema change)
-│   └── tests/                      # Mirrors app/: api/, services/, models/, test_config.py, test_db_session.py
+│   ├── storage/                    # STORAGE_DIR: uploaded PDFs (git-ignored, never served directly)
+│   └── tests/                      # Mirrors app/: api/, services/, models/, storage/, test_config.py, test_db_session.py
 │       ├── conftest.py             #   `client`, `db_session` (rolled back), `db_client` + @pytest.mark.db (auto-skip if no DB)
-│       └── fakes.py                #   test doubles (BrokenSession)
+│       └── fakes.py                #   test doubles (BrokenSession, make_pdf)
 ├── scripts/
 │   └── db.ps1                      # Local PostgreSQL: init / start / stop / status / psql
 ├── docs/                           # Product overview, architecture, tech stack (+ local-only notes)
@@ -178,10 +181,11 @@ schemas/<area>.py      Pydantic models = the API contract (request bodies, respo
 | `db/` | `Base`, engine, `SessionLocal`, `get_db` | `core` |
 | `models/` | Tables | `db.base` |
 | `schemas/` | Request/response shapes | nothing in `app` |
-| `services/` | Business logic | `db`, `models` (never `api`) |
+| `services/` | Business logic | `db`, `models`, `storage` (never `api`) |
+| `storage/` | Private file storage (bytes on disk, by server-generated key) | nothing in `app` |
 | `api/` | Routing, dependencies, HTTP translation | `services`, `schemas`, `core`, `db` |
 
-Imports flow **downward only**: `api → services → models → db → core`. That keeps services reusable from places other than HTTP (background jobs, agents, scripts, tests), which matters for AI Research Agents later.
+Imports flow **downward only**: `api → services → models → db → core`, with `storage/` beside `db/` (Session 2.4: files are infrastructure, like the database connection). That keeps services reusable from places other than HTTP (background jobs, agents, scripts, tests), which matters for AI Research Agents later.
 
 **Models vs schemas.** A *model* describes how data is **stored** (table, columns, keys, relationships). A *schema* describes what goes **over the wire** (which fields a client may send or will receive). They often look similar but change for different reasons, and they must stay separate. Examples: a user model has `password_hash` and the response schema must not; a "create paper" request has no `id` yet; a response may combine fields from several tables.
 
@@ -228,6 +232,37 @@ There's no repository pattern, dependency-injection framework, or microservices 
 | `DELETE /api/v1/workspaces/{id}` | none | 204, no body (paper links cascade; papers stay) | 404 |
 
 Rules: names are stripped and must be 1–200 chars; descriptions ≤ 5000 chars, and blank becomes `null`. Request bodies are `extra="forbid"`, so `owner_id`, `id` or a typo is a 422. PATCH applies only the fields sent (`model_dump(exclude_unset=True)`): omitted means unchanged, `"description": null` clears it, `"name": null` is a 422. An empty or no-op PATCH writes nothing (`updated_at` unchanged). **Ownership:** every query filters by `owner_id`; another user's workspace is a 404, not a 403, so its existence isn't revealed. Duplicate names are caught from the database's unique constraint, not checked first (a check before the INSERT can race).
+
+### 4.5 PDF upload and file retrieval (Session 2.4)
+
+| Method & path | Body | Success | Errors |
+|---|---|---|---|
+| `POST /api/v1/papers/upload` | `multipart/form-data`: `file` (required), `workspace_id` (UUID, optional), `title` (≤500, optional) | 201 `PaperRead` + `Location` | 404 workspace, 409 duplicate, 413 too large, 415 not a PDF, 422 empty file / bad field, 400 more than one file, 503 storage failure |
+| `GET /api/v1/papers/{id}` | none | 200 `PaperRead` (`file`: `PaperFileRead` or null; `workspace_ids`) | 404, 422 |
+| `GET /api/v1/papers/{id}/file` | none | 200 `application/pdf` (206 for `Range`) | 404 (other user, unknown, or no PDF), 503 file missing on disk |
+
+**The upload pipeline** (`routes/papers.py` → `services/papers.py` → `storage/local.py`):
+
+```
+request body ──▶ max_body_size (route: MAX_UPLOAD_BYTES + 64 KiB; app default 1 MiB)  → 413 before parsing
+             ──▶ form_limits (1 file, 2 fields, 4 KiB per field)                      → 400
+             ──▶ Starlette + python-multipart spool the file part to a temp file
+route        ──▶ UploadFile + validated form fields (workspace_id UUID, title)          → 422
+service      ──▶ filename cleaned · extension .pdf · declared type not contradictory    → 415
+             ──▶ workspace owned by the user                                            → 404 (nothing written yet)
+             ──▶ stream 1 MiB chunks: first chunk starts with %PDF- · not empty · ≤ max → 415 / 422 / 413
+storage      ──▶ write pdfs/<uuid7>.pdf with mode "xb", SHA-256 + size while writing (partial file removed on error)
+service      ──▶ duplicate (owner, sha256)? · INSERT paper + paper_file (+ workspace link) · COMMIT
+             ──▶ on any failure after the write: rollback and delete the new file       → 409 / 500 / …
+```
+
+Decisions:
+- **The content check is the one that counts.** Extension and declared `Content-Type` are written by the client; they're consistency checks (a file *declaring* `image/png` is refused; `application/octet-stream` is accepted because some clients send it for everything). The `%PDF-` header is required at byte 0 (stricter than readers, which tolerate up to 1 KiB of junk). The stored and served type is always `application/pdf`.
+- **Two size limits.** FastAPI's `max_body_size` counts bytes as they arrive (chunked uploads included) and answers 413 before Starlette spools the body; Starlette itself has no per-file limit. The service enforces the exact `MAX_UPLOAD_BYTES` per file while copying. The route limit is read from settings at import time: restart after changing it. When the 413 comes from a declared `Content-Length`, Starlette answers in plain text (`Content Too Large`), not JSON.
+- **Duplicates by content, per user.** `uq_paper_files_owner_id_sha256`; the service checks first for a helpful message (`…already in your Library as 'Title'`), and the constraint catches the race. Two users can each upload the same PDF (separate files). Re-linking an existing paper to another workspace is a Library feature, not built yet.
+- **Title** defaults to the filename stem (underscores → spaces) because nothing reads the PDF yet. Extraction (later) can replace it.
+- **Filenames** are display metadata only: last path component, the three browser multipart escapes (`%22`, `%0D`, `%0A`) decoded, control and bidi characters removed, ≤255 chars. They're served back through Starlette's RFC 5987 encoding (`filename*=utf-8''…`), so they can't break the header.
+- **Retrieval** checks ownership like every user-owned read (another user's paper is 404). Responses carry `X-Content-Type-Options: nosniff`, `Cache-Control: private, no-cache` and `Content-Disposition: inline`. `FileResponse` streams from disk and supports `Range` (206), which PDF viewers (the future Reader) use to load pages on demand.
 
 ## 5. Frontend architecture
 
@@ -366,6 +401,7 @@ Rules: never edit a migration that has been applied on a shared database (add a 
 users ──1:N──▶ workspaces ──┐
   │                         ├── workspace_papers (M:N: workspace_id + paper_id, added_at)
   └───1:N──▶ papers ────────┘
+                 └──1:1──▶ paper_files (the stored PDF; Session 2.4)
 ```
 
 | Table | Key columns | Constraints and indexes |
@@ -373,6 +409,7 @@ users ──1:N──▶ workspaces ──┐
 | `users` | `email` (≤320), `display_name` | `uq_users_email`; email must be lowercase; display name not blank |
 | `workspaces` | `owner_id → users`, `name` (≤200), `description` | `uq_workspaces_owner_id_name` (its index also serves "workspaces of user X"); name not blank |
 | `papers` | `owner_id → users`, `title`, `authors text[]` (default `{}`), `abstract`, `publication_year`, `venue`, `doi`, `arxiv_id`, `url` | `uq_papers_owner_id_doi`, `uq_papers_owner_id_arxiv_id` (NULLs never collide); title not blank; year 1000–2100 |
+| `paper_files` | `paper_id → papers` (unique: one PDF per paper), `owner_id → users`, `storage_key` (unique, ≤255), `original_filename`, `content_type`, `size_bytes bigint`, `sha256` | `uq_paper_files_owner_id_sha256` (duplicate detection); size > 0; sha256 is 64 hex chars. Migration `33b2681b31bb` |
 | `workspace_papers` | composite PK `(workspace_id, paper_id)`, `added_at` | PK prevents duplicate links; `ix_workspace_papers_paper_id` for the reverse lookup and cascades |
 
 Every entity table has `id` (UUID), `created_at` and `updated_at` (`timestamptz`, `server_default now()`), from `app/models/mixins.py`.
@@ -385,7 +422,9 @@ Every entity table has `id` (UUID), `created_at` and `updated_at` (`timestamptz`
 - **Normalization is the service layer's job** (lowercase emails, canonical DOIs). Constraints are the last line of defence: the email check rejects un-normalized data instead of silently accepting it.
 - `updated_at` is bumped by SQLAlchemy (`onupdate`), not a trigger, so a raw SQL UPDATE leaves it unchanged.
 
-**Deferred (each to the session that needs it):** credentials and sessions (authentication is an open decision), PDF file references (storage), reading status, tags, collections, notes, text chunks and embeddings, normalized authors and citations (Research Graph), workspace members and roles (collaboration).
+- **The file is a separate table, not columns on `papers`** (Session 2.4). Many papers have no file (DOI/arXiv/BibTeX imports); extraction and embedding state will belong to the file. `owner_id` is repeated on `paper_files` because a UNIQUE constraint can't span tables, and duplicate detection is per user.
+
+**Deferred (each to the session that needs it):** credentials and sessions (authentication is an open decision), reading status, tags, collections, notes, text chunks and embeddings, normalized authors and citations (Research Graph), workspace members and roles (collaboration).
 
 ### 6.5 pgvector and semantic retrieval (planned)
 
@@ -403,6 +442,18 @@ Query (Discovery, Reader Q&A, Intelligence, Gap, Agents):
 
 Keeping vectors in Postgres means one transaction covers both a paper's metadata and its embeddings, filters and similarity combine in one query, and there's one system to back up. The embedding model (and so the dimension `n`), chunking strategy, and index type are decided with the Library and Discovery modules.
 
+### 6.6 File storage (Session 2.4)
+
+**Decision: local disk for development, behind a small interface.** Uploaded files live in `STORAGE_DIR` (default `backend/storage/`, git-ignored), outside `frontend/` and never mounted as static files: the only way out is `GET /api/v1/papers/{id}/file`, after an ownership check. Alternatives considered: storing bytes in PostgreSQL (`bytea`; rejected: it bloats the database and its backups, and serving Range requests from it is awkward) and object storage (S3/MinIO; rejected for now: needs an account or a server, and Docker isn't available, but it's the natural production target). Production storage stays an open decision (§8).
+
+`app/storage/local.py` (`LocalFileStorage`):
+- **Storage keys**, not paths: the database stores a relative POSIX key such as `pdfs/019b….pdf`, generated from `uuid7`. The root can move without rewriting rows, and an object store would use the same keys.
+- **No overwrites:** files are created with mode `"xb"` (exclusive create). The file is opened *before* the cleanup `try`, so a name collision never deletes the existing file (a bug the tests caught during the session).
+- **No partial files:** if the chunk stream raises (too large, not a PDF), the half-written file is deleted before the error propagates.
+- **Containment:** `path_of()` rejects absolute keys, `..`, and anything that resolves outside the root.
+
+**Disk ↔ database consistency.** The file is written before the rows; every failure after the write deletes the file. A process killed between the write and the commit can leave an **orphaned file, never a row without a file**. Deleting papers or users (cascades) removes rows but not bytes. A sweep that deletes files with no `paper_files` row is a **deferred** maintenance task (with paper deletion in the Library session).
+
 ## 7. Security baseline (applies from the first line of code)
 
 - Secrets are never committed; they live in `.env` files (git-ignored), with a committed `.env.example`.
@@ -413,7 +464,8 @@ Keeping vectors in Postgres means one transaction covers both a paper's metadata
 - Database access goes through SQLAlchemy with parameterized queries, never string-built SQL.
 - `DATABASE_URL` is a `SecretStr`; database errors return a generic 503 to clients, with details only in server logs.
 - The local database listens on loopback only and requires SCRAM passwords; `alembic.ini` deliberately contains no URL.
-- Uploaded files (PDFs) are treated as untrusted: size and type limits, and no execution.
+- Uploaded files (PDFs) are treated as untrusted (Session 2.4, §4.5 and §6.6): request-body and per-file size limits, extension + declared type + `%PDF-` content check, server-generated storage names, private storage directory, owner-only retrieval with `nosniff`. Files are never executed or parsed on the server yet; text extraction (later) must treat them as hostile input too.
+- Request bodies are capped app-wide at 1 MiB (`max_body_size` in `main.py`); routes that need more set their own limit.
 - Experiment Lab code execution must be **sandboxed** (designed when that module is built).
 
 ## 8. Open decisions
@@ -426,7 +478,7 @@ These are intentionally **not** decided yet. Each will be decided, with its trad
 | Chunking strategy and vector index type (HNSW vs IVFFlat) | Library / Discovery |
 | Authentication approach | Workspace / multi-user features |
 | Background job processing (PDF parsing, embeddings, agents) | Library ingestion |
-| File/object storage for PDFs | Library |
+| Production file storage (object storage such as S3/MinIO vs. a mounted volume); orphaned-file sweep | Deployment / Library. *Development storage is decided: local disk, §6.6* |
 | PDF parsing and rendering approach | Library / Reader |
 | Graph storage and query approach (Postgres tables vs. a graph extension) | Research Graph |
 | Sandboxed code-execution environment (affected by Docker being unavailable) | Experiment Lab |

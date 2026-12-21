@@ -35,6 +35,9 @@ htmlcov/
 # --- Local PostgreSQL data directory (scripts/db.ps1) ---
 .pgdata/
 
+# --- Uploaded files (backend STORAGE_DIR): private user data, never committed ---
+backend/storage/
+
 # --- Test & coverage output ---
 coverage/
 

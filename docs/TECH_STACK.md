@@ -98,6 +98,14 @@ Notable transitive dependencies (pulled in automatically): `pydantic` (validatio
 
 Transitive: `mako` (Alembic's migration-file templates), `tzdata`. `greenlet` is **not** installed: SQLAlchemy 2.1 only needs it for async.
 
+### Added in Session 2.4 (PDF upload)
+
+| Package | Version | Kind | Purpose / why |
+|---|---|---|---|
+| `python-multipart` | 0.0.37 | runtime | Parses `multipart/form-data` request bodies. FastAPI requires it for any `File`/`Form` parameter and refuses to start the route without it. It's the parser Starlette is built around (no alternative is supported), small, and has no dependencies of its own |
+
+**Not added:** a PDF library (pypdf, PyMuPDF). Validation needs only the `%PDF-` header; parsing PDFs belongs to the text-extraction session, where the library choice (and its security record, since it will parse untrusted files) gets decided. **Not written:** a custom body-size middleware. FastAPI 0.168's built-in `max_body_size` / `form_limits` cover it (see ARCHITECTURE §4.5). Hashing, unique names and file I/O use the standard library (`hashlib`, `uuid.uuid7`, `pathlib`).
+
 ## Backend: planned
 
 | Package | When | Why |
