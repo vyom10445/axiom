@@ -1,8 +1,8 @@
 """The `papers` table: one row per source in a user's Research Library.
 
 This is the minimum metadata every module needs to identify and show a paper.
-Deferred to the sessions that build them: the PDF file reference (uploads/storage),
-reading status, tags and collections (Library), text chunks and embeddings
+The uploaded PDF, if any, is a separate row in `paper_files` (see paper_file.py).
+Deferred to the sessions that build them: reading status, tags and collections (Library), text chunks and embeddings
 (ingestion), normalized authors and citations (Research Graph).
 """
 
@@ -17,6 +17,7 @@ from app.models.mixins import TimestampMixin, UUIDPrimaryKeyMixin
 from app.models.workspace import workspace_papers
 
 if TYPE_CHECKING:
+    from app.models.paper_file import PaperFile
     from app.models.user import User
     from app.models.workspace import Workspace
 
@@ -53,6 +54,14 @@ class Paper(UUIDPrimaryKeyMixin, TimestampMixin, Base):
     workspaces: Mapped[list["Workspace"]] = relationship(
         secondary=workspace_papers, back_populates="papers", passive_deletes=True
     )
+    # The stored PDF (None for papers without one). Deleting the paper deletes this
+    # row (ON DELETE CASCADE), but not the bytes on disk; see services/papers.py.
+    file: Mapped["PaperFile | None"] = relationship(back_populates="paper", passive_deletes=True)
+
+    @property
+    def workspace_ids(self) -> list[uuid.UUID]:
+        """Ids of the linked workspaces (read by the API schema; loads the relationship)."""
+        return [workspace.id for workspace in self.workspaces]
 
     def __repr__(self) -> str:
         return f"<Paper {self.title[:40]!r}>"

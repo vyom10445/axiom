@@ -9,7 +9,7 @@ from functools import lru_cache
 from pathlib import Path
 from typing import Literal
 
-from pydantic import SecretStr, field_validator
+from pydantic import Field, SecretStr, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 # Resolve backend/.env relative to this file (backend/app/core/config.py), so it
@@ -30,6 +30,20 @@ class Settings(BaseSettings):
     # Required, with no default. SecretStr keeps the password out of logs and
     # tracebacks: printing the settings shows '**********'.
     database_url: SecretStr
+
+    # Where uploaded files are kept. Private: nothing serves this directory directly;
+    # files leave it only through owner-checked API endpoints. A relative path is
+    # resolved against backend/, so it doesn't depend on the working directory.
+    storage_dir: Path = BACKEND_DIR / "storage"
+
+    # Largest accepted PDF, in bytes (50 MiB default). Enforced while the upload
+    # streams in (app/api/upload_limit.py), and again when the file is stored.
+    max_upload_bytes: int = Field(default=50 * 1024 * 1024, gt=0)
+
+    @field_validator("storage_dir")
+    @classmethod
+    def resolve_storage_dir(cls, value: Path) -> Path:
+        return value if value.is_absolute() else (BACKEND_DIR / value).resolve()
 
     @field_validator("database_url")
     @classmethod

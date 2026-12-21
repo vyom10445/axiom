@@ -10,10 +10,11 @@ Adding a module's routes:
 
 from fastapi import APIRouter
 
-from app.api.routes import health, workspaces
+from app.api.routes import health, papers, workspaces
 
 API_V1_PREFIX = "/api/v1"
 
 api_router = APIRouter(prefix=API_V1_PREFIX)
 api_router.include_router(health.router)
 api_router.include_router(workspaces.router)
+api_router.include_router(papers.router)

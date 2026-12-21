@@ -5,6 +5,8 @@ Writing `db: DbSession` in a route is the same as
 `CurrentUser` is the acting user. Today it comes from the development-only
 identity (app/api/dev_identity.py); when authentication exists, only the function
 behind this alias changes, and no route has to.
+`StorageDep` is the private file storage, rooted at STORAGE_DIR; tests swap it for
+one in a temporary directory.
 """
 
 from typing import Annotated
@@ -16,7 +18,15 @@ from app.api.dev_identity import get_current_user
 from app.core.config import Settings, get_settings
 from app.db.session import get_db
 from app.models import User
+from app.storage import LocalFileStorage
 
 DbSession = Annotated[Session, Depends(get_db)]
 SettingsDep = Annotated[Settings, Depends(get_settings)]
 CurrentUser = Annotated[User, Depends(get_current_user)]
+
+
+def get_storage(settings: SettingsDep) -> LocalFileStorage:
+    return LocalFileStorage(settings.storage_dir)
+
+
+StorageDep = Annotated[LocalFileStorage, Depends(get_storage)]

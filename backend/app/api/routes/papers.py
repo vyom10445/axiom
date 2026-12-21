@@ -1,0 +1,125 @@
+"""Paper routes: PDF upload and controlled retrieval under /api/v1/papers.
+
+    POST /papers/upload        multipart upload → 201 + Location | 404 | 409 | 413 | 415 | 422 | 503
+    GET  /papers/{id}          paper metadata    → 200 | 404
+    GET  /papers/{id}/file     the PDF itself    → 200 application/pdf | 206 (Range) | 404 | 503
+
+How multipart/form-data reaches the route: the browser sends one body split into
+"parts" by a boundary string; each part has its own headers (name, filename,
+Content-Type). Starlette (with python-multipart) parses it, spooling the file part to
+a temporary file (in memory up to 1 MiB, then on disk), and FastAPI hands the route
+an `UploadFile` (filename, content_type, file). Plain form fields arrive as strings
+and are validated like query parameters.
+
+Limits applied *before* parsing, so an oversized or abusive request is cut off early:
+    max_body_size  the whole body (file + multipart overhead); FastAPI answers 413
+    form_limits    at most one file, two text fields, each text field ≤ 4 KiB
+The service then enforces the exact per-file limit (MAX_UPLOAD_BYTES) while copying.
+
+Files are served only through GET /papers/{id}/file, after the same ownership check as
+every other user-owned record. STORAGE_DIR itself is never mounted or exposed.
+"""
+
+import uuid
+from typing import Annotated
+
+from fastapi import APIRouter, File, Form, Request, Response, UploadFile, status
+from fastapi.responses import FileResponse
+from pydantic import StringConstraints
+
+from app.api.deps import CurrentUser, DbSession, SettingsDep, StorageDep
+from app.core.config import get_settings
+from app.schemas.common import ErrorResponse
+from app.schemas.papers import PaperRead
+from app.services import papers as paper_service
+
+router = APIRouter(prefix="/papers", tags=["papers"])
+
+# The request body may exceed the file by the multipart framing (boundaries, part
+# headers) and the two small text fields: 64 KiB is far more than they need.
+MULTIPART_OVERHEAD_BYTES = 64 * 1024
+UPLOAD_BODY_LIMIT = get_settings().max_upload_bytes + MULTIPART_OVERHEAD_BYTES
+
+PaperTitle = Annotated[str, StringConstraints(strip_whitespace=True, max_length=500)]
+
+
+def _error(description: str) -> dict:
+    return {"model": ErrorResponse, "description": description}
+
+
+NOT_FOUND = {status.HTTP_404_NOT_FOUND: _error("No such paper (or workspace) for this user")}
+UPLOAD_ERRORS = {
+    **NOT_FOUND,
+    status.HTTP_409_CONFLICT: _error("The same PDF is already in this user's Library"),
+    status.HTTP_413_CONTENT_TOO_LARGE: _error("File or request body over the size limit"),
+    status.HTTP_415_UNSUPPORTED_MEDIA_TYPE: _error("Not a PDF (extension, declared type or content)"),
+    status.HTTP_503_SERVICE_UNAVAILABLE: _error("The file could not be stored"),
+}
+
+
+@router.post(
+    "/upload",
+    status_code=status.HTTP_201_CREATED,
+    response_model=PaperRead,
+    responses=UPLOAD_ERRORS,
+    max_body_size=UPLOAD_BODY_LIMIT,
+    form_limits={"max_files": 1, "max_fields": 2, "max_part_size": 4096},
+)
+def upload_paper(
+    file: Annotated[UploadFile, File(description="The PDF to add to the Library")],
+    db: DbSession,
+    user: CurrentUser,
+    settings: SettingsDep,
+    storage: StorageDep,
+    request: Request,
+    response: Response,
+    workspace_id: Annotated[uuid.UUID | None, Form(description="Also link the paper to this workspace")] = None,
+    title: Annotated[PaperTitle | None, Form(description="Defaults to one derived from the filename")] = None,
+) -> PaperRead:
+    paper = paper_service.upload_pdf(
+        db,
+        storage,
+        user.id,
+        source=file.file,
+        filename=file.filename,
+        content_type=file.content_type,
+        max_bytes=settings.max_upload_bytes,
+        title=title or None,  # a blank title means "derive one"
+        workspace_id=workspace_id,
+    )
+    response.headers["Location"] = str(request.url_for("get_paper", paper_id=str(paper.id)))
+    return PaperRead.model_validate(paper)
+
+
+@router.get("/{paper_id}", response_model=PaperRead, responses=NOT_FOUND)
+def get_paper(paper_id: uuid.UUID, db: DbSession, user: CurrentUser) -> PaperRead:
+    return PaperRead.model_validate(paper_service.get_paper(db, user.id, paper_id))
+
+
+@router.get(
+    "/{paper_id}/file",
+    response_class=FileResponse,
+    responses={
+        status.HTTP_200_OK: {"content": {"application/pdf": {}}, "description": "The PDF"},
+        **NOT_FOUND,
+        status.HTTP_503_SERVICE_UNAVAILABLE: _error("The stored file is missing or unreadable"),
+    },
+)
+def get_paper_file(paper_id: uuid.UUID, db: DbSession, user: CurrentUser, storage: StorageDep) -> FileResponse:
+    paper_file, path = paper_service.get_paper_file(db, storage, user.id, paper_id)
+    # FileResponse streams from disk in chunks and supports Range requests (206), which
+    # a PDF viewer uses to fetch the pages it needs without downloading everything.
+    return FileResponse(
+        path,
+        media_type=paper_file.content_type,  # always application/pdf: we verified it
+        # inline: a browser may display it. The name is encoded by Starlette (RFC 6266 /
+        # 5987), so quotes or non-ASCII in it can't break out of the header.
+        filename=paper_file.original_filename,
+        content_disposition_type="inline",
+        headers={
+            # Never let a browser "sniff" the bytes and decide it's HTML or script.
+            "X-Content-Type-Options": "nosniff",
+            # A user's private document: browsers may cache it, shared caches may not.
+            "Cache-Control": "private, no-cache",
+        },
+    )

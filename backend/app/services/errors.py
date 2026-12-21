@@ -22,3 +22,23 @@ class NotFoundError(ServiceError):
 
 class ConflictError(ServiceError):
     """The request clashes with existing data (e.g. a duplicate name)."""
+
+
+class InvalidFileError(ServiceError):
+    """An uploaded file can't be accepted as it is (e.g. it is empty)."""
+
+
+class UnsupportedFileTypeError(InvalidFileError):
+    """The file isn't of an accepted type (wrong extension, declared type, or content)."""
+
+
+class FileTooLargeError(InvalidFileError):
+    """The file is bigger than the configured limit."""
+
+
+class StorageError(ServiceError):
+    """Stored bytes couldn't be written or read (disk full, permissions, missing file).
+
+    The message is generic on purpose: the real cause (paths, OS errors) goes to the
+    server log, never to the client.
+    """

@@ -1,0 +1,246 @@
+"""Paper service: upload a PDF into the user's Library, read a paper, locate its file.
+
+The upload is the first place where Axiom accepts **untrusted bytes**, so it is
+checked in layers, cheapest first, before anything is kept:
+
+    1. filename extension is .pdf            (client-controlled: a consistency check)
+    2. declared Content-Type isn't a         (client-controlled: a consistency check)
+       different type
+    3. content starts with "%PDF-"           (the check a client can't fake by renaming)
+    4. size ≤ max_bytes, counted while       (the HTTP layer also caps the whole request
+       streaming, and the file isn't empty    body before it is parsed; see routes/papers.py)
+    5. the same bytes aren't already in      (SHA-256; enforced by a unique constraint)
+       this user's Library
+
+None of this makes a PDF *safe*: a well-formed PDF can still exploit a PDF reader.
+Axiom never executes or renders uploads on the server; it stores them and serves
+them back only to their owner, as application/pdf. Parsing (text extraction) comes
+in a later session and will treat the file as hostile input too.
+
+Consistency between disk and database: the file is written first, then the rows.
+If anything after the write fails (duplicate, constraint, crash of the commit), the
+file is deleted again. A process killed between the two steps can still leave an
+orphaned file (never an orphaned row); sweeping those is a deferred maintenance task.
+"""
+
+import logging
+import unicodedata
+import uuid
+from collections.abc import Iterator
+from pathlib import Path, PurePosixPath
+from typing import BinaryIO
+
+from sqlalchemy import select
+from sqlalchemy.exc import IntegrityError
+from sqlalchemy.orm import Session
+
+from app.models import Paper, PaperFile
+from app.services.errors import (
+    ConflictError,
+    FileTooLargeError,
+    InvalidFileError,
+    NotFoundError,
+    StorageError,
+    UnsupportedFileTypeError,
+)
+from app.services.workspaces import get_workspace
+from app.storage import LocalFileStorage
+
+logger = logging.getLogger(__name__)
+
+PDF_MEDIA_TYPE = "application/pdf"
+# Declared types we accept. A declaration proves nothing (the client wrote it), so it
+# is only used to refuse files that *claim* to be something else (image/png,
+# text/html). "application/octet-stream" means "binary, type unknown"; some clients
+# send it for every file, so it isn't a contradiction. The content check decides.
+ACCEPTED_DECLARED_TYPES = frozenset({PDF_MEDIA_TYPE, "application/x-pdf", "application/octet-stream"})
+# Every PDF begins with a header line like "%PDF-1.7". Some readers tolerate junk
+# before it (up to 1 KiB); we don't, which is stricter and rejects a few damaged files.
+PDF_SIGNATURE = b"%PDF-"
+CHUNK_SIZE = 1024 * 1024  # stream in 1 MiB pieces: memory use stays flat for any file size
+STORAGE_FOLDER = "pdfs"
+DUPLICATE_CONSTRAINT = "uq_paper_files_owner_id_sha256"
+MAX_FILENAME_LENGTH = 255  # paper_files.original_filename
+MAX_DERIVED_TITLE_LENGTH = 300
+UNTITLED = "Untitled paper"
+MULTIPART_FILENAME_ESCAPES = {"%22": '"', "%0D": "\r", "%0A": "\n"}
+
+
+# --- reading ------------------------------------------------------------------
+
+
+def get_paper(db: Session, owner_id: uuid.UUID, paper_id: uuid.UUID) -> Paper:
+    paper = db.scalars(select(Paper).where(Paper.id == paper_id, Paper.owner_id == owner_id)).one_or_none()
+    if paper is None:
+        raise NotFoundError("Paper not found")
+    return paper
+
+
+def get_paper_file(
+    db: Session, storage: LocalFileStorage, owner_id: uuid.UUID, paper_id: uuid.UUID
+) -> tuple[PaperFile, Path]:
+    """The file record and the path of its bytes, for the user's own paper only.
+
+    Returning a local Path suits local storage (the route streams it with Range
+    support). Object storage would return a stream or a short-lived signed URL here.
+    """
+    paper = get_paper(db, owner_id, paper_id)
+    if paper.file is None:
+        raise NotFoundError("This paper has no PDF")
+    path = storage.path_of(paper.file.storage_key)
+    if not path.is_file():
+        # The row says the file exists but the disk disagrees: an operational fault,
+        # not the client's mistake. Log the details, tell the client only that it failed.
+        logger.error("Stored file missing for paper %s (key %s)", paper.id, paper.file.storage_key)
+        raise StorageError("The stored file is unavailable")
+    return paper.file, path
+
+
+# --- uploading ----------------------------------------------------------------
+
+
+def upload_pdf(
+    db: Session,
+    storage: LocalFileStorage,
+    owner_id: uuid.UUID,
+    *,
+    source: BinaryIO,
+    filename: str | None,
+    content_type: str | None,
+    max_bytes: int,
+    title: str | None = None,
+    workspace_id: uuid.UUID | None = None,
+) -> Paper:
+    """Store an uploaded PDF as a new paper in the user's Library (and link it to a workspace).
+
+    `title` defaults to one derived from the filename: there's no text extraction yet.
+    Raises UnsupportedFileTypeError, FileTooLargeError, InvalidFileError, NotFoundError
+    (unknown workspace), ConflictError (same PDF already uploaded) or StorageError.
+    """
+    original_filename = clean_filename(filename)
+    _check_declared_type(original_filename, content_type)
+    # Resolve the workspace before writing any bytes: a bad id costs nothing.
+    workspace = get_workspace(db, owner_id, workspace_id) if workspace_id is not None else None
+
+    try:
+        stored = storage.save_new(_pdf_chunks(source, max_bytes), folder=STORAGE_FOLDER, suffix=".pdf")
+    except OSError as error:
+        logger.exception("Could not write an uploaded PDF to storage")
+        raise StorageError("The file could not be stored. Try again later.") from error
+
+    try:
+        existing = _find_duplicate(db, owner_id, stored.sha256)
+        if existing is not None:
+            raise ConflictError(f"This PDF is already in your Library as {existing.title!r}")
+
+        paper = Paper(owner_id=owner_id, title=title or title_from_filename(original_filename))
+        paper.file = PaperFile(
+            owner_id=owner_id,
+            storage_key=stored.key,
+            original_filename=original_filename,
+            content_type=PDF_MEDIA_TYPE,  # what we verified, not what the client declared
+            size_bytes=stored.size_bytes,
+            sha256=stored.sha256,
+        )
+        if workspace is not None:
+            paper.workspaces.append(workspace)
+        db.add(paper)
+        db.commit()
+    except IntegrityError as error:
+        # The pre-check above can race with an identical upload in another request;
+        # the unique constraint can't. Either way the new file must go.
+        db.rollback()
+        _discard(storage, stored.key)
+        if getattr(error.orig.diag, "constraint_name", None) == DUPLICATE_CONSTRAINT:
+            raise ConflictError("This PDF is already in your Library") from error
+        raise
+    except BaseException:
+        db.rollback()
+        _discard(storage, stored.key)
+        raise
+
+    db.refresh(paper)  # timestamps were set by the database
+    return paper
+
+
+def clean_filename(raw: str | None) -> str:
+    """The client's filename made safe to store and show. Never used as a path.
+
+    Browsers send only the base name, but other clients may send "C:\\Users\\x\\a.pdf"
+    or "../../a.pdf": keep the last component only. Control characters (newlines in a
+    header, NUL, bidi overrides that disguise "pdf.exe" as "exe.pdf") are removed.
+    """
+    name = (raw or "").replace("\\", "/").rsplit("/", 1)[-1]
+    # Browsers escape exactly three characters in a multipart filename (WHATWG HTML
+    # spec): '"' → %22, CR → %0D, LF → %0A. Undo those, and nothing else.
+    for escaped, char in MULTIPART_FILENAME_ESCAPES.items():
+        name = name.replace(escaped, char).replace(escaped.lower(), char)
+    name = unicodedata.normalize("NFC", name)
+    name = "".join(ch for ch in name if not unicodedata.category(ch).startswith("C")).strip()
+    if len(name) > MAX_FILENAME_LENGTH:
+        suffix = PurePosixPath(name).suffix[:16]
+        name = name[: MAX_FILENAME_LENGTH - len(suffix)] + suffix
+    return name
+
+
+def title_from_filename(filename: str) -> str:
+    """A provisional title: "attention_is_all_you_need.pdf" → "attention is all you need"."""
+    stem = filename[: -len(".pdf")] if _has_pdf_extension(filename) else PurePosixPath(filename).stem
+    stem = stem.replace("_", " ")
+    title = " ".join(stem.split())[:MAX_DERIVED_TITLE_LENGTH]
+    return title or UNTITLED
+
+
+def _check_declared_type(filename: str, content_type: str | None) -> None:
+    if not _has_pdf_extension(filename):
+        raise UnsupportedFileTypeError("Only PDF files can be uploaded (the file name must end in .pdf)")
+    # "application/pdf; charset=binary" → "application/pdf"
+    media_type = (content_type or "").split(";", 1)[0].strip().lower()
+    if media_type and media_type not in ACCEPTED_DECLARED_TYPES:
+        raise UnsupportedFileTypeError(f"Only PDF files can be uploaded (received {media_type})")
+
+
+def _has_pdf_extension(filename: str) -> bool:
+    # Not PurePath.suffix: pathlib treats ".pdf" as a dotfile with no suffix.
+    return filename.lower().endswith(".pdf")
+
+
+def _pdf_chunks(source: BinaryIO, max_bytes: int) -> Iterator[bytes]:
+    """Yield the upload in chunks, checking its content and size as it streams.
+
+    Raising here (inside the storage write loop) makes storage delete the partial
+    file, so a rejected upload never stays on disk.
+    """
+    chunk = source.read(CHUNK_SIZE)
+    if not chunk:
+        raise InvalidFileError("The file is empty")
+    if not chunk.startswith(PDF_SIGNATURE):
+        raise UnsupportedFileTypeError("The file is not a PDF (its content doesn't start with a PDF header)")
+    total = 0
+    while chunk:
+        total += len(chunk)
+        if total > max_bytes:
+            raise FileTooLargeError(f"The file is larger than the {_readable_size(max_bytes)} limit")
+        yield chunk
+        chunk = source.read(CHUNK_SIZE)
+
+
+def _find_duplicate(db: Session, owner_id: uuid.UUID, sha256: str) -> Paper | None:
+    """The user's paper whose file has these exact bytes, if any (for a helpful 409 message)."""
+    return db.scalars(
+        select(Paper).join(PaperFile).where(PaperFile.owner_id == owner_id, PaperFile.sha256 == sha256)
+    ).one_or_none()
+
+
+def _discard(storage: LocalFileStorage, key: str) -> None:
+    """Best-effort cleanup that must not hide the error being handled."""
+    try:
+        storage.delete(key)
+    except OSError:
+        logger.exception("Could not delete stored file %s; it is now orphaned", key)
+
+
+def _readable_size(size: int) -> str:
+    if size >= 1024 * 1024:
+        return f"{size / (1024 * 1024):g} MB"
+    return f"{size / 1024:g} KB"

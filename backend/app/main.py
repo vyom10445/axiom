@@ -12,6 +12,12 @@ from app.api.errors import install_error_handlers
 from app.api.router import API_V1_PREFIX, api_router
 from app.core.config import get_settings
 
+# Default cap on any request body. JSON endpoints need far less than this; the PDF
+# upload route raises its own limit (routes/papers.py). FastAPI counts bytes as they
+# arrive (chunked uploads included) and answers 413 as soon as the cap is passed,
+# before the body is parsed or spooled to disk.
+DEFAULT_MAX_BODY_BYTES = 1024 * 1024
+
 
 def create_app() -> FastAPI:
     settings = get_settings()
@@ -24,6 +30,7 @@ def create_app() -> FastAPI:
         docs_url=None if is_production else "/docs",
         redoc_url=None,
         openapi_url=None if is_production else f"{API_V1_PREFIX}/openapi.json",
+        max_body_size=DEFAULT_MAX_BODY_BYTES,
     )
 
     # CORS: tells browsers which other origins (e.g. the Vite dev server on
@@ -36,7 +43,7 @@ def create_app() -> FastAPI:
         allow_headers=["Content-Type", "Authorization"],
     )
 
-    install_error_handlers(app)  # domain errors from services → 404 / 409
+    install_error_handlers(app)  # domain errors from services → 404 / 409 / 413 / 415 / 422 / 503
     app.include_router(api_router)
 
     return app
