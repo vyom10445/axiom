@@ -1,4 +1,4 @@
-"""Paper service: upload a PDF into the user's Library, read a paper, locate its file.
+"""Paper service: upload a PDF into the user's Library; find, read, edit, organize and delete papers.
 
 The upload is the first place where Axiom accepts **untrusted bytes**, so it is
 checked in layers, cheapest first, before anything is kept:
@@ -26,15 +26,16 @@ orphaned file (never an orphaned row); sweeping those is a deferred maintenance 
 import logging
 import unicodedata
 import uuid
-from collections.abc import Iterator
+from collections.abc import Iterator, Mapping, Sequence
 from pathlib import Path, PurePosixPath
 from typing import BinaryIO
 
-from sqlalchemy import select
+from sqlalchemy import ColumnElement, delete, func, or_, select
+from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.exc import IntegrityError
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, selectinload
 
-from app.models import Paper, PaperFile
+from app.models import Paper, PaperFile, workspace_papers
 from app.services.errors import (
     ConflictError,
     FileTooLargeError,
@@ -63,16 +64,172 @@ DUPLICATE_CONSTRAINT = "uq_paper_files_owner_id_sha256"
 MAX_FILENAME_LENGTH = 255  # paper_files.original_filename
 MAX_DERIVED_TITLE_LENGTH = 300
 UNTITLED = "Untitled paper"
+# Fields a user may edit (PATCH). Each one edited is recorded as the user's (provenance).
+UPDATABLE_FIELDS = frozenset({"title", "authors", "abstract", "publication_year", "venue", "doi", "arxiv_id", "url"})
+UNIQUE_CONSTRAINTS = {"uq_papers_owner_id_doi": "DOI", "uq_papers_owner_id_arxiv_id": "arXiv ID"}
+MAX_SEARCH_TERMS = 10
+# ORDER BY for each sort the API offers. id breaks ties, so paging is stable.
+SORTS: dict[str, tuple[ColumnElement, ...]] = {
+    "newest": (Paper.created_at.desc(), Paper.id.desc()),
+    "oldest": (Paper.created_at.asc(), Paper.id.asc()),
+    "title": (func.lower(Paper.title).asc(), Paper.id.asc()),
+    "title_desc": (func.lower(Paper.title).desc(), Paper.id.desc()),
+}
 MULTIPART_FILENAME_ESCAPES = {"%22": '"', "%0D": "\r", "%0A": "\n"}
 
 
 # --- reading ------------------------------------------------------------------
 
 
+def list_papers(
+    db: Session,
+    owner_id: uuid.UUID,
+    *,
+    workspace_id: uuid.UUID | None = None,
+    status: str | None = None,
+    query: str | None = None,
+    sort: str = "newest",
+    limit: int,
+    offset: int,
+) -> tuple[Sequence[Paper], int]:
+    """One page of the user's papers matching every given filter, plus how many match.
+
+    workspace_id  only papers linked to that workspace (it must be the user's: 404 otherwise)
+    status        only papers whose PDF is in that processing state
+    query         metadata search: every word must appear (case-insensitive) in the
+                  title, authors, abstract, venue, DOI or arXiv id
+    sort          one of SORTS
+
+    Every condition starts from `owner_id`, so no filter can reach another user's rows.
+    """
+    conditions: list[ColumnElement[bool]] = [Paper.owner_id == owner_id]
+    if workspace_id is not None:
+        get_workspace(db, owner_id, workspace_id)
+        linked = select(workspace_papers.c.paper_id).where(workspace_papers.c.workspace_id == workspace_id)
+        conditions.append(Paper.id.in_(linked))
+    if status is not None:
+        conditions.append(Paper.id.in_(select(PaperFile.paper_id).where(PaperFile.processing_status == status)))
+    if query:
+        conditions.extend(_matches(term) for term in query.split()[:MAX_SEARCH_TERMS])
+
+    total = db.scalar(select(func.count()).select_from(Paper).where(*conditions))
+    items = db.scalars(
+        select(Paper)
+        .where(*conditions)
+        # The response includes each paper's file and workspace ids. Without these
+        # options SQLAlchemy would load them lazily, two extra queries per paper
+        # (the "N+1" problem); selectinload fetches each relationship for the whole
+        # page in one query: 3 queries in total for any page size.
+        .options(selectinload(Paper.file), selectinload(Paper.workspaces))
+        .order_by(*SORTS[sort])
+        .limit(limit)
+        .offset(offset)
+    ).all()
+    return items, total
+
+
+def _matches(term: str) -> ColumnElement[bool]:
+    """One search word, matched as a substring of any searchable field.
+
+    ILIKE is a case-insensitive LIKE. The term is a bound *parameter* (never pasted
+    into the SQL), and LIKE's own wildcards in it are escaped, so searching for
+    "50%" or "a_b" finds those characters instead of matching anything. Authors are
+    an array: joined into one string so a name (or part of one) can be found.
+    """
+    escaped = term.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+    pattern = f"%{escaped}%"
+    fields = (
+        Paper.title,
+        func.array_to_string(Paper.authors, " "),
+        Paper.abstract,
+        Paper.venue,
+        Paper.doi,
+        Paper.arxiv_id,
+    )
+    return or_(*(field.ilike(pattern, escape="\\") for field in fields))
+
+
 def get_paper(db: Session, owner_id: uuid.UUID, paper_id: uuid.UUID) -> Paper:
     paper = db.scalars(select(Paper).where(Paper.id == paper_id, Paper.owner_id == owner_id)).one_or_none()
     if paper is None:
         raise NotFoundError("Paper not found")
+    return paper
+
+
+def update_paper(db: Session, owner_id: uuid.UUID, paper_id: uuid.UUID, changes: Mapping[str, object]) -> Paper:
+    """Apply a partial update; every field sent becomes the user's (see PaperUpdate).
+
+    DOI and arXiv id are unique per user: the database constraint decides (no
+    check-then-write race), and a clash becomes a ConflictError naming the field.
+    """
+    unknown = changes.keys() - UPDATABLE_FIELDS
+    if unknown:
+        raise ValueError(f"Not updatable: {sorted(unknown)}")  # a programming error, not a client error
+
+    paper = get_paper(db, owner_id, paper_id)
+    if not changes:
+        return paper
+    for field, value in changes.items():
+        setattr(paper, field, value)
+    # A new dict (not an in-place edit), so SQLAlchemy sees the JSONB column change.
+    paper.metadata_sources = {**(paper.metadata_sources or {}), **{field: "user" for field in changes}}
+    try:
+        db.commit()
+    except IntegrityError as error:
+        db.rollback()
+        label = UNIQUE_CONSTRAINTS.get(getattr(error.orig.diag, "constraint_name", None) or "")
+        if label:
+            raise ConflictError(f"Another paper in your Library already has this {label}") from error
+        raise
+    db.refresh(paper)
+    return paper
+
+
+def delete_paper(db: Session, storage: LocalFileStorage, owner_id: uuid.UUID, paper_id: uuid.UUID) -> None:
+    """Delete a paper: its row, and with it (ON DELETE CASCADE) its file record, its
+    extracted pages and its workspace links; then the stored PDF.
+
+    Database first, file second. If the commit fails, nothing is lost: the paper and
+    its file are still there. If deleting the file fails after the commit (a disk
+    error, or Windows refusing to delete a file that extraction has open), the paper
+    is still gone for the user and the file is logged as orphaned for the deferred
+    sweep. The other order could leave a paper pointing at a file that no longer
+    exists. A background extraction still running for it finds its lease gone and
+    saves nothing (paper_processing).
+    """
+    paper = get_paper(db, owner_id, paper_id)
+    storage_key = paper.file.storage_key if paper.file else None
+    db.delete(paper)
+    db.commit()
+    if storage_key:
+        _discard(storage, storage_key)
+
+
+def link_workspace(db: Session, owner_id: uuid.UUID, paper_id: uuid.UUID, workspace_id: uuid.UUID) -> Paper:
+    """Add the paper to the workspace. Idempotent: linking twice is not an error.
+
+    Both must be the user's (404 otherwise). INSERT … ON CONFLICT DO NOTHING lets the
+    composite primary key absorb a duplicate, even from two concurrent requests.
+    """
+    paper = get_paper(db, owner_id, paper_id)
+    get_workspace(db, owner_id, workspace_id)
+    db.execute(insert(workspace_papers).values(workspace_id=workspace_id, paper_id=paper_id).on_conflict_do_nothing())
+    db.commit()
+    db.refresh(paper, attribute_names=["workspaces"])
+    return paper
+
+
+def unlink_workspace(db: Session, owner_id: uuid.UUID, paper_id: uuid.UUID, workspace_id: uuid.UUID) -> Paper:
+    """Remove the paper from the workspace (the paper stays in the Library). Idempotent."""
+    paper = get_paper(db, owner_id, paper_id)
+    get_workspace(db, owner_id, workspace_id)
+    db.execute(
+        delete(workspace_papers).where(
+            workspace_papers.c.workspace_id == workspace_id, workspace_papers.c.paper_id == paper_id
+        )
+    )
+    db.commit()
+    db.refresh(paper, attribute_names=["workspaces"])
     return paper
 
 

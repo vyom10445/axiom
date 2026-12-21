@@ -2,7 +2,7 @@ import { Link } from 'react-router'
 import { Badge } from '@/components/ui/badge'
 import { cn } from '@/lib/utils'
 import type { Workspace } from './api'
-import { exactDateTime, timeAgo } from './format'
+import { exactDateTime, timeAgo } from '@/lib/format'
 
 const panel = 'm-0 list-none overflow-hidden rounded-md bg-card p-0 shadow-raised divide-y divide-border'
 

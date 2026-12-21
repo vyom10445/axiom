@@ -8,6 +8,7 @@ import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
+import { NativeSelect } from '@/components/ui/native-select'
 import {
   AlertDialog,
   AlertDialogCancel,
@@ -224,6 +225,19 @@ export function DesignSystemPage() {
           <div className="grid gap-1.5">
             <Label htmlFor="ds-disabled">Dataset</Label>
             <Input id="ds-disabled" defaultValue="ImageNet-1k" disabled />
+          </div>
+          <div className="grid gap-1.5">
+            <Label htmlFor="ds-select">Add to workspace</Label>
+            <NativeSelect id="ds-select" defaultValue="">
+              <option value="">No workspace</option>
+              <option value="a">Transformer survey</option>
+            </NativeSelect>
+          </div>
+          <div className="grid gap-1.5">
+            <Label htmlFor="ds-select-disabled">Venue</Label>
+            <NativeSelect id="ds-select-disabled" disabled defaultValue="">
+              <option value="">Not available yet</option>
+            </NativeSelect>
           </div>
           <div className="grid gap-1.5 sm:col-span-2">
             <Label htmlFor="ds-notes">Description</Label>

@@ -4,6 +4,8 @@ An upload arrives as multipart/form-data, not JSON, so there is no request-body
 model: the route declares the form fields (`file`, `workspace_id`, `title`) directly.
 
     PaperRead      a paper's bibliographic record, its file (if any), its workspaces
+    PaperList      one page of PaperRead, with the total count, for the Library
+    PaperUpdate    a PATCH body: the bibliographic fields a user may correct
     PaperFileRead  facts about the stored PDF and the state of its text extraction.
                    `storage_key` (where the bytes are on disk) is deliberately absent:
                    it's an internal detail; the file comes from GET /papers/{id}/file.
@@ -13,13 +15,25 @@ model: the route declares the form fields (`file`, `workspace_id`, `title`) dire
     PaperTextRead  the extracted text, page by page.
 """
 
+import re
 import uuid
 from datetime import datetime
-from typing import Any, Literal
+from typing import Annotated, Any, Literal
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, StringConstraints, field_validator
 
 ProcessingStatus = Literal["uploaded", "processing", "completed", "failed"]
+# How GET /papers can order the Library. A fixed vocabulary, not a column name from
+# the client: the server maps each value to an ORDER BY it chose (never interpolated).
+PaperSort = Literal["newest", "oldest", "title", "title_desc"]
+# Metadata search text. Capped, so one query can't make the database scan with a huge pattern.
+SearchText = Annotated[str, StringConstraints(strip_whitespace=True, max_length=200)]
+
+DOI_PATTERN = re.compile(r"^10\.\d{4,9}/\S+$")
+DOI_PREFIXES = re.compile(r"^(https?://(dx\.)?doi\.org/|doi:\s*)", re.IGNORECASE)
+# New-style (2301.01234) and old-style (hep-th/9901001) arXiv identifiers.
+ARXIV_PATTERN = re.compile(r"^(\d{4}\.\d{4,5}|[a-z][a-z.\-]*/\d{7})$")
+ARXIV_PREFIXES = re.compile(r"^(https?://arxiv\.org/(abs|pdf)/|arxiv:\s*)", re.IGNORECASE)
 
 
 class DetectedValue(BaseModel):
@@ -93,6 +107,90 @@ class PaperRead(BaseModel):
     )
     created_at: datetime
     updated_at: datetime
+
+
+class PaperList(BaseModel):
+    """One page of papers. `total` counts every paper matching the filter, for paging UIs."""
+
+    items: list[PaperRead]
+    total: int
+    limit: int
+    offset: int
+
+
+Title = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=500)]
+AuthorName = Annotated[str, StringConstraints(strip_whitespace=True, max_length=200)]
+Abstract = Annotated[str, StringConstraints(strip_whitespace=True, max_length=10_000)]
+Venue = Annotated[str, StringConstraints(strip_whitespace=True, max_length=300)]
+Identifier = Annotated[str, StringConstraints(strip_whitespace=True, max_length=255)]
+Url = Annotated[str, StringConstraints(strip_whitespace=True, max_length=2048)]
+
+
+class PaperUpdate(BaseModel):
+    """PATCH semantics, like WorkspaceUpdate: an omitted field is unchanged, `null` clears it.
+
+    Every field that is sent becomes the user's value (metadata_sources[field] =
+    "user"), even if it equals the current one: sending detected authors back is how
+    a user confirms them. Extraction never overwrites a user's value afterwards.
+    Values are normalized here (DOI lowercase without "https://doi.org/", arXiv id
+    without "arXiv:" or a version), so they match what extraction stores.
+    """
+
+    model_config = ConfigDict(extra="forbid")
+
+    title: Title | None = None
+    authors: list[AuthorName] | None = Field(default=None, max_length=100)
+    abstract: Abstract | None = None
+    publication_year: int | None = Field(default=None, ge=1000, le=2100)
+    venue: Venue | None = None
+    doi: Identifier | None = None
+    arxiv_id: Identifier | None = None
+    url: Url | None = None
+
+    @field_validator("title", mode="before")
+    @classmethod
+    def title_not_null(cls, value: object) -> object:
+        if value is None:
+            raise ValueError("title can't be null: every paper has a title")
+        return value
+
+    @field_validator("authors")
+    @classmethod
+    def drop_blank_authors(cls, value: list[str] | None) -> list[str]:
+        return [name for name in value or [] if name]  # null or [] both mean "no authors"
+
+    @field_validator("abstract", "venue", "doi", "arxiv_id", "url")
+    @classmethod
+    def blank_is_none(cls, value: str | None) -> str | None:
+        return value or None
+
+    @field_validator("doi")
+    @classmethod
+    def normalize_doi(cls, value: str | None) -> str | None:
+        if value is None:
+            return None
+        doi = DOI_PREFIXES.sub("", value).rstrip(".").lower()
+        if not DOI_PATTERN.match(doi):
+            raise ValueError("Enter a DOI such as 10.1038/nature14539")
+        return doi
+
+    @field_validator("arxiv_id")
+    @classmethod
+    def normalize_arxiv_id(cls, value: str | None) -> str | None:
+        if value is None:
+            return None
+        arxiv_id = re.sub(r"v\d+$", "", ARXIV_PREFIXES.sub("", value)).lower()
+        if not ARXIV_PATTERN.match(arxiv_id):
+            raise ValueError("Enter an arXiv ID such as 1706.03762")
+        return arxiv_id
+
+    @field_validator("url")
+    @classmethod
+    def http_url(cls, value: str | None) -> str | None:
+        # Only web links: a "javascript:" or "file:" URL must never become a clickable link.
+        if value is not None and not re.match(r"^https?://[^\s/]+\.[^\s]*$", value, re.IGNORECASE):
+            raise ValueError("Enter a web address starting with http:// or https://")
+        return value
 
 
 class PageRead(BaseModel):

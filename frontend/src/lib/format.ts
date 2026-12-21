@@ -1,4 +1,4 @@
-// Dates as people read them, using the browser's locale (Intl, no library).
+// Dates and sizes as people read them, using the browser's locale (Intl, no library).
 
 const relative = new Intl.RelativeTimeFormat(undefined, { numeric: 'auto' })
 const STEPS: [Intl.RelativeTimeFormatUnit, number][] = [
@@ -30,4 +30,17 @@ export function longDate(iso: string): string {
 /** For <time title>: the exact moment, with time of day. */
 export function exactDateTime(iso: string): string {
   return new Date(iso).toLocaleString(undefined, { dateStyle: 'long', timeStyle: 'short' })
+}
+
+const sizeFormat = new Intl.NumberFormat(undefined, { maximumFractionDigits: 1 })
+
+/**
+ * "820 KB", "2.4 MB". Binary units (1 MB = 1024 × 1024 bytes), as Windows shows
+ * sizes and as the server's upload limit is defined, so "50 MB" means the same
+ * number of bytes on both sides.
+ */
+export function fileSize(bytes: number): string {
+  if (bytes < 1024) return `${bytes} B`
+  if (bytes < 1024 ** 2) return `${sizeFormat.format(bytes / 1024)} KB`
+  return `${sizeFormat.format(bytes / 1024 ** 2)} MB`
 }

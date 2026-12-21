@@ -52,6 +52,15 @@ export function updateWorkspace(id: string, changes: WorkspaceChanges): Promise<
   return apiRequest<Workspace>(`/workspaces/${encodeURIComponent(id)}`, { method: 'PATCH', body: changes })
 }
 
+/**
+ * How many Library papers are linked to this workspace. Asks for a one-item page
+ * and reads `total`: the Library owns papers, this feature only needs the count.
+ */
+export async function countWorkspacePapers(id: string, signal: AbortSignal): Promise<number> {
+  const page = await apiRequest<{ total: number }>(`/papers?workspace_id=${encodeURIComponent(id)}&limit=1`, { signal })
+  return page.total
+}
+
 export function deleteWorkspace(id: string): Promise<void> {
   return apiRequest<void>(`/workspaces/${encodeURIComponent(id)}`, { method: 'DELETE' })
 }

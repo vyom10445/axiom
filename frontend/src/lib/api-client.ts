@@ -2,6 +2,10 @@
 // apiRequest(), so the base URL, the /api/v1 prefix, JSON handling, timeouts and
 // error handling are defined once. Feature code calls typed endpoint functions
 // (e.g. features/system-status/api.ts), never fetch() with a hardcoded URL.
+//
+//   apiRequest  JSON requests, with fetch()
+//   apiUpload   multipart uploads that report progress, with XMLHttpRequest
+//   apiUrl      the absolute URL of an endpoint, for links the browser opens itself
 
 const API_PREFIX = '/api/v1'
 const DEFAULT_TIMEOUT_MS = 15_000
@@ -44,20 +48,34 @@ function apiBaseUrl(): string {
 /**
  * FastAPI errors look like {"detail": "..."}. Validation errors (422) carry a
  * list instead, {"detail": [{"loc": [...], "msg": "..."}]}: use the first message.
- * Otherwise fall back to the status text.
+ * Returns null when the body has neither (the caller falls back to the status text).
  */
+function detailMessage(body: unknown): string | null {
+  if (body && typeof body === 'object' && 'detail' in body) {
+    const { detail } = body
+    if (typeof detail === 'string') return detail
+    // Pydantic prefixes custom validator messages with "Value error, ": not for people.
+    if (Array.isArray(detail) && typeof detail[0]?.msg === 'string') return detail[0].msg.replace(/^Value error, /, '')
+  }
+  return null
+}
+
 async function errorMessage(response: Response): Promise<string> {
+  let body: unknown = null
   try {
-    const body: unknown = await response.json()
-    if (body && typeof body === 'object' && 'detail' in body) {
-      const { detail } = body
-      if (typeof detail === 'string') return detail
-      if (Array.isArray(detail) && typeof detail[0]?.msg === 'string') return detail[0].msg
-    }
+    body = await response.json()
   } catch {
     // Not JSON: use the status line below.
   }
-  return `${response.status} ${response.statusText}`.trim()
+  return detailMessage(body) ?? `${response.status} ${response.statusText}`.trim()
+}
+
+/**
+ * The absolute URL of an endpoint, e.g. apiUrl('/papers/1/file'), for things the
+ * browser requests by itself: a link that opens a PDF in a new tab, an <iframe>.
+ */
+export function apiUrl(path: string): string {
+  return `${apiBaseUrl()}${API_PREFIX}${path}`
 }
 
 /** `path` is relative to /api/v1, e.g. apiRequest('/health'). */
@@ -70,7 +88,7 @@ export async function apiRequest<T>(path: string, options: RequestOptions = {}):
 
   let response: Response
   try {
-    response = await fetch(`${apiBaseUrl()}${API_PREFIX}${path}`, {
+    response = await fetch(apiUrl(path), {
       method,
       headers: {
         Accept: 'application/json',
@@ -95,4 +113,66 @@ export async function apiRequest<T>(path: string, options: RequestOptions = {}):
     return undefined as T
   }
   return (await response.json()) as T
+}
+
+export type UploadProgress = {
+  /** Bytes of the request body sent so far (file plus a little multipart framing). */
+  loaded: number
+  total: number
+}
+
+type UploadOptions = {
+  onProgress?: (progress: UploadProgress) => void
+  /** Aborting cancels the upload; the promise then rejects with an AbortError. */
+  signal?: AbortSignal
+}
+
+/**
+ * POST a multipart form (e.g. a file) and report upload progress.
+ *
+ * Why not fetch()? fetch can stream a *response*, but browsers don't report how
+ * much of a *request* body has been sent. XMLHttpRequest does: `xhr.upload`
+ * fires `progress` events as bytes leave the browser. It has no timeout here,
+ * because a large file on a slow connection can legitimately take minutes.
+ *
+ * Don't set Content-Type: for FormData the browser writes
+ * "multipart/form-data; boundary=…" itself, and only it knows the boundary.
+ */
+export function apiUpload<T>(path: string, form: FormData, { onProgress, signal }: UploadOptions = {}): Promise<T> {
+  return new Promise<T>((resolve, reject) => {
+    if (signal?.aborted) {
+      reject(new DOMException('Upload cancelled', 'AbortError'))
+      return
+    }
+    let url: string
+    try {
+      url = apiUrl(path)
+    } catch (error) {
+      reject(error)
+      return
+    }
+
+    const xhr = new XMLHttpRequest()
+    xhr.open('POST', url)
+    xhr.setRequestHeader('Accept', 'application/json')
+    xhr.upload.addEventListener('progress', (event) => {
+      if (event.lengthComputable) onProgress?.({ loaded: event.loaded, total: event.total })
+    })
+    xhr.addEventListener('load', () => {
+      let body: unknown = null
+      try {
+        body = JSON.parse(xhr.responseText)
+      } catch {
+        // Not JSON: handled below.
+      }
+      if (xhr.status >= 200 && xhr.status < 300) resolve(body as T)
+      else reject(new ApiError(detailMessage(body) ?? `${xhr.status} ${xhr.statusText}`.trim(), xhr.status))
+    })
+    // Like fetch(), XHR can't tell us *why* no response arrived (server down, CORS,
+    // offline, or the server closing the connection early on an oversized body).
+    xhr.addEventListener('error', () => reject(new ApiError('Could not reach the Axiom API', 0)))
+    xhr.addEventListener('abort', () => reject(new DOMException('Upload cancelled', 'AbortError')))
+    signal?.addEventListener('abort', () => xhr.abort(), { once: true })
+    xhr.send(form)
+  })
 }

@@ -62,8 +62,15 @@ class Paper(UUIDPrimaryKeyMixin, TimestampMixin, Base):
         secondary=workspace_papers, back_populates="papers", passive_deletes=True
     )
     # The stored PDF (None for papers without one). Deleting the paper deletes this
-    # row (ON DELETE CASCADE), but not the bytes on disk; see services/papers.py.
-    file: Mapped["PaperFile | None"] = relationship(back_populates="paper", passive_deletes=True)
+    # row, but not the bytes on disk (services/papers.delete_paper does that).
+    # cascade="all, delete-orphan": if the file row is loaded when the paper is
+    # deleted, the ORM deletes it too. Without it SQLAlchemy would first set the
+    # loaded child's paper_id to NULL (its default for a removed parent), which the
+    # NOT NULL column refuses. passive_deletes: if it isn't loaded, don't load it
+    # just to delete it; the database's ON DELETE CASCADE does that.
+    file: Mapped["PaperFile | None"] = relationship(
+        back_populates="paper", cascade="all, delete-orphan", passive_deletes=True
+    )
 
     @property
     def workspace_ids(self) -> list[uuid.UUID]:

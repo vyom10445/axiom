@@ -9,6 +9,13 @@ import { MODULES } from './modules'
 // Modules that have been built get their own pages instead of the shared
 // placeholder. Each entry is the module's child route table (lazily loaded).
 const BUILT_MODULES: Record<string, RouteObject[]> = {
+  library: [
+    { index: true, lazy: async () => ({ Component: (await import('@/features/library/LibraryPage')).LibraryPage }) },
+    {
+      path: ':paperId',
+      lazy: async () => ({ Component: (await import('@/features/library/PaperDetailPage')).PaperDetailPage }),
+    },
+  ],
   workspace: [
     { index: true, lazy: async () => ({ Component: (await import('@/features/workspaces/WorkspacesPage')).WorkspacesPage }) },
     {
@@ -34,6 +41,7 @@ const devRoutes: RouteObject[] = import.meta.env.DEV
  *
  *   /                        → DashboardPage
  *   /discovery … /agents     → ModulePage (one route per entry in MODULES)
+ *   /library                 → LibraryPage (?workspace=<id> filters); /library/:paperId → PaperDetailPage
  *   /workspace               → WorkspacesPage; /workspace/:workspaceId → WorkspaceDetailPage
  *   /design-system           → DesignSystemPage (development only)
  *   anything else            → NotFoundPage

@@ -1,12 +1,12 @@
-import { Activity, FileText, FolderPlus, LayoutGrid, Search, Telescope, Upload, type LucideIcon } from 'lucide-react'
+import { Activity, FolderPlus, LayoutGrid, Search, Telescope, Upload, type LucideIcon } from 'lucide-react'
 import { useState } from 'react'
 import { Link } from 'react-router'
 import { getModule, STAGE_STYLES } from '@/app/modules'
 import { MOD_KEY, useCommandPalette } from '@/components/command/command-palette-context'
 import { EmptyState } from '@/components/EmptyState'
-import { Button } from '@/components/ui/button'
 import { Kbd } from '@/components/ui/kbd'
 import { ResearchMap } from '@/features/research-map/ResearchMap'
+import { RecentPapers } from '@/features/library/RecentPapers'
 import { RecentWorkspaces } from '@/features/workspaces/RecentWorkspaces'
 import { useDocumentTitle } from '@/hooks/useDocumentTitle'
 import { DocumentLayout } from '@/layouts/DocumentLayout'
@@ -110,24 +110,7 @@ export function DashboardPage() {
             <h3 id="papers-title" className="m-0 type-subheading text-muted-foreground">
               Recent papers
             </h3>
-            <EmptyState
-              size="sm"
-              icon={FileText}
-              tone={STAGE_STYLES.collect.text}
-              preview="list"
-              title="No papers yet"
-              description="Papers you add to your library or open in the Reader will be listed here."
-              actions={
-                <>
-                  <Button asChild size="sm" variant="primary">
-                    <Link to="/discovery">Discover papers</Link>
-                  </Button>
-                  <Button asChild size="sm" variant="ghost">
-                    <Link to="/library">Upload a paper</Link>
-                  </Button>
-                </>
-              }
-            />
+            <RecentPapers />
           </section>
 
           <section aria-labelledby="activity-title" className="grid content-start gap-3">

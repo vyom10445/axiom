@@ -162,3 +162,11 @@ New dependencies are added only with a stated reason, recorded here.
 **Session 2.2:** no new dependencies. Email addresses aren't validated with `EmailStr` (which needs the `email-validator` package): the only email input is the development-only `X-Dev-User` header, and real email validation belongs to the authentication session.
 
 **Session 2.3:** no new dependencies. `AlertDialog` comes from the already-installed `radix-ui` package; dates use the browser's `Intl` APIs (no date library); data fetching stays on the project's own `useApiQuery` (TanStack Query was considered and deferred until several views share cached data).
+
+## Session 2.6: Research Library interface
+
+**No dependencies added.** Upload progress uses the browser's `XMLHttpRequest` (`xhr.upload` progress events), because `fetch` can't report request-body progress; an HTTP library such as axios would only wrap the same API. Drag and drop uses the native HTML drag events, the workspace choice a native `<select>` (`NativeSelect`), processing updates a `setTimeout` poll. Not added, and why: a data-fetching cache (TanStack Query: no views share data yet), a drop-zone library (react-dropzone: about 40 lines of native events), Server-Sent Events or WebSockets (extraction takes ~0.1 s; polling is enough, see ARCHITECTURE §8), an embedded PDF viewer (pdf.js: the Reader's job; the browser's viewer opens the PDF meanwhile).
+
+## Session 2.7: Paper organization and search
+
+**No dependencies added.** Search is PostgreSQL `ILIKE` with escaped parameters; no search engine (Elasticsearch, Meilisearch), no `pg_trgm` extension yet (it would need a migration that creates an extension, and libraries are small; see ARCHITECTURE §4.8 and §8). Not semantic: no embeddings, no pgvector queries. The frontend uses the router's URL search params for view state; no state library.

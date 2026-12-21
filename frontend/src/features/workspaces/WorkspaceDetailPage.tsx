@@ -10,9 +10,9 @@ import { Button } from '@/components/ui/button'
 import { useApiQuery } from '@/hooks/useApiQuery'
 import { useDocumentTitle } from '@/hooks/useDocumentTitle'
 import { DocumentLayout } from '@/layouts/DocumentLayout'
-import { getWorkspace, type Workspace } from './api'
+import { countWorkspacePapers, getWorkspace, type Workspace } from './api'
 import { DeleteWorkspaceDialog } from './DeleteWorkspaceDialog'
-import { exactDateTime, longDate, timeAgo } from './format'
+import { exactDateTime, longDate, timeAgo } from '@/lib/format'
 import { WorkspaceEditForm } from './WorkspaceEditForm'
 
 const module = getModule('workspace')
@@ -143,26 +143,55 @@ function WorkspaceDetail({ workspace, onChange }: { workspace: Workspace; onChan
         </header>
       )}
 
-      <section aria-labelledby="sources-title" className="border-t border-border pt-8">
-        <h2 id="sources-title" className="m-0 mb-1 type-heading text-foreground">
-          Sources
-        </h2>
-        <p className="m-0 mb-4 type-body text-muted-foreground">The papers this line of research builds on.</p>
+      <WorkspaceSources workspaceId={workspace.id} />
+    </>
+  )
+}
+
+/**
+ * The papers this workspace builds on. They live in the Library; this section
+ * says how many there are and opens the Library filtered to them.
+ */
+function WorkspaceSources({ workspaceId }: { workspaceId: string }) {
+  const fetcher = useCallback((signal: AbortSignal) => countWorkspacePapers(workspaceId, signal), [workspaceId])
+  const query = useApiQuery(fetcher)
+  const libraryLink = `${library.path}?workspace=${encodeURIComponent(workspaceId)}`
+
+  return (
+    <section aria-labelledby="sources-title" className="border-t border-border pt-8">
+      <h2 id="sources-title" className="m-0 mb-1 type-heading text-foreground">
+        Sources
+      </h2>
+      <p className="m-0 mb-4 type-body text-muted-foreground">The papers this line of research builds on.</p>
+      {query.status === 'loading' && <span aria-hidden="true" className="skeleton block h-16 w-full" />}
+      {query.status === 'error' && <ErrorNotice size="sm" title="Couldn't count this workspace's papers" error={query.error} onRetry={query.reload} />}
+      {query.status === 'success' && query.data === 0 && (
         <EmptyState
           size="sm"
           icon={FileText}
           tone={STAGE_STYLES.collect.text}
           preview="list"
           title="No sources yet"
-          description="Papers come from your Research Library. Adding them to a workspace arrives with the Library; notes, experiments and agent runs will gather here as those modules are built."
+          description="Papers come from your Research Library. Upload them there with this workspace chosen, and they're linked here. Notes, experiments and agent runs will gather here as those modules are built."
           actions={
             <Button asChild variant="secondary" size="sm">
-              <Link to={library.path}>Go to {library.name}</Link>
+              <Link to={libraryLink}>Add papers in the Library</Link>
             </Button>
           }
         />
-      </section>
-    </>
+      )}
+      {query.status === 'success' && query.data > 0 && (
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-md bg-card px-5 py-4 shadow-raised">
+          <span className="flex items-center gap-3">
+            <FileText aria-hidden="true" className={`size-4 ${STAGE_STYLES.collect.text}`} />
+            <span className="type-subheading text-foreground">{query.data === 1 ? '1 paper' : `${query.data} papers`}</span>
+          </span>
+          <Button asChild variant="secondary" size="sm">
+            <Link to={libraryLink}>Open in the Library</Link>
+          </Button>
+        </div>
+      )}
+    </section>
   )
 }
 

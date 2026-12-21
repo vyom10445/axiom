@@ -1,6 +1,6 @@
 # Axiom — Architecture
 
-> **Status (Session 2.5):** the frontend, backend and database foundation are **built and verified**, and both apps are organized for the ten modules: a layered backend under `/api/v1`, and a routed frontend with the application shell, the dashboard and a page for every module (empty states until each module is built). The browser calls the API through CORS; the API connects to PostgreSQL 16 + pgvector through SQLAlchemy; Alembic manages the schema. The **first domain tables** exist (Session 2.1): `users`, `workspaces`, `papers` and the `workspace_papers` link (§6.4), and the first domain API: workspace CRUD under `/api/v1/workspaces` (§4.4), acting as a **development-only identity** because authentication doesn't exist yet. The **Research Workspace module is the first one built end to end** (Session 2.3): list, create, view, edit and delete in the browser (§5.6), and the dashboard's Workspaces slot shows real data. **PDF upload and private file storage** exist on the backend (Session 2.4): `POST /api/v1/papers/upload` validates and stores a PDF as a new Library paper (optionally linked to a workspace), and `GET /api/v1/papers/{id}/file` serves it back to its owner only (§4.5, §6.6). **Text extraction** (Session 2.5) runs in the background after each upload: PyMuPDF extracts page text and detects title, abstract, authors, DOI and arXiv id, each with a source and confidence, and processing status is tracked per file (`uploaded` → `processing` → `completed` | `failed`), with retry (§4.6, §6.7). No embeddings, semantic search, OCR, LLM metadata extraction or upload UI yet. Everything marked *planned* or **Open decision** is not built.
+> **Status (Session 2.7):** the frontend, backend and database foundation are **built and verified**, and both apps are organized for the ten modules: a layered backend under `/api/v1`, and a routed frontend with the application shell, the dashboard and a page for every module (empty states until each module is built). The browser calls the API through CORS; the API connects to PostgreSQL 16 + pgvector through SQLAlchemy; Alembic manages the schema. The **first domain tables** exist (Session 2.1): `users`, `workspaces`, `papers` and the `workspace_papers` link (§6.4), and the first domain API: workspace CRUD under `/api/v1/workspaces` (§4.4), acting as a **development-only identity** because authentication doesn't exist yet. The **Research Workspace module is the first one built end to end** (Session 2.3): list, create, view, edit and delete in the browser (§5.6), and the dashboard's Workspaces slot shows real data. **PDF upload and private file storage** exist on the backend (Session 2.4): `POST /api/v1/papers/upload` validates and stores a PDF as a new Library paper (optionally linked to a workspace), and `GET /api/v1/papers/{id}/file` serves it back to its owner only (§4.5, §6.6). **Text extraction** (Session 2.5) runs in the background after each upload: PyMuPDF extracts page text and detects title, abstract, authors, DOI and arXiv id, each with a source and confidence, and processing status is tracked per file (`uploaded` → `processing` → `completed` | `failed`), with retry (§4.6, §6.7). The **Research Library interface** (Session 2.6) is the second module built end to end: upload PDFs with byte-level progress, watch each one's processing, browse the catalogue (newest first, filter by workspace) and open a paper's record, its detected metadata with provenance, its extraction state, its PDF and its extracted text (§4.7, §5.7). **Organization and search** (Session 2.7): metadata search, status filter and sort on the paper list, editing a paper's details (edited fields become the user's), adding existing papers to workspaces and removing them, and deleting papers with their extracted text and stored file (§4.8, §5.8). No embeddings, semantic search, OCR or LLM metadata extraction yet. Everything marked *planned* or **Open decision** is not built.
 
 ---
 
@@ -46,10 +46,12 @@ axiom/
 │       ├── pages/                  # Route-level screens: Dashboard, ModulePage (placeholder), NotFound, Error
 │       ├── features/               # One folder per product capability (UI + its API calls)
 │       │   ├── system-status/      #   api.ts (typed endpoints), SystemStatus.tsx
-│       │   └── workspaces/         #   api.ts, WorkspacesPage, WorkspaceDetailPage, composer, ledger, edit form, delete dialog (§5.6)
+│       │   ├── workspaces/         #   api.ts, WorkspacesPage, WorkspaceDetailPage, composer, ledger, edit form, delete dialog (§5.6)
+│       │   └── library/            #   api.ts, LibraryPage, PaperDetailPage, upload intake + queue, catalogue, extraction panel, text view, polling (§5.7)
 │       ├── components/             # Shared presentational UI (PageHeader, EmptyState, ErrorNotice, ui/ primitives)
 │       ├── hooks/                  # Shared React hooks (useApiQuery, useDocumentTitle, useTheme)
-│       ├── lib/api-client.ts       # The ONLY place that knows the API base URL; ApiError
+│       ├── lib/api-client.ts       # The ONLY place that knows the API base URL; ApiError; apiUpload (progress)
+│       ├── lib/format.ts           # Dates and file sizes for people (Intl), shared by features
 │       ├── types/                  # Shared TypeScript types (ModuleDefinition)
 │       ├── vite-env.d.ts           # Types for import.meta.env
 │       └── index.css               # Placeholder structural styles (replaced by the design system)
@@ -279,6 +281,31 @@ Clients poll `GET /papers/{id}` for the status. Error codes (`processing_error_c
 
 `extracted_metadata` holds every detected field as `{value, source, confidence}` (sources `pdf_metadata`, `pdf_layout`, `pdf_text`; confidence `high`, `medium`, `low`), `null` when not detected, plus `document` (page counts, producer, creator, encryption, repaired), `warnings`, and `extractor` (library, version, `pipeline_version`). **Detected is not verified:** a client should show medium and low values as suggestions.
 
+### 4.7 Listing papers (Session 2.6)
+
+| Method & path | Success | Errors |
+|---|---|---|
+| `GET /api/v1/papers?limit=&offset=&workspace_id=` | 200 `{items: PaperRead[], total, limit, offset}`, the user's papers, newest first (`created_at`, then `id`); `workspace_id` narrows to that workspace's papers | 404 (unknown or another user's workspace), 422 (limit outside 1–100, negative offset, malformed id) |
+
+Each item is the same `PaperRead` as `GET /papers/{id}` (file and processing state included), so the Library shows status without a request per row. The query loads relationships with `selectinload`: **4 queries for any page size** (count, papers, their workspaces, their files) instead of 2 more per paper; a test counts the statements and fails if eager loading is removed (verified by removing it: 4 → 10 queries for 4 papers). The workspace filter is a subquery on `workspace_papers`. No upload endpoint, record or schema was duplicated; the response is heavier than a summary schema would be (it carries `extracted_metadata`), which is fine at 50 rows and can be split into a list representation later if it isn't.
+
+### 4.8 Search, editing, organizing and deleting papers (Session 2.7)
+
+| Method & path | Success | Errors |
+|---|---|---|
+| `GET /api/v1/papers?q=&status=&sort=&workspace_id=&limit=&offset=` | 200 `PaperList`; filters combine (AND); `total` counts the matches | 404 (workspace), 422 (unknown `status` or `sort`, `q` over 200 chars, malformed id, bad paging) |
+| `PATCH /api/v1/papers/{id}` | 200 `PaperRead`; body: any of `title`, `authors`, `abstract`, `publication_year`, `venue`, `doi`, `arxiv_id`, `url` (null clears; title can't be null) | 404, 409 (DOI or arXiv ID already on another of the user's papers), 422 |
+| `DELETE /api/v1/papers/{id}` | 204 | 404 |
+| `PUT /api/v1/papers/{id}/workspaces/{workspace_id}` | 200 `PaperRead` (idempotent) | 404 (paper or workspace not the user's) |
+| `DELETE /api/v1/papers/{id}/workspaces/{workspace_id}` | 200 `PaperRead` (idempotent) | 404 |
+
+- **Search is metadata search**: each word of `q` (up to 10) must appear, case-insensitively (`ILIKE '%word%'`), in the title, authors (the array joined with spaces), abstract, venue, DOI or arXiv ID. The word is a bound parameter, and LIKE's wildcards in it (`%`, `_`, `\`) are escaped, so "50%" finds "50%" (a test fails if the escaping is removed). Only the paper's fields are searched, so authors detected at low confidence but not applied aren't found until confirmed. `ILIKE` with a leading wildcard can't use a B-tree index: every search reads all of the user's papers. That's milliseconds for a personal library; a `pg_trgm` GIN index (an extension, a migration) or PostgreSQL full-text search are the next steps if libraries reach tens of thousands of papers. Not semantic search: no embeddings, no pgvector.
+- **Sort** is a fixed vocabulary (`newest`, `oldest`, `title`, `title_desc`) mapped to ORDER BY clauses the server chose; the client never names a column. Title sorts on `lower(title)`. Every order ends with `id`, so paging is stable.
+- **Status** filters on `paper_files.processing_status` through a subquery.
+- **Editing** marks every field sent as `metadata_sources[field] = "user"`, even when the value is unchanged (sending detected authors back confirms them). Extraction never writes a `user` field again, including one the user cleared. DOIs are normalized (lowercase, no `https://doi.org/` or `doi:`) and arXiv IDs (no `arXiv:`, no version) the way extraction stores them; URLs must be `http(s)`. Uniqueness of DOI and arXiv ID is left to the per-user constraints (no check-then-write race); a clash is a 409 and nothing from that PATCH is kept.
+- **Deleting** removes the row; `ON DELETE CASCADE` (and, for rows already loaded, the ORM cascade on `Paper.file` and `PaperFile.pages`) removes the file record, the extracted pages and the workspace links. Then the stored PDF is deleted. Database first: a failed commit loses nothing; a file that can't be deleted afterwards (e.g. Windows refusing to delete a file extraction has open) is logged as orphaned, and the paper is still gone (tested by making the delete fail). An extraction still running for it saves nothing (its lease is gone).
+- **Workspace links** use the existing `workspace_papers` table (no second organization system): `INSERT … ON CONFLICT DO NOTHING` and `DELETE`, so both are idempotent and safe under concurrent requests. Both the paper and the workspace must be the user's.
+
 ## 5. Frontend architecture
 
 ### 5.1 Folders and their rules
@@ -302,8 +329,8 @@ Imports use the `@/` alias for `src/` (`@/components/ui/button`). Dependencies p
 - **Library:** React Router 8 (`createBrowserRouter` + `RouterProvider`), using the History API, so URLs are clean (`/library`, not `/#/library`).
 - **Route table** (`app/router.tsx`): one root route renders `AppLayout`; its children are `/` (Dashboard), one route per module generated from `MODULES`, and `*` (NotFound). `errorElement` catches rendering errors.
 - **Module registry** (`app/modules.ts`): the ten modules (id, name, path, summary, icon, layout archetype) defined once. The routes, sidebar navigation and dashboard index are all generated from it.
-- **Built modules:** `BUILT_MODULES` in `router.tsx` gives a built module its own child routes (lazy-loaded). Today: `workspace` → `/workspace` (`WorkspacesPage`) and `/workspace/:workspaceId` (`WorkspaceDetailPage`). Below a module's page, the module breadcrumb becomes a link back up.
-- **Placeholders:** the other nine module routes render the shared `ModulePage` (header with the primary action, an empty state, what the module will do, its planned layout and its connections; copy in `app/module-content.ts`). When a module is built, its route points at `features/<module>/…Page` instead.
+- **Built modules:** `BUILT_MODULES` in `router.tsx` gives a built module its own child routes (lazy-loaded). Today: `workspace` → `/workspace` (`WorkspacesPage`) and `/workspace/:workspaceId` (`WorkspaceDetailPage`); `library` → `/library` (`LibraryPage`) and `/library/:paperId` (`PaperDetailPage`). Below a module's page, the module breadcrumb becomes a link back up.
+- **Placeholders:** the other eight module routes render the shared `ModulePage` (header with the primary action, an empty state, what the module will do, its planned layout and its connections; copy in `app/module-content.ts`). When a module is built, its route points at `features/<module>/…Page` instead.
 - **Code splitting:** module routes use the router's `lazy` option, so each page's code loads on first visit. During that load the shell shows a progress bar (`useNavigation().state === 'loading'`); on the very first page load the root's `hydrateFallbackElement` (`LoadingScreen`) is shown. Vendor code is split into its own chunks (see TECH_STACK).
 - **Transitions:** the page area is keyed by path, so each page enters with a short fade; the sheet (the scroll container, not the window) is scrolled to the top on navigation.
 - **Dev-only route:** `/design-system` (the design-system reference) is registered only when `import.meta.env.DEV`, and lazily imported, so it is absent from production bundles (verified).
@@ -313,6 +340,7 @@ Imports use the `@/` alias for `src/` (`@/components/ui/button`). Dependencies p
 
 - `apiRequest<T>(path, { method, body, signal, timeoutMs })` is the only `fetch` call in the app. It builds the URL as `VITE_API_BASE_URL` + `/api/v1` + `path`, sends and parses JSON, and applies a 15 s timeout combined with the caller's abort signal.
 - Failures throw `ApiError` with `status` (the HTTP code, or **0** when no response arrived: backend down, CORS-blocked, offline, or timeout) and a message taken from FastAPI's `{"detail": ...}`; for 422 validation errors (a list), the first `msg`.
+- `apiUpload<T>(path, formData, { onProgress, signal })` (Session 2.6) posts multipart forms with **XMLHttpRequest**, because `fetch` can't report how much of a request body has been sent; `xhr.upload` progress events can. Same URL building and error parsing; no timeout (large files on slow links); Content-Type is left to the browser (it writes the multipart boundary). `apiUrl(path)` gives the absolute URL for things the browser loads itself (the "Open PDF" link).
 - Features wrap it in typed endpoint functions (`features/<name>/api.ts`). **Reads** go through `useApiQuery(fetcher)`: it tracks `loading | success | error`, refetches when `fetcher` changes (wrap it in `useCallback` with its inputs, e.g. the id from the URL), cancels stale requests with `AbortController`, and returns `reload()` (Retry) and `setData()` (apply a mutation's response without refetching). "Loading" is derived during render (the stored result is tagged with the request that produced it), so the effect never sets state synchronously. **Writes** are called from event handlers with local `pending` / `error` state.
 - A scan confirms that no file outside `api-client.ts` contains a URL or `/api/` path.
 
@@ -354,6 +382,55 @@ The registry entry, URL and navigation already exist.
 - **Errors where they happen:** 409 (duplicate name) is shown on the name field (`aria-invalid` + `aria-describedby`); a failed delete stays inside the open dialog; load failures replace the content with `ErrorNotice` (Retry); action outcomes are toasts ("Workspace created", "Changes saved", "Workspace deleted").
 - **Validation** mirrors the backend (`NAME_MAX_LENGTH` 200, `DESCRIPTION_MAX_LENGTH` 5000, trimmed, required name), so most mistakes never reach the server; the server stays the authority.
 - The backend acts as the development-only local user; the frontend sends no identity.
+
+### 5.7 Research Library frontend (Session 2.6)
+
+```
+/library[?workspace=<id>]       LibraryPage
+  useApiQuery(listPapers) ──────▶ GET /papers?limit=50&offset=0[&workspace_id=]
+  useApiQuery(listWorkspaceOptions) ▶ GET /workspaces?limit=100 (names for rows, choices for upload and filter)
+  UploadIntake ─ drop / choose ─▶ useUploadQueue: one file at a time
+       preflight (.pdf, not empty, ≤ 50 MB) ─▶ apiUpload POST /papers/upload (multipart, progress events)
+       201 ─▶ upsert into the list (marked "New"); queue empty ─▶ one toast for the batch
+       409/415/413 ─▶ the server's message on the row (Dismiss); network / 5xx ─▶ Try again
+  useProcessingWatch ─ every 1.5 s, papers not yet completed|failed ─▶ GET /papers/{id} ─▶ upsert
+  PaperCatalogue (rows link to /library/:id); "Show more" ─▶ ...&offset=<rows shown>
+/library/:paperId               PaperDetailPage
+  GET /papers/{id} (+ the same watch while pending); "Open PDF" = a link to GET /papers/{id}/file (new tab, browser viewer)
+  ExtractionPanel ─ Try again / Extract again ─▶ POST /papers/{id}/extraction (202) ─▶ status "uploaded", watched again
+  PaperTextView ─ Show text (on demand) ─▶ GET /papers/{id}/text
+/ (dashboard)                   RecentPapers: GET /papers?limit=4
+/workspace/:id (Sources)        countWorkspacePapers: GET /papers?workspace_id=&limit=1 (reads total) ─▶ link to /library?workspace=
+```
+
+- **State lives where it changes.** The server's list (`useApiQuery`), the upload queue (`useUploadQueue`: a ref is the source of truth, mirrored into state for rendering), and fresh copies from polling (merged into the list by id). The filter is in the URL (`?workspace=`), so it survives reloads and can be linked to from a workspace.
+- **Uploads are sequential.** Parallel uploads share one connection's bandwidth, so they don't finish sooner in total. The queue is driven from event handlers and the end of each upload, never from an effect (React runs effects twice in development: an effect that starts an upload would start it twice). Leaving the page doesn't cancel uploads in flight; closing the tab asks for confirmation (`beforeunload`).
+- **Polling, not push.** Extraction takes ~0.1 s per paper, so a 1.5 s poll of only the pending papers (rounds chained with `setTimeout`, never overlapping) is simpler than Server-Sent Events or WebSockets. Revisit when processing gets longer (embeddings) or a list has many papers pending at once (then one list request per round, or SSE).
+- **Honest metadata.** Every automatically filled field shows where it came from and the extractor's confidence ("From the first page's layout, medium confidence"); values detected but not applied (low confidence, the user's own value, or no field for them yet) are listed as such, never shown as the paper's data. A paper without confirmed authors says "Authors detected, not confirmed" instead of showing guesses. Editing a paper (which would mark fields as `user`) is deferred.
+- **Features stay independent.** The Library doesn't import the workspaces feature: it asks the API for the workspace names it needs (`listWorkspaceOptions`), and the workspace page asks for a paper count (`countWorkspacePapers`). Shared formatting moved from `features/workspaces/format.ts` to `lib/format.ts`.
+- **Drops elsewhere are ignored.** A PDF dropped outside the intake would make the browser navigate to it; the page cancels `dragover`/`drop` for files everywhere else.
+
+### 5.8 Library search, editing and organizing (Session 2.7)
+
+```
+/library?q=&status=&workspace=&sort=      LibraryPage + CatalogueToolbar
+  the URL is the view: useSearchParams → filters → useApiQuery(listPapers(filters)) refetches on change
+  search box: local text, written to the URL 300 ms after typing stops (or on Enter), replacing the history entry
+  status / workspace / sort: native selects, each change adds a history entry (Back returns to the previous view)
+  0 results with q or status → "No papers match …" + Clear search and filters
+  422 (a link with an unknown status or sort) → "This view can't be shown" + Clear filters
+  uploads: default view (newest, no q/status) → inserted at the top; any other view → one quiet refetch after the batch
+/library/:paperId                         PaperDetailPage
+  Edit details → PaperEditForm → PATCH (only fields that changed) → setData(response) + toast
+  Detected but not applied → "Use these authors" → PATCH {authors: detected} (confirms them)
+  Workspaces → PaperWorkspaces → PUT / DELETE /papers/{id}/workspaces/{wid} → setData(response)
+  Delete → DeletePaperDialog → DELETE → navigate('/library', replace) + toast
+```
+
+- **One source per piece of state.** The view lives only in the URL. The search box keeps its own text while typing and adopts a new `q` from the URL (Back, Clear) during render (React's "adjust state when a prop changes" pattern), not in an effect.
+- **Build the next URL from the address bar.** React Router's `setSearchParams(fn)` passes `fn` the query string of the last *render*: two changes before React re-renders (a status, then a sort) undid each other in the browser test. `changeView` starts from `window.location.search`; verified with two changes in one tick.
+- **Server responses are the truth.** Every write replaces the page's copy with the server's response; nothing is guessed. A row whose status changes under a status filter stays until the next fetch (a row vanishing under the pointer is worse than a briefly stale filter).
+- **Only changed fields are sent**, so an untouched field keeps its provenance instead of becoming "entered by you".
 
 ## 6. Database
 
@@ -533,6 +610,9 @@ These are intentionally **not** decided yet. Each will be decided, with its trad
 | Authentication approach | Workspace / multi-user features |
 | Background job processing (PDF parsing, embeddings, agents): durable queue, worker process isolation, automatic retries | Library ingestion / embeddings. *Interim (Session 2.5): FastAPI `BackgroundTasks` + claim/lease on `paper_files`, §6.7* |
 | OCR for scanned PDFs (Tesseract is system software: needs approval) | Library ingestion |
+| Processing updates: polling (Session 2.6) vs. Server-Sent Events / WebSockets | Embeddings or agents (longer-running work) |
+| Search at scale: `pg_trgm` trigram index or PostgreSQL full-text search instead of `ILIKE` scans | When libraries reach tens of thousands of papers |
+| Tests share the development user with manual runs: a non-empty dev database makes list tests fail. A separate test database (or a per-test user) would isolate them | Before CI |
 | Production file storage (object storage such as S3/MinIO vs. a mounted volume); orphaned-file sweep | Deployment / Library. *Development storage is decided: local disk, §6.6* |
 | PDF parsing and rendering approach | Library / Reader |
 | Graph storage and query approach (Postgres tables vs. a graph extension) | Research Graph |

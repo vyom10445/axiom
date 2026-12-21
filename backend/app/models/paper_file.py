@@ -84,8 +84,12 @@ class PaperFile(UUIDPrimaryKeyMixin, TimestampMixin, Base):
     extracted_metadata: Mapped[dict[str, Any] | None] = mapped_column(JSONB)
 
     paper: Mapped["Paper"] = relationship(back_populates="file")
+    # cascade: same reason as Paper.file (loaded pages are deleted, not orphaned).
     pages: Mapped[list["PaperPage"]] = relationship(
-        back_populates="paper_file", order_by="PaperPage.page_number", passive_deletes=True
+        back_populates="paper_file",
+        cascade="all, delete-orphan",
+        order_by="PaperPage.page_number",
+        passive_deletes=True,
     )
 
     def __repr__(self) -> str:

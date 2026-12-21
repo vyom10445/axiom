@@ -1,7 +1,12 @@
 """Paper routes: PDF upload and controlled retrieval under /api/v1/papers.
 
-    POST /papers/upload           multipart upload → 201 + Location | 404 | 409 | 413 | 415 | 422 | 503
-    GET  /papers/{id}             paper metadata + processing state → 200 | 404
+    GET    /papers                list (page): ?workspace_id= &status= &q= &sort= → 200 | 404 | 422
+    POST   /papers/upload         multipart upload → 201 + Location | 404 | 409 | 413 | 415 | 422 | 503
+    GET    /papers/{id}           paper metadata + processing state → 200 | 404
+    PATCH  /papers/{id}           edit bibliographic fields (they become the user's) → 200 | 404 | 409 | 422
+    DELETE /papers/{id}           delete the paper, its extracted text, links and stored PDF → 204 | 404
+    PUT    /papers/{id}/workspaces/{workspace_id}   add to a workspace (idempotent) → 200 | 404
+    DELETE /papers/{id}/workspaces/{workspace_id}   remove from it (idempotent) → 200 | 404
     GET  /papers/{id}/file        the PDF itself → 200 application/pdf | 206 (Range) | 404 | 503
     POST /papers/{id}/extraction  (re-)run text extraction → 202 | 404 | 409 (already running)
     GET  /papers/{id}/text        extracted text, page by page → 200 | 404 | 409 (not completed)
@@ -29,14 +34,23 @@ every other user-owned record. STORAGE_DIR itself is never mounted or exposed.
 import uuid
 from typing import Annotated
 
-from fastapi import APIRouter, BackgroundTasks, File, Form, Request, Response, UploadFile, status
+from fastapi import APIRouter, BackgroundTasks, File, Form, Query, Request, Response, UploadFile, status
 from fastapi.responses import FileResponse
 from pydantic import StringConstraints
 
 from app.api.deps import CurrentUser, DbSession, SessionScopeDep, SettingsDep, StorageDep
 from app.core.config import get_settings
 from app.schemas.common import ErrorResponse
-from app.schemas.papers import PageRead, PaperRead, PaperTextRead
+from app.schemas.papers import (
+    PageRead,
+    PaperList,
+    PaperRead,
+    PaperSort,
+    PaperTextRead,
+    PaperUpdate,
+    ProcessingStatus,
+    SearchText,
+)
 from app.services import paper_processing
 from app.services import papers as paper_service
 
@@ -62,6 +76,24 @@ UPLOAD_ERRORS = {
     status.HTTP_415_UNSUPPORTED_MEDIA_TYPE: _error("Not a PDF (extension, declared type or content)"),
     status.HTTP_503_SERVICE_UNAVAILABLE: _error("The file could not be stored"),
 }
+
+
+@router.get("", response_model=PaperList, responses=NOT_FOUND)
+def list_papers(
+    db: DbSession,
+    user: CurrentUser,
+    workspace_id: Annotated[uuid.UUID | None, Query(description="Only papers linked to this workspace")] = None,
+    status: Annotated[ProcessingStatus | None, Query(description="Only papers in this processing state")] = None,
+    q: Annotated[SearchText | None, Query(description="Words to find in title, authors, abstract, venue, DOI, arXiv id")] = None,
+    sort: Annotated[PaperSort, Query(description="newest, oldest, title (A–Z) or title_desc")] = "newest",
+    limit: Annotated[int, Query(ge=1, le=100)] = 50,
+    offset: Annotated[int, Query(ge=0)] = 0,
+) -> PaperList:
+    # An unknown status or sort, a malformed id or an over-long q is a 422 before this runs.
+    items, total = paper_service.list_papers(
+        db, user.id, workspace_id=workspace_id, status=status, query=q, sort=sort, limit=limit, offset=offset
+    )
+    return PaperList(items=[PaperRead.model_validate(p) for p in items], total=total, limit=limit, offset=offset)
 
 
 @router.post(
@@ -105,6 +137,32 @@ def upload_paper(
 @router.get("/{paper_id}", response_model=PaperRead, responses=NOT_FOUND)
 def get_paper(paper_id: uuid.UUID, db: DbSession, user: CurrentUser) -> PaperRead:
     return PaperRead.model_validate(paper_service.get_paper(db, user.id, paper_id))
+
+
+@router.patch(
+    "/{paper_id}",
+    response_model=PaperRead,
+    responses={**NOT_FOUND, status.HTTP_409_CONFLICT: _error("Another paper already has this DOI or arXiv ID")},
+)
+def update_paper(paper_id: uuid.UUID, body: PaperUpdate, db: DbSession, user: CurrentUser) -> PaperRead:
+    # exclude_unset: only the fields the client actually sent (PATCH), nulls included.
+    changes = body.model_dump(exclude_unset=True)
+    return PaperRead.model_validate(paper_service.update_paper(db, user.id, paper_id, changes))
+
+
+@router.delete("/{paper_id}", status_code=status.HTTP_204_NO_CONTENT, responses=NOT_FOUND)
+def delete_paper(paper_id: uuid.UUID, db: DbSession, user: CurrentUser, storage: StorageDep) -> None:
+    paper_service.delete_paper(db, storage, user.id, paper_id)
+
+
+@router.put("/{paper_id}/workspaces/{workspace_id}", response_model=PaperRead, responses=NOT_FOUND)
+def add_to_workspace(paper_id: uuid.UUID, workspace_id: uuid.UUID, db: DbSession, user: CurrentUser) -> PaperRead:
+    return PaperRead.model_validate(paper_service.link_workspace(db, user.id, paper_id, workspace_id))
+
+
+@router.delete("/{paper_id}/workspaces/{workspace_id}", response_model=PaperRead, responses=NOT_FOUND)
+def remove_from_workspace(paper_id: uuid.UUID, workspace_id: uuid.UUID, db: DbSession, user: CurrentUser) -> PaperRead:
+    return PaperRead.model_validate(paper_service.unlink_workspace(db, user.id, paper_id, workspace_id))
 
 
 @router.get(
