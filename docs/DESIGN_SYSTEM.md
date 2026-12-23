@@ -204,7 +204,7 @@ chassis ────────────────────────
 | **Canvas** | Research Graph, Visual Lab | Full-bleed inside the sheet on `bg-field`; tools and inspector float on the overlay plane |
 | **Console** | Experiment Lab, AI Research Agents | Dense, resizable panes: runs, metrics, logs (monospace), 28px controls |
 
-`DocumentLayout` and `ReaderLayout` exist; canvas and console are built with their modules.
+`DocumentLayout`, `ReaderLayout` and `CanvasLayout` (Session 4.3: toolbar, a `bg-field` stage and a 23rem panel that fill the sheet's height at `lg` and scroll separately; one column below) exist; console is built with its module. The Visual Lab's canvas keeps its controls in the side panel rather than floating overlays, because the panel holds explanations as long as the controls.
 
 ## 9. Writing
 
@@ -369,3 +369,31 @@ Sentence case. Plain verbs that say what happens ("Upload a paper", not "Submit"
 - **Failed suggestions** sit behind a warning disclosure, as in comparisons. **"What each paper states"** is a hairline grid of panels (1 / 2 / 3 columns), each paper's own stated limitations and future work with page chips: the layer with no synthesis.
 - **Choosing the corpus** (`/gaps`): a `Segmented` control (A workspace | Papers I choose). A workspace shows its papers oldest first, with unanalyzed ones dimmed, "Not analyzed: left out" and an Analyze link. By hand, checkboxes are lettered in the order chosen, as in comparisons. The reason it can't run is said in `text-warning`, and an existing analysis of the same set is offered before spending quota.
 - **Shared now:** `PaperMark` moved to `components/PaperMark.tsx`, and the segmented control to `components/ui/segmented.tsx` (`Segmented`: native radios in labels on a `bg-muted` track, the chosen one lifted to `bg-card shadow-raised`).
+
+### Data visualization (Sessions 4.3–4.4)
+
+- **Data colors are their own tokens**, never stage or status hues:
+  - categorical `data-1` (blue), `data-2` (orange), `data-3` (aqua), always in that order (`SERIES` in `components/viz/color.ts`);
+  - sequential `seq-lo` → `seq-hi`, where the low end recedes into the surface (light in light, dark in dark);
+  - diverging `div-neg` / `div-mid` / `div-pos`, with a neutral midpoint.
+
+  Ramps are mixed in OKLab (`color-mix`), so they follow the theme with no JavaScript. In light, `data-2` and `data-3` are under 3:1 against the surface, so a series always has a visible label as well.
+- **Marks:** 2px lines, thin bars with a 4px rounded data end, a 2px surface gap between heatmap cells (when cells are ≥ 14px), and a surface-coloured ring around a path drawn over a fill. Axes and grids use `input` / `border`. Text uses text inks, never the series color.
+- **Every chart has a hover layer and a table:** `LineChart` has a crosshair at the nearest x; `Heatmap` and `BarList` have a tooltip per mark. Each has "Show the numbers" (`NumbersTable`, a `<details>` with a real table). Charts with 2+ series have a legend. A threshold is a dashed rule, and bars below it are hollow.
+- **Controls:** `NumberControl` pairs a slider (linear or logarithmic) with an exact field committed on Enter or blur (Escape cancels); `ChoiceControl` (`Segmented`), `ToggleControl` and `Readout` (a `dl` with `tabular-nums`). `Explanation` holds teaching text in `type-body`.
+- **Equations** are KaTeX (`Equation`), display or inline. A display equation scrolls sideways rather than overflowing; keep each one short, and split a long derivation into lines.
+- Shown on `/design-system` ("Data visualization"), computed from a real function.
+
+### Visual Lab (Sessions 4.3–4.4)
+
+- **The index** (`/visual-lab`) is a numbered ledger (it's a real sequence, a suggested order): an icon tile, the title, a summary, and "You can change …".
+- **A visualization** uses `VizLayout`:
+  - the toolbar has back, the title, "N of 5", a copy-link icon button ("Link copied") and Reset ("Reset to the defaults");
+  - the stage holds the figures on raised cards;
+  - the panel has Settings, the live readout, the math, then `Explanation`s, and previous/next links.
+- **Interaction is direct where it means something:** drag the start point on the loss surface or the input on the network's output map; select a token, a weight or a Transformer part (HTML buttons or `role=button` SVG groups with Enter/Space and a focus ring). Every direct interaction also has a control in the panel.
+- **Honesty in the frame:**
+  - toy numbers say they are toy ("hand-set, not trained");
+  - the RAG demo says it matches words, not meanings;
+  - the generation stage explains, and never shows a made-up answer;
+  - a stage not yet computed shows "?", not a placeholder number.

@@ -65,6 +65,20 @@
   --create: #e8b23a;
   --orchestrate: #f283c0;
 
+  /* Data colors (Visual Lab charts; docs/DESIGN_SYSTEM.md "Data colors"). A separate
+     palette from the stage hues, validated for color-vision deficiencies on the raised
+     surface: categorical slots in a fixed order (the first three pass all-pairs), one
+     sequential ramp (low recedes toward the surface), one diverging pair with a
+     neutral midpoint. */
+  --data-1: #338ced;
+  --data-2: #e76624;
+  --data-3: #00a888;
+  --seq-lo: #0e3d7e;
+  --seq-hi: #84b9f3;
+  --div-neg: #eb6263;
+  --div-mid: #343846;
+  --div-pos: #338ced;
+
   /* Elevation: a hairline ring, a 1px top highlight (light from above), and a
      shadow that only deepens with the plane. No blur, no glow. */
   --elev-sheet: 0 0 0 1px rgb(255 255 255 / 0.06), inset 0 1px 0 rgb(255 255 255 / 0.04), 0 30px 60px -30px rgb(0 0 0 / 0.8);
@@ -106,6 +120,16 @@
   --understand: #4f43e0;
   --create: #875900;
   --orchestrate: #b5327b;
+
+  /* Slots 2 and 3 sit below 3:1 on white: their marks always carry a visible label. */
+  --data-1: #257de0;
+  --data-2: #f47230;
+  --data-3: #00b894;
+  --seq-lo: #cce3fd;
+  --seq-hi: #0f4a96;
+  --div-neg: #ec4647;
+  --div-mid: #eceef2;
+  --div-pos: #257de0;
 
   --elev-sheet: 0 0 0 1px rgb(18 21 42 / 0.06), 0 1px 2px rgb(18 21 42 / 0.04), 0 12px 32px -16px rgb(18 21 42 / 0.16);
   --elev-raised: 0 0 0 1px rgb(18 21 42 / 0.08), 0 1px 2px rgb(18 21 42 / 0.06), 0 3px 8px -3px rgb(18 21 42 / 0.08);
@@ -200,6 +224,15 @@
   --color-stage-understand: var(--understand);
   --color-stage-create: var(--create);
   --color-stage-orchestrate: var(--orchestrate);
+  --color-field: var(--well);
+  --color-data-1: var(--data-1);
+  --color-data-2: var(--data-2);
+  --color-data-3: var(--data-3);
+  --color-seq-lo: var(--seq-lo);
+  --color-seq-hi: var(--seq-hi);
+  --color-div-neg: var(--div-neg);
+  --color-div-mid: var(--div-mid);
+  --color-div-pos: var(--div-pos);
   --color-transparent: transparent;
   --color-current: currentColor;
 

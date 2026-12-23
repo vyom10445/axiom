@@ -23,6 +23,8 @@ export default defineConfig({
             // pdf.js (~400 kB) only for the Reader: a group of its own, so the
             // shared vendor chunk that every page loads doesn't carry it.
             { name: 'pdfjs', test: /node_modules[\\/]pdfjs-dist[\\/]/ },
+            // KaTeX and the D3 modules only for the Visual Lab.
+            { name: 'viz', test: /node_modules[\\/](katex|d3-[a-z]+|internmap)[\\/]/ },
             { name: 'react', test: /node_modules[\\/](react|react-dom|scheduler|react-router)[\\/]/ },
             { name: 'vendor', test: /node_modules[\\/]/ },
           ],

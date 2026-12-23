@@ -70,7 +70,6 @@ The `@/` import alias (→ `src/`) is defined in `vite.config.ts` and `tsconfig*
 | Technology | When | Why |
 |---|---|---|
 | `tw-animate-css` | First overlay component (dialog, menu, tooltip) | Enter/exit animations shadcn overlay components expect |
-| Chart / data-viz library and a data palette | Visual Lab and Experiment Lab | Chosen with those modules; data colors are a separate, validated palette |
 | Graph rendering library | Research Graph | Chosen with the Graph |
 
 ## Backend: installed
@@ -299,3 +298,19 @@ New dependencies are added only with a stated reason, recorded here.
   - a separate retrieval pass per gap kind: the stored analyses already hold each paper's limitations, future work, methods and results with their passages;
   - an NLI / entailment model to check each cited passage (deferred, §8);
   - topic modelling or clustering libraries (BERTopic, scikit-learn) for the "patterns": with 2–10 papers, the papers' own analyses are the evidence, and a cluster isn't a reason a reader can check.
+
+## Sessions 4.3–4.4: Visual Lab framework and AI/ML visualizations
+
+**React draws every chart; D3 only computes.** Charts are SVG elements written in JSX, so they use the design tokens, follow the theme and are type-checked like the rest of the UI. Two small D3 modules do the math React doesn't:
+
+| Package | Version | Kind | Purpose / why |
+|---|---|---|---|
+| `katex` | 0.19.1 | runtime | Typesets the equations (`components/viz/Equation.tsx`). It renders to HTML + MathML, so screen readers get real math. It renders synchronously, so the page doesn’t shift when equations appear. Options: `trust: false`, `strict: 'error'`, `throwOnError: true`. Only TeX written in our code is rendered, never user text. Ships its own types |
+| `d3-scale` | 4.0.3 | runtime | Linear and log scales with "nice" ticks for every axis. Pulls in `d3-array`, `d3-interpolate`, `d3-format`, `d3-time` and `internmap` |
+| `d3-contour` | 4.0.3 | runtime | Marching squares for the gradient-descent loss contours. Its polygons are turned into SVG paths by hand, so `d3-geo` isn't needed. Its convention: sample i sits at grid coordinate i + 0.5 |
+| `@types/d3-scale`, `@types/d3-contour` | 4.0.9, 3.0.6 | dev | Types for the two above |
+
+- **Rejected: Plotly.** About 3.5 MB, its own DOM and theming, and its strength (3D, statistical charts) isn't needed: the contour plot is the only "hard" chart. Also rejected: `d3-selection`, because React owns the DOM, and chart libraries like Recharts, which can't draw contours or matrices.
+- **Code splitting:** these packages are a separate `viz` chunk (`vite.config.ts`, 89 kB gzip of JavaScript, mostly KaTeX; its fonts are separate files the browser fetches when used). It loads only with the Visual Lab and is never preloaded. Each visualization is its own lazy chunk (4–7 kB gzip).
+- **Tests use Node's own runner** (`node --test`, Node 24 strips TypeScript types natively): `pnpm test` runs `src/**/*.test.ts`, 52 tests of the visualizations' math. There's no test dependency (no Vitest or Jest). The cost is that test files import with relative paths and `.ts` extensions and use only erasable TypeScript. They're excluded from `tsconfig.app.json` and checked by `tsconfig.test.json` (Node types).
+- **Data colors** are a separate palette (`--data-1..3`, `--seq-lo/hi`, `--div-neg/mid/pos` in `index.css`), checked with the dataviz palette validator against Axiom's raised surfaces. In dark, the three categorical slots pass every check. In light, slots 2 and 3 are under 3:1 contrast, so every series also carries a visible label. The diverging pair passes in both themes. This replaces the "chart library and data palette" row that was planned.

@@ -24,5 +24,7 @@
     "erasableSyntaxOnly": true,
     "noFallthroughCasesInSwitch": true
   },
-  "include": ["src"]
+  "include": ["src"],
+  // Unit tests run in Node (`pnpm test`) and are checked by tsconfig.test.json.
+  "exclude": ["src/**/*.test.ts"]
 }

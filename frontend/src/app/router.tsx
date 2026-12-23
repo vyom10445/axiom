@@ -38,6 +38,10 @@ const BUILT_MODULES: Record<string, RouteObject[]> = {
       lazy: async () => ({ Component: (await import('@/features/reader/ReaderPage')).ReaderPage }),
     },
   ],
+  'visual-lab': [
+    { index: true, lazy: async () => ({ Component: (await import('@/features/visual-lab/VisualLabIndexPage')).VisualLabIndexPage }) },
+    { path: ':vizId', lazy: async () => ({ Component: (await import('@/features/visual-lab/VisualizationPage')).VisualizationPage }) },
+  ],
   workspace: [
     { index: true, lazy: async () => ({ Component: (await import('@/features/workspaces/WorkspacesPage')).WorkspacesPage }) },
     {

@@ -22,6 +22,11 @@ import { Textarea } from '@/components/ui/textarea'
 import { ErrorNotice } from '@/components/ErrorNotice'
 import { ApiError } from '@/lib/api-client'
 import { useDocumentTitle } from '@/hooks/useDocumentTitle'
+import { useState } from 'react'
+import { diverging, SERIES, sequential } from '@/components/viz/color'
+import { NumberControl, Readout } from '@/components/viz/controls'
+import { Equation } from '@/components/viz/Equation'
+import { LineChart } from '@/components/viz/LineChart'
 
 // Development-only reference page (route registered only when import.meta.env.DEV).
 // It renders every token and primitive in its states, so changes to the design
@@ -312,6 +317,10 @@ export function DesignSystemPage() {
         </Card>
       </Section>
 
+      <Section title="Data visualization">
+        <DataVizSample />
+      </Section>
+
       <Section title="Layout archetypes">
         <p className="m-0 mb-4 max-w-reading text-sm text-muted-foreground">
           Modules don't share one page template. Each uses the archetype that fits its work.
@@ -329,6 +338,57 @@ export function DesignSystemPage() {
           ))}
         </ul>
       </Section>
+    </div>
+  )
+}
+
+/** The Visual Lab's shared pieces, on a computed function: |1 − ηλ|ᵗ, the distance left
+ * after t gradient steps on a one-dimensional quadratic with curvature λ = 1. */
+function DataVizSample() {
+  const [rate, setRate] = useState(0.3)
+  const points = (r: number) => Array.from({ length: 25 }, (_, t) => ({ x: t, y: Math.abs(1 - r) ** t }))
+  const ramp = Array.from({ length: 11 }, (_, i) => i / 10)
+  return (
+    <div id="data-visualization" className="grid scroll-mt-20 gap-6 lg:grid-cols-[minmax(0,1fr)_20rem]">
+      <div className="grid gap-4">
+        <ul className="m-0 flex list-none flex-wrap gap-4 p-0">
+          {SERIES.map((color, i) => (
+            <li key={color} className="flex items-center gap-2 text-sm">
+              <span className="size-6 rounded-xs" style={{ background: color }} />
+              <code className="font-mono text-xs text-subtle-foreground">data-{i + 1}</code>
+            </li>
+          ))}
+        </ul>
+        <div className="grid gap-1">
+          <span className="text-xs text-muted-foreground">Sequential, low to high (seq-lo, seq-hi)</span>
+          <div className="flex h-5 gap-0.5">{ramp.map((t) => <span key={t} className="flex-1 first:rounded-l-xs last:rounded-r-xs" style={{ background: sequential(t) }} />)}</div>
+          <span className="text-xs text-muted-foreground">Diverging, −1 to 1 (div-neg, div-mid, div-pos)</span>
+          <div className="flex h-5 gap-0.5">{ramp.map((t) => <span key={t} className="flex-1 first:rounded-l-xs last:rounded-r-xs" style={{ background: diverging(t * 2 - 1) }} />)}</div>
+        </div>
+        <LineChart
+          title="Distance from the minimum after each step"
+          xLabel="step t"
+          yLabel="|1 − ηλ|ᵗ"
+          yScale="log"
+          series={[
+            { id: 'rate', label: `η = ${rate.toFixed(2)}`, color: SERIES[0], points: points(rate) },
+            { id: 'half', label: 'η = 0.50', color: SERIES[1], points: points(0.5) },
+          ]}
+        />
+      </div>
+      <div className="grid content-start gap-5">
+        <NumberControl
+          label="Learning rate η"
+          value={rate}
+          display={rate.toFixed(2)}
+          hint="A NumberControl: drag the slider or type an exact value."
+          slider={{ min: 0.05, max: 1.95, step: 0.05, position: (v) => v, valueAt: (p) => p }}
+          field={{ min: 0.05, max: 1.95, step: 'any' }}
+          onChange={(v) => setRate(Math.min(1.95, Math.max(0.05, v)))}
+        />
+        <Readout items={[{ label: 'Factor per step', value: Math.abs(1 - rate).toFixed(2) }, { label: 'After 24 steps', value: (Math.abs(1 - rate) ** 24).toExponential(1) }]} />
+        <Equation tex={String.raw`\theta_{t+1} = \theta_t - \eta \nabla L(\theta_t)`} />
+      </div>
     </div>
   )
 }

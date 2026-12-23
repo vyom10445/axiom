@@ -7,6 +7,7 @@
     "dev": "vite",
     "build": "tsc -b && vite build",
     "lint": "oxlint",
+    "test": "node --test \"src/**/*.test.ts\"",
     "preview": "vite preview"
   },
   "dependencies": {
@@ -15,6 +16,9 @@
     "@fontsource-variable/mona-sans": "^5.3.1",
     "class-variance-authority": "^0.7.1",
     "cn": "^0.5.2",
+    "d3-contour": "^4.0.3",
+    "d3-scale": "^4.0.3",
+    "katex": "^0.19.1",
     "lucide-react": "^1.92.0",
     "pdfjs-dist": "6.5.438",
     "radix-ui": "^1.8.4",
@@ -24,6 +28,8 @@
   },
   "devDependencies": {
     "@tailwindcss/vite": "^4.3.5",
+    "@types/d3-contour": "^3.0.6",
+    "@types/d3-scale": "^4.0.9",
     "@types/node": "^26.6.12",
     "@types/react": "^19.3.3",
     "@types/react-dom": "^19.3.0",

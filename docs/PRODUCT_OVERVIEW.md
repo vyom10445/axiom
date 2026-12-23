@@ -73,6 +73,16 @@ Axiom is an **AI-powered research and experimentation platform**. It covers the 
 - Concept maps and method/architecture diagrams.
 - Trend visualizations over time, by topic, venue, or method.
 - Export publication-ready figures.
+- Interactive explorations of core AI/ML ideas, computed live from their equations.
+
+*Built so far (Sessions 4.3–4.4):* a framework for interactive visualizations (parameters in the link, sliders with exact inputs, reset, playback of precomputed steps, typeset equations, charts with a table view, both themes, responsive), and five explorations computed in the browser:
+- **gradient descent** on three loss surfaces, with the learning-rate stability bound;
+- **a neural network's forward pass**, with editable weights;
+- **self-attention** (Q, K, V, scaling, the causal mask);
+- **the Transformer's architecture**, with exact parameter counts and shapes;
+- **a RAG pipeline**, from chunking and TF-IDF retrieval to prompt assembly.
+
+*Deferred:* charts from extracted results, concept and architecture diagrams of papers, trends over time, and figure export.
 
 ### 8. Experiment Lab
 *Turn ideas into evidence.*
