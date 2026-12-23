@@ -23,6 +23,7 @@ from typing import Annotated, Any, Literal
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints, field_validator
 
 ProcessingStatus = Literal["uploaded", "processing", "completed", "failed"]
+EmbeddingStatus = Literal["pending", "processing", "completed", "failed"]
 # How GET /papers can order the Library. A fixed vocabulary, not a column name from
 # the client: the server maps each value to an ORDER BY it chose (never interpolated).
 PaperSort = Literal["newest", "oldest", "title", "title_desc"]
@@ -85,6 +86,14 @@ class PaperFileRead(BaseModel):
     processed_at: datetime | None
     page_count: int | None
     extracted_metadata: ExtractedMetadataRead | None
+    embedding_status: EmbeddingStatus | None = Field(
+        description="null: nothing to embed yet (no extracted chunks); else pending, processing, completed or failed"
+    )
+    embedding_error_code: str | None = Field(description="When failed: model_unavailable, model_mismatch or internal_error")
+    embedding_error: str | None
+    embedding_attempts: int
+    embedded_at: datetime | None
+    embedding_model: str | None = Field(description="The model (name@revision) that made the vectors, once completed")
 
 
 class PaperRead(BaseModel):
@@ -224,6 +233,10 @@ class ChunkRead(BaseModel):
     end_page: int
     end_offset: int
     section: str | None
+    embedded: bool  # has a vector
+    embedding: list[float] | None = Field(
+        default=None, description="The vector itself, only with ?include_embeddings=true"
+    )
 
 
 class PaperChunksRead(BaseModel):
@@ -232,6 +245,7 @@ class PaperChunksRead(BaseModel):
     # paper was extracted before chunking existed and hasn't been re-chunked yet.
     chunking: dict[str, Any] | None
     total: int
+    embedded_count: int  # chunks with a vector, of `total`
     limit: int
     offset: int
     chunks: list[ChunkRead]

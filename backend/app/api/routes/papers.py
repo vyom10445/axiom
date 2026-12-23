@@ -11,11 +11,14 @@
     POST /papers/{id}/extraction  (re-)run text extraction → 202 | 404 | 409 (already running)
     GET  /papers/{id}/text        extracted text, page by page → 200 | 404 | 409 (not completed)
     GET  /papers/{id}/chunks      passages for retrieval, with pages and offsets → 200 | 404 | 409
+    POST /papers/{id}/embeddings  (re-)generate missing chunk embeddings → 202 | 404 | 409
 
 Text extraction runs as a background task: the upload (or retry) responds first,
 with processing_status "uploaded"; the task then claims the file and moves it to
 "processing", then "completed" or "failed"; on completion the text is also chunked
-(services/chunking.py). Clients poll GET /papers/{id}.
+(services/chunking.py). A second background task then embeds the chunks
+(services/paper_embedding.py; `embedding_status` pending → processing → completed |
+failed). Clients poll GET /papers/{id}.
 
 How multipart/form-data reaches the route: the browser sends one body split into
 "parts" by a boundary string; each part has its own headers (name, filename,
@@ -40,7 +43,7 @@ from fastapi import APIRouter, BackgroundTasks, File, Form, Query, Request, Resp
 from fastapi.responses import FileResponse
 from pydantic import StringConstraints
 
-from app.api.deps import CurrentUser, DbSession, SessionScopeDep, SettingsDep, StorageDep
+from app.api.deps import CurrentUser, DbSession, EmbedderDep, SessionScopeDep, SettingsDep, StorageDep
 from app.core.config import get_settings
 from app.schemas.common import ErrorResponse
 from app.schemas.papers import (
@@ -55,7 +58,7 @@ from app.schemas.papers import (
     ProcessingStatus,
     SearchText,
 )
-from app.services import paper_processing
+from app.services import paper_embedding, paper_processing
 from app.services import papers as paper_service
 
 router = APIRouter(prefix="/papers", tags=["papers"])
@@ -115,6 +118,7 @@ def upload_paper(
     settings: SettingsDep,
     storage: StorageDep,
     session_scope: SessionScopeDep,
+    embedder: EmbedderDep,
     background_tasks: BackgroundTasks,
     request: Request,
     response: Response,
@@ -137,6 +141,9 @@ def upload_paper(
     background_tasks.add_task(
         paper_processing.run_extraction, session_scope, storage, paper.file.id, paper_processing.chunking_config(settings)
     )
+    # Tasks run one after the other: this one finds the chunks the extraction just made
+    # (and does nothing if extraction failed: there's nothing pending to claim).
+    background_tasks.add_task(paper_embedding.run_embedding, session_scope, embedder, paper.file.id)
     return PaperRead.model_validate(paper)
 
 
@@ -213,6 +220,7 @@ def retry_extraction(
     settings: SettingsDep,
     storage: StorageDep,
     session_scope: SessionScopeDep,
+    embedder: EmbedderDep,
     background_tasks: BackgroundTasks,
 ) -> PaperRead:
     """Run text extraction again (after a failure, or to pick up a newer extractor).
@@ -224,6 +232,9 @@ def retry_extraction(
     background_tasks.add_task(
         paper_processing.run_extraction, session_scope, storage, paper.file.id, paper_processing.chunking_config(settings)
     )
+    # Tasks run one after the other: this one finds the chunks the extraction just made
+    # (and does nothing if extraction failed: there's nothing pending to claim).
+    background_tasks.add_task(paper_embedding.run_embedding, session_scope, embedder, paper.file.id)
     return PaperRead.model_validate(paper)
 
 
@@ -253,14 +264,56 @@ def get_paper_chunks(
     user: CurrentUser,
     limit: Annotated[int, Query(ge=1, le=500)] = 200,
     offset: Annotated[int, Query(ge=0)] = 0,
+    include_embeddings: Annotated[bool, Query(description="Also return each chunk's vector (384 numbers)")] = False,
 ) -> PaperChunksRead:
     """The paper's text split into passages for retrieval, in reading order."""
-    paper_file, chunks, total = paper_processing.get_paper_chunks(db, user.id, paper_id, limit=limit, offset=offset)
+    paper_file, chunks, total, embedded = paper_processing.get_paper_chunks(
+        db, user.id, paper_id, limit=limit, offset=offset, with_embeddings=include_embeddings
+    )
     return PaperChunksRead(
         paper_id=paper_id,
         chunking=paper_file.chunking,
         total=total,
+        embedded_count=embedded,
         limit=limit,
         offset=offset,
-        chunks=[ChunkRead.model_validate(c) for c in chunks],
+        chunks=[
+            ChunkRead(
+                chunk_index=c.chunk_index,
+                text=c.text,
+                token_count=c.token_count,
+                start_page=c.start_page,
+                start_offset=c.start_offset,
+                end_page=c.end_page,
+                end_offset=c.end_offset,
+                section=c.section,
+                embedded=has_vector,
+                embedding=[float(x) for x in c.embedding] if include_embeddings and has_vector else None,
+            )
+            for c, has_vector in chunks
+        ],
     )
+
+
+@router.post(
+    "/{paper_id}/embeddings",
+    status_code=status.HTTP_202_ACCEPTED,
+    response_model=PaperRead,
+    responses={**NOT_FOUND, status.HTTP_409_CONFLICT: _error("No chunks yet, or embedding is already running")},
+)
+def request_embeddings(
+    paper_id: uuid.UUID,
+    db: DbSession,
+    user: CurrentUser,
+    session_scope: SessionScopeDep,
+    embedder: EmbedderDep,
+    background_tasks: BackgroundTasks,
+) -> PaperRead:
+    """Generate the chunks' missing embeddings (after a failure, or for an older model).
+
+    202 Accepted: queued, not done. Safe to repeat: chunks that already have a vector
+    from the current model are never embedded again.
+    """
+    paper = paper_embedding.request_embedding(db, user.id, paper_id, embedder.model_id)
+    background_tasks.add_task(paper_embedding.run_embedding, session_scope, embedder, paper.file.id)
+    return PaperRead.model_validate(paper)

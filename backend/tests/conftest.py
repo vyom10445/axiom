@@ -18,9 +18,10 @@ from sqlalchemy import text
 from sqlalchemy.exc import OperationalError
 from sqlalchemy.orm import Session
 
-from app.api.deps import get_session_scope
+from app.api.deps import get_embedder, get_session_scope
 from app.db.session import engine, get_db
 from app.main import app
+from tests.fakes import FakeEmbedder
 
 
 def _database_is_reachable() -> bool:
@@ -65,7 +66,12 @@ def db_session() -> Iterator[Session]:
 
 
 @pytest.fixture
-def db_client(db_session: Session) -> Iterator[TestClient]:
+def fake_embedder() -> FakeEmbedder:
+    return FakeEmbedder()
+
+
+@pytest.fixture
+def db_client(db_session: Session, fake_embedder: FakeEmbedder) -> Iterator[TestClient]:
     """A TestClient whose requests all use `db_session`, so API writes are rolled back too."""
 
     @contextmanager
@@ -74,6 +80,8 @@ def db_client(db_session: Session) -> Iterator[TestClient]:
 
     app.dependency_overrides[get_db] = lambda: db_session
     app.dependency_overrides[get_session_scope] = lambda: test_session_scope
+    # Never the real model in API tests: a fast, deterministic fake (tests/fakes.py).
+    app.dependency_overrides[get_embedder] = lambda: fake_embedder
     yield TestClient(app)
     app.dependency_overrides.clear()
 

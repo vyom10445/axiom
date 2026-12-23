@@ -1,6 +1,12 @@
 """Test doubles shared across test modules."""
 
+import hashlib
+import math
+
 from sqlalchemy.exc import SQLAlchemyError
+
+from app.models.paper_chunk import EMBEDDING_DIMENSION
+from app.services.embeddings import EmbeddingError
 
 
 class BrokenSession:
@@ -143,3 +149,41 @@ def make_encrypted_pdf(user_password: str | None = "secret") -> bytes:
         user_pw=user_password or "",
         permissions=pymupdf.PDF_PERM_PRINT,
     )
+
+
+class FakeEmbedder:
+    """A deterministic stand-in for the real model: same text, same unit vector.
+
+    Fast and offline (no torch, no download). The numbers mean nothing semantically;
+    tests check plumbing (storage, status, retries), not meaning. `calls` records the
+    texts of each embed() call, to prove what was (and wasn't) embedded.
+    """
+
+    def __init__(self, model_id: str = "fake-embedder@test", fail_after: int | None = None) -> None:
+        self.model_id = model_id
+        self.dimension = EMBEDDING_DIMENSION
+        self.fail_after = fail_after  # raise on the call after this many successful ones
+        self.calls: list[list[str]] = []
+
+    def embed(self, texts: list[str]) -> list[list[float]]:
+        if self.fail_after is not None and len(self.calls) >= self.fail_after:
+            raise EmbeddingError("model_unavailable", "The embedding model couldn't be loaded (simulated)")
+        self.calls.append(list(texts))
+        return [fake_vector(text) for text in texts]
+
+    @property
+    def embedded_texts(self) -> list[str]:
+        return [text for call in self.calls for text in call]
+
+
+def fake_vector(text: str) -> list[float]:
+    """A unit vector derived from the text's SHA-256 (deterministic, not semantic)."""
+    values = []
+    counter = 0
+    while len(values) < EMBEDDING_DIMENSION:
+        digest = hashlib.sha256(f"{counter}:{text}".encode()).digest()
+        values.extend((byte - 127.5) / 127.5 for byte in digest)
+        counter += 1
+    values = values[:EMBEDDING_DIMENSION]
+    norm = math.sqrt(sum(v * v for v in values))
+    return [v / norm for v in values]

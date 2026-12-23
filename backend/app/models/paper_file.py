@@ -3,7 +3,7 @@
 Kept apart from `papers` on purpose. A paper is a bibliographic record and may have
 no file at all (imported by DOI, arXiv id or BibTeX). The file is a stored artifact
 with its own facts: where its bytes are, how big they are, their hash, and the
-state of text extraction (Session 2.5; embeddings come later). A paper has at most one file for now
+state of text extraction (Session 2.5) and of embedding generation (Session 3.3). A paper has at most one file for now
 (`paper_id` is unique); relaxing that later (supplementary material, new versions)
 means dropping one constraint, not moving columns out of `papers`.
 
@@ -15,6 +15,13 @@ Processing lifecycle (services/paper_processing.py):
 
 The extracted text lives in `paper_pages` (one row per page); passages for
 retrieval in `paper_chunks` (Session 3.2), rebuilt whenever the pages are.
+
+Embedding lifecycle (services/paper_embedding.py), once a file has chunks:
+    pending ──claim──▶ processing ──▶ completed   (every chunk has a vector)
+       ▲                   │
+       └──── retry ────────┴──────▶ failed      (embedding_error_code says why)
+NULL: nothing to embed (not extracted yet, or no chunks). Rebuilding the chunks sets
+it back to 'pending' (their vectors were deleted with them).
 """
 
 import uuid
@@ -33,6 +40,7 @@ if TYPE_CHECKING:
     from app.models.paper_page import PaperPage
 
 PROCESSING_STATUSES = ("uploaded", "processing", "completed", "failed")
+EMBEDDING_STATUSES = ("pending", "processing", "completed", "failed")
 
 
 class PaperFile(UUIDPrimaryKeyMixin, TimestampMixin, Base):
@@ -51,6 +59,14 @@ class PaperFile(UUIDPrimaryKeyMixin, TimestampMixin, Base):
         # A failure always says why, and only a failure has an error code.
         CheckConstraint(
             "(processing_status = 'failed') = (processing_error_code IS NOT NULL)", name="error_code_iff_failed"
+        ),
+        CheckConstraint(
+            "embedding_status IN ('pending', 'processing', 'completed', 'failed')", name="embedding_status_valid"
+        ),
+        # coalesce: a NULL status (nothing to embed) must not carry an error code either.
+        CheckConstraint(
+            "coalesce(embedding_status = 'failed', false) = (embedding_error_code IS NOT NULL)",
+            name="embedding_error_code_iff_failed",
         ),
     )
 
@@ -89,6 +105,16 @@ class PaperFile(UUIDPrimaryKeyMixin, TimestampMixin, Base):
     # chunked (extracted before chunking existed, or not completed). Comparing it with
     # the current settings finds files to re-chunk (app/commands/rechunk.py).
     chunking: Mapped[dict[str, Any] | None] = mapped_column(JSONB)
+    # --- embeddings (Session 3.3) ---
+    embedding_status: Mapped[str | None] = mapped_column(String(20))
+    embedding_error_code: Mapped[str | None] = mapped_column(String(50))  # e.g. "model_unavailable"
+    embedding_error: Mapped[str | None] = mapped_column(Text)  # safe to show the user
+    embedding_attempts: Mapped[int] = mapped_column(Integer, server_default="0")  # the lease, as for extraction
+    embedding_started_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))  # refreshed per batch
+    embedded_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # The model (name@revision) that made this file's vectors. Vectors from different
+    # models aren't comparable, so a file whose model isn't the current one is re-embedded.
+    embedding_model: Mapped[str | None] = mapped_column(String(200))
 
     paper: Mapped["Paper"] = relationship(back_populates="file")
     # cascade: same reason as Paper.file (loaded pages are deleted, not orphaned).

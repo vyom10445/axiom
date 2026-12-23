@@ -31,7 +31,9 @@ primary key forbids duplicates anyway). Chunks (services/chunking.py) are made f
 the new pages in that same transaction, so pages and chunks always match: deleting
 the pages cascades to their chunks (foreign keys), and the new chunks reference the
 new pages. A bug in chunking is logged and leaves the file without chunks
-(`paper_files.chunking = {"error": ...}`); it never fails the extraction. Detected metadata replaces only values that
+(`paper_files.chunking = {"error": ...}`); it never fails the extraction. New chunks
+set `embedding_status` to 'pending'; services/paper_embedding.py then embeds them
+(the routes schedule it right after extraction). Detected metadata replaces only values that
 were produced automatically, never a user's (`apply_detected_metadata`).
 
 Known limit of BackgroundTasks (docs/ARCHITECTURE.md §6.7): work queued in a process
@@ -46,7 +48,7 @@ from contextlib import AbstractContextManager
 from datetime import UTC, datetime, timedelta
 
 from sqlalchemy import delete, func, insert, or_, select, update
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, undefer
 
 from app.core.config import Settings
 from app.models import Paper, PaperChunk, PaperFile, PaperPage
@@ -186,7 +188,7 @@ def _save_result(
     paper_file.processed_at = func.now()
     paper_file.page_count = len(result.pages)
     paper_file.extracted_metadata = result.metadata_document()
-    paper_file.chunking = _replace_chunks(db, paper_file_id, result.pages, chunking)
+    _replace_chunks(db, paper_file, result.pages, chunking)
     db.commit()  # pages, chunks, metadata, paper fields and status: all or nothing
     return True
 
@@ -206,24 +208,29 @@ def _record_failure(db: Session, paper_file_id: uuid.UUID, attempt: int, code: s
     paper_file.page_count = None
     paper_file.extracted_metadata = None
     paper_file.chunking = None
+    _reset_embedding_state(paper_file, has_chunks=False)
     db.commit()
 
 
 # --- chunking ------------------------------------------------------------------------------
 
 
-def _replace_chunks(db: Session, paper_file_id: uuid.UUID, pages: list[str], config: ChunkingConfig) -> dict:
+def _replace_chunks(db: Session, paper_file: PaperFile, pages: list[str], config: ChunkingConfig) -> None:
     """Replace the file's chunks with new ones made from `pages` (the caller commits).
 
-    Returns what to store in paper_files.chunking. Chunking is pure CPU work on text
-    already in memory (milliseconds), so it runs inside the transaction.
+    Records how they were made in paper_files.chunking, and resets the embedding
+    state: the old vectors were deleted with the old chunks. Chunking is pure CPU work
+    on text already in memory (milliseconds), so it runs inside the transaction.
     """
+    paper_file_id = paper_file.id
     db.execute(delete(PaperChunk).where(PaperChunk.paper_file_id == paper_file_id))
     try:
         chunks = chunk_pages(pages, config)
     except Exception:
         logger.exception("Chunking %s failed", paper_file_id)
-        return {**config.describe(), "error": "Chunking failed unexpectedly", "chunk_count": 0}
+        paper_file.chunking = {**config.describe(), "error": "Chunking failed unexpectedly", "chunk_count": 0}
+        _reset_embedding_state(paper_file, has_chunks=False)
+        return
     if chunks:
         db.execute(
             insert(PaperChunk),
@@ -242,7 +249,19 @@ def _replace_chunks(db: Session, paper_file_id: uuid.UUID, pages: list[str], con
                 for c in chunks
             ],
         )
-    return {**config.describe(), "chunk_count": len(chunks)}
+    paper_file.chunking = {**config.describe(), "chunk_count": len(chunks)}
+    _reset_embedding_state(paper_file, has_chunks=bool(chunks))
+
+
+def _reset_embedding_state(paper_file: PaperFile, *, has_chunks: bool) -> None:
+    """New (or no) chunks: nothing is embedded yet. `embedding_attempts` is kept: it's
+    the lease counter, and a run still holding an old lease must never match again.
+    Changing the status away from 'processing' is what stops such a run from saving."""
+    paper_file.embedding_status = "pending" if has_chunks else None
+    paper_file.embedding_error_code = None
+    paper_file.embedding_error = None
+    paper_file.embedded_at = None
+    paper_file.embedding_model = None
 
 
 def rechunk_file(db: Session, paper_file_id: uuid.UUID, config: ChunkingConfig) -> int | None:
@@ -264,7 +283,7 @@ def rechunk_file(db: Session, paper_file_id: uuid.UUID, config: ChunkingConfig) 
     pages = db.scalars(
         select(PaperPage.text).where(PaperPage.paper_file_id == paper_file_id).order_by(PaperPage.page_number)
     ).all()
-    paper_file.chunking = _replace_chunks(db, paper_file_id, list(pages), config)
+    _replace_chunks(db, paper_file, list(pages), config)
     db.commit()
     return paper_file.chunking["chunk_count"]
 
@@ -383,16 +402,25 @@ def get_paper_text(db: Session, owner_id: uuid.UUID, paper_id: uuid.UUID) -> tup
 
 
 def get_paper_chunks(
-    db: Session, owner_id: uuid.UUID, paper_id: uuid.UUID, *, limit: int, offset: int
-) -> tuple[PaperFile, list[PaperChunk], int]:
-    """A page of the paper's chunks in reading order, and the total. 409 until extraction has completed."""
+    db: Session, owner_id: uuid.UUID, paper_id: uuid.UUID, *, limit: int, offset: int, with_embeddings: bool = False
+) -> tuple[PaperFile, list[tuple[PaperChunk, bool]], int, int]:
+    """A page of the paper's chunks in reading order, each with whether it has a vector;
+    the total; and how many have vectors. 409 until extraction has completed.
+
+    The vectors themselves (384 floats each) are loaded only `with_embeddings`.
+    """
     paper_file = _completed_file(db, owner_id, paper_id)
-    total = db.scalar(select(func.count()).select_from(PaperChunk).where(PaperChunk.paper_file_id == paper_file.id))
-    chunks = db.scalars(
-        select(PaperChunk)
+    total, embedded = db.execute(
+        select(func.count(), func.count(PaperChunk.embedding)).where(PaperChunk.paper_file_id == paper_file.id)
+    ).one()
+    query = (
+        select(PaperChunk, PaperChunk.embedding.is_not(None))
         .where(PaperChunk.paper_file_id == paper_file.id)
         .order_by(PaperChunk.chunk_index)
         .limit(limit)
         .offset(offset)
-    ).all()
-    return paper_file, list(chunks), total or 0
+    )
+    if with_embeddings:
+        query = query.options(undefer(PaperChunk.embedding))
+    chunks = [(chunk, has_vector) for chunk, has_vector in db.execute(query).all()]
+    return paper_file, chunks, total, embedded

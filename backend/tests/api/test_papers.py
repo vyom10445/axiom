@@ -73,6 +73,13 @@ def test_upload_returns_201_with_location_and_metadata(api: TestClient, storage:
         "processed_at": None,
         "page_count": None,
         "extracted_metadata": None,
+        # Nothing to embed until extraction has made chunks.
+        "embedding_status": None,
+        "embedding_error_code": None,
+        "embedding_error": None,
+        "embedding_attempts": 0,
+        "embedded_at": None,
+        "embedding_model": None,
     }
     assert body["metadata_sources"] == {"title": "filename"}
     assert "storage_key" not in str(body)  # where the bytes live is never exposed
@@ -363,7 +370,8 @@ def test_chunks_endpoint_returns_passages_with_pages_and_settings(api: TestClien
     assert body["chunking"]["chunk_count"] == body["total"] == len(body["chunks"]) > 0
     first = body["chunks"][0]
     assert set(first) == {
-        "chunk_index", "text", "token_count", "start_page", "start_offset", "end_page", "end_offset", "section"
+        "chunk_index", "text", "token_count", "start_page", "start_offset", "end_page", "end_offset", "section",
+        "embedded", "embedding",
     }  # fmt: skip
     assert first["chunk_index"] == 0 and first["start_page"] == 1
     assert body["chunks"][-1]["end_page"] == 3
@@ -394,6 +402,62 @@ def test_chunks_are_409_until_extraction_completes_and_owner_only(api: TestClien
     paper_id = post_pdf(api).json()["id"]
     assert api.get(f"{URL}/{paper_id}/chunks", headers=ALAN).status_code == 404
     assert api.get(f"{URL}/{uuid.uuid7()}/chunks").status_code == 404
+
+
+@pytest.mark.db
+def test_an_upload_is_embedded_after_extraction(api: TestClient, fake_embedder) -> None:
+    paper_id = post_pdf(api, make_research_pdf(body_pages=3)).json()["id"]
+
+    file = api.get(f"{URL}/{paper_id}").json()["file"]
+    assert (file["embedding_status"], file["embedding_model"]) == ("completed", fake_embedder.model_id)
+    assert file["embedding_attempts"] == 1 and file["embedded_at"] is not None
+    body = api.get(f"{URL}/{paper_id}/chunks").json()
+    assert body["embedded_count"] == body["total"] > 0
+    assert all(c["embedded"] and c["embedding"] is None for c in body["chunks"])  # vectors only on request
+
+    with_vectors = api.get(f"{URL}/{paper_id}/chunks", params={"include_embeddings": True, "limit": 2}).json()
+    vector = with_vectors["chunks"][0]["embedding"]
+    assert len(vector) == 384 and abs(sum(x * x for x in vector) - 1) < 1e-4
+
+
+@pytest.mark.db
+def test_embedding_retry_endpoint_is_idempotent(api: TestClient, fake_embedder) -> None:
+    paper_id = post_pdf(api, make_research_pdf(body_pages=2)).json()["id"]
+    calls = len(fake_embedder.calls)
+
+    response = api.post(f"{URL}/{paper_id}/embeddings")
+
+    assert response.status_code == 202
+    assert response.json()["file"]["embedding_status"] == "completed"  # nothing to redo
+    assert len(fake_embedder.calls) == calls  # no chunk embedded twice
+    assert api.get(f"{URL}/{paper_id}").json()["file"]["embedding_attempts"] == 1
+
+
+@pytest.mark.db
+def test_a_failed_embedding_is_reported_and_retried(api: TestClient, fake_embedder) -> None:
+    fake_embedder.fail_after = 0
+    paper_id = post_pdf(api, make_research_pdf()).json()["id"]
+
+    file = api.get(f"{URL}/{paper_id}").json()["file"]
+    assert (file["processing_status"], file["embedding_status"]) == ("completed", "failed")
+    assert file["embedding_error_code"] == "model_unavailable" and file["embedding_error"]
+    assert api.get(f"{URL}/{paper_id}/chunks").json()["embedded_count"] == 0  # the text is still readable
+
+    fake_embedder.fail_after = None
+    assert api.post(f"{URL}/{paper_id}/embeddings").status_code == 202
+    file = api.get(f"{URL}/{paper_id}").json()["file"]
+    assert (file["embedding_status"], file["embedding_error_code"], file["embedding_attempts"]) == ("completed", None, 2)
+
+
+@pytest.mark.db
+def test_embedding_retry_is_409_without_chunks_and_owner_only(api: TestClient) -> None:
+    scanned = post_pdf(api, make_scanned_pdf()).json()["id"]
+    assert api.get(f"{URL}/{scanned}").json()["file"]["embedding_status"] is None
+    assert api.post(f"{URL}/{scanned}/embeddings").status_code == 409
+
+    paper_id = post_pdf(api).json()["id"]
+    assert api.post(f"{URL}/{paper_id}/embeddings", headers=ALAN).status_code == 404
+    assert api.post(f"{URL}/{uuid.uuid7()}/embeddings").status_code == 404
 
 
 # --- list ---------------------------------------------------------------------------

@@ -1,8 +1,10 @@
 """The `paper_chunks` table: passages of a paper's extracted text, for retrieval.
 
 Made by services/chunking.py from `paper_pages` (never the other way round: pages
-are the source text and are never changed by chunking). Embeddings (a pgvector
-column, later) will be stored on these rows, next to the text they represent.
+are the source text and are never changed by chunking). Each chunk's embedding
+(Session 3.3, services/embeddings.py) is stored on its row, next to the text it
+represents: when chunks are rebuilt, their old vectors go with them, so a vector can
+never describe text that no longer exists.
 
 Every chunk says where it came from: its start and end as (page number, character
 offset into that page's text). A chunk can span a page break (a sentence that
@@ -21,10 +23,18 @@ Integrity, enforced by the database:
 
 import uuid
 
+from pgvector.sqlalchemy import Vector
 from sqlalchemy import CheckConstraint, ForeignKeyConstraint, Integer, String, Text
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.db.base import Base
+
+# The embedding model's output size: 384 for BAAI/bge-small-en-v1.5 (services/embeddings.py,
+# which refuses to run a model with any other size). The column type is vector(384), so
+# PostgreSQL rejects a vector of another size. Changing the model to one of another
+# size is a deliberate decision: a migration that changes this column, and re-embedding
+# every chunk (docs/ARCHITECTURE.md §6.9). It is never a configuration switch.
+EMBEDDING_DIMENSION = 384
 
 
 class PaperChunk(Base):
@@ -62,6 +72,10 @@ class PaperChunk(Base):
     end_offset: Mapped[int] = mapped_column(Integer)  # exclusive
     # The heading the chunk falls under ("3.2 Attention", "References"), when found.
     section: Mapped[str | None] = mapped_column(String(300))
+    # The chunk's text as a unit vector (length 1), so cosine similarity is a dot
+    # product. NULL until embedded; paper_files.embedding_status tracks the progress.
+    # deferred: 384 floats per row are loaded only when asked for.
+    embedding: Mapped[list[float] | None] = mapped_column(Vector(EMBEDDING_DIMENSION), deferred=True)
 
     def __repr__(self) -> str:
         return f"<PaperChunk {self.chunk_index} p{self.start_page}-{self.end_page} ({self.token_count} tokens)>"

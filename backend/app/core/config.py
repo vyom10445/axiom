@@ -48,6 +48,14 @@ class Settings(BaseSettings):
     chunk_overlap_tokens: int = Field(default=50, ge=0)
     chunk_min_tokens: int = Field(default=40, ge=1)
 
+    # Embeddings (services/embeddings.py). The model itself is fixed in code, not here:
+    # its vector size is part of the database schema. Batch size and CPU threads were
+    # measured on a laptop i5 (docs/ARCHITECTURE.md §6.9): batches of 8 were never slower
+    # than 32 (less padding), and 4 threads come close to all cores while leaving some
+    # for the API, which runs in the same process.
+    embedding_batch_size: int = Field(default=8, ge=1, le=256)
+    embedding_threads: int = Field(default=4, ge=1, le=64)
+
     @field_validator("storage_dir")
     @classmethod
     def resolve_storage_dir(cls, value: Path) -> Path:
