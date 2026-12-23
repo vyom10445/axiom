@@ -54,6 +54,8 @@ export const SOURCE_LABEL: Record<FieldSource, string> = {
   pdf_metadata: "From the PDF's document properties",
   pdf_layout: "From the first page's layout",
   pdf_text: "From the paper's text",
+  openalex: "From OpenAlex's record",
+  arxiv: "From arXiv's record",
 }
 
 export const CONFIDENCE_LABEL: Record<Confidence, string> = {

@@ -34,7 +34,9 @@ DOI_PATTERN = re.compile(r"^10\.\d{4,9}/\S+$")
 DOI_PREFIXES = re.compile(r"^(https?://(dx\.)?doi\.org/|doi:\s*)", re.IGNORECASE)
 # New-style (2301.01234) and old-style (hep-th/9901001) arXiv identifiers.
 ARXIV_PATTERN = re.compile(r"^(\d{4}\.\d{4,5}|[a-z][a-z.\-]*/\d{7})$")
-ARXIV_PREFIXES = re.compile(r"^(https?://arxiv\.org/(abs|pdf)/|arxiv:\s*)", re.IGNORECASE)
+ARXIV_PREFIXES = re.compile(r"^(https?://(export\.)?arxiv\.org/(abs|pdf)/|arxiv:\s*)", re.IGNORECASE)
+# The same rules as services/identifiers.py (schemas import nothing from app);
+# tests/services/test_identifiers.py checks that the two agree.
 
 
 class DetectedValue(BaseModel):
@@ -108,11 +110,13 @@ class PaperRead(BaseModel):
     venue: str | None
     doi: str | None
     arxiv_id: str | None
+    openalex_id: str | None = Field(description="OpenAlex work id, for papers saved from Research Discovery")
     url: str | None
     file: PaperFileRead | None
     workspace_ids: list[uuid.UUID] = Field(description="Workspaces this paper is linked to")
     metadata_sources: dict[str, str] = Field(
-        description='Where each field\'s value came from: "user", "filename", or an extraction source'
+        description='Where each field\'s value came from: "user", "filename", an extraction source, '
+        'or the research source it was saved from ("openalex", "arxiv")'
     )
     created_at: datetime
     updated_at: datetime
@@ -188,7 +192,8 @@ class PaperUpdate(BaseModel):
     def normalize_arxiv_id(cls, value: str | None) -> str | None:
         if value is None:
             return None
-        arxiv_id = re.sub(r"v\d+$", "", ARXIV_PREFIXES.sub("", value)).lower()
+        arxiv_id = re.sub(r"(\.pdf)?$", "", ARXIV_PREFIXES.sub("", value.strip()), flags=re.IGNORECASE)
+        arxiv_id = re.sub(r"v\d+$", "", arxiv_id).lower()
         if not ARXIV_PATTERN.match(arxiv_id):
             raise ValueError("Enter an arXiv ID such as 1706.03762")
         return arxiv_id

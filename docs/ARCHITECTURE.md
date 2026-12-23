@@ -1,6 +1,6 @@
 # Axiom — Architecture
 
-> **Status (Session 3.9):** the frontend, backend and database foundation are **built and verified**, and both apps are organized for the ten modules: a layered backend under `/api/v1`, and a routed frontend with the application shell, the dashboard and a page for every module (empty states until each module is built). The browser calls the API through CORS; the API connects to PostgreSQL 16 + pgvector through SQLAlchemy; Alembic manages the schema. The **first domain tables** exist (Session 2.1): `users`, `workspaces`, `papers` and the `workspace_papers` link (§6.4), and the first domain API: workspace CRUD under `/api/v1/workspaces` (§4.4), acting as a **development-only identity** because authentication doesn't exist yet. The **Research Workspace module is the first one built end to end** (Session 2.3): list, create, view, edit and delete in the browser (§5.6), and the dashboard's Workspaces slot shows real data. **PDF upload and private file storage** exist on the backend (Session 2.4): `POST /api/v1/papers/upload` validates and stores a PDF as a new Library paper (optionally linked to a workspace), and `GET /api/v1/papers/{id}/file` serves it back to its owner only (§4.5, §6.6). **Text extraction** (Session 2.5) runs in the background after each upload: PyMuPDF extracts page text and detects title, abstract, authors, DOI and arXiv id, each with a source and confidence, and processing status is tracked per file (`uploaded` → `processing` → `completed` | `failed`), with retry (§4.6, §6.7). The **Research Library interface** (Session 2.6) is the second module built end to end: upload PDFs with byte-level progress, watch each one's processing, browse the catalogue (newest first, filter by workspace) and open a paper's record, its detected metadata with provenance, its extraction state, its PDF and its extracted text (§4.7, §5.7). **Organization and search** (Session 2.7): metadata search, status filter and sort on the paper list, editing a paper's details (edited fields become the user's), adding existing papers to workspaces and removing them, and deleting papers with their extracted text and stored file (§4.8, §5.8). The **Intelligent Reader** (Session 3.1, the first Phase 3 session) opens a Library paper's stored PDF in place: PDF.js renders the pages (with selectable text) in a scrolling desk with page navigation, zoom and the paper's details in a side panel, using the same paper records and file endpoint (§5.9). **Document chunking** (Session 3.2) prepares the extracted text for retrieval: every completed extraction is split into overlapping, section-aware passages of a configurable token size, each stored in `paper_chunks` with its pages and character offsets, and served by `GET /api/v1/papers/{id}/chunks` (§4.9, §6.8). **Embeddings** (Session 3.3): after chunking, a second background task embeds every chunk with a local Sentence Transformers model (BAAI/bge-small-en-v1.5, 384 dimensions, CPU) and stores the vectors in `paper_chunks.embedding vector(384)` (pgvector), with status, retries and no duplicate work (§4.10, §6.9). **Semantic retrieval** (Session 3.4): `POST /api/v1/search` embeds a question with the same model and ranks the user's chunks by cosine similarity in one pgvector query, within one paper, selected papers, a workspace or the whole Library, with top-k, a calibrated relevance cut-off, and a list of the papers that couldn't be searched yet (§4.11, §6.10). **LLM inference** (Session 3.5): a reusable, provider-isolated LLM service (`services/llm.py`) calls Google's Gemini API (free tier, `gemini-3.5-flash-lite` by default) with a system instruction, a prompt and context blocks, with retries, rate-limit and quota handling and typed errors; `GET /api/v1/health/llm` reports its configuration (§4.12, §6.11). **Paper Q&A** (Session 3.6): `POST /api/v1/papers/{id}/questions` answers a question from that paper's own passages (RAG): retrieval within the paper, its abstract and conclusion as anchors, numbered and located passages, a grounding prompt, one LLM request, and citation checks; it says when the paper doesn't contain the answer (§4.13, §6.12). **Citations and evidence attribution** (Session 3.7): each answer is split into claims, each tied to the passages *it* cites, with unsupported statements and numbers or quotations missing from their cited passage flagged (§6.13); the Reader's panel has an **Ask** tab where answers show citation markers that open the cited PDF page, and the cited passages' real text (§5.9). **Structured paper analysis** (Session 3.8, the first piece of **Research Intelligence**): `POST /api/v1/papers/{id}/analysis` extracts ten aspects (problem, contributions, objectives, methodology, models and techniques, datasets, metrics, findings, limitations, future directions) in one structured-output LLM request validated with Pydantic, each item stated / inferred / unsupported with its cited passages, stored in `paper_analyses` with a passage snapshot (§4.14, §6.14); `/intelligence/:paperId` shows it with an evidence ledger and evidence that opens the Reader at the cited page (§5.10). **Multi-paper comparison** (Session 3.9): `POST /api/v1/comparisons` compares 2–5 analyzed papers on eight dimensions (objectives, methodology, models and architectures, datasets, metrics, results, limitations, contributions) from their stored analyses, in one structured LLM request; each similarity, difference or conflict must cite passages of every paper it involves, a paper whose analysis found nothing for a dimension is never compared on it, and failing statements are kept apart; stored in `paper_comparisons` (§4.15, §6.15). `/intelligence` selects papers to compare; `/intelligence/compare/:id` shows each dimension's statements with the papers' passages side by side, and each paper's analysis items in a matrix (§5.11). No conversation memory, research-gap detection, passage highlighting on the page, OCR, LLM metadata extraction or multi-paper answers yet. Everything marked *planned* or **Open decision** is not built.
+> **Status (Session 4.1):** the frontend, backend and database foundation are **built and verified**, and both apps are organized for the ten modules: a layered backend under `/api/v1`, and a routed frontend with the application shell, the dashboard and a page for every module (empty states until each module is built). The browser calls the API through CORS; the API connects to PostgreSQL 16 + pgvector through SQLAlchemy; Alembic manages the schema. The **first domain tables** exist (Session 2.1): `users`, `workspaces`, `papers` and the `workspace_papers` link (§6.4), and the first domain API: workspace CRUD under `/api/v1/workspaces` (§4.4), acting as a **development-only identity** because authentication doesn't exist yet. The **Research Workspace module is the first one built end to end** (Session 2.3): list, create, view, edit and delete in the browser (§5.6), and the dashboard's Workspaces slot shows real data. **PDF upload and private file storage** exist on the backend (Session 2.4): `POST /api/v1/papers/upload` validates and stores a PDF as a new Library paper (optionally linked to a workspace), and `GET /api/v1/papers/{id}/file` serves it back to its owner only (§4.5, §6.6). **Text extraction** (Session 2.5) runs in the background after each upload: PyMuPDF extracts page text and detects title, abstract, authors, DOI and arXiv id, each with a source and confidence, and processing status is tracked per file (`uploaded` → `processing` → `completed` | `failed`), with retry (§4.6, §6.7). The **Research Library interface** (Session 2.6) is the second module built end to end: upload PDFs with byte-level progress, watch each one's processing, browse the catalogue (newest first, filter by workspace) and open a paper's record, its detected metadata with provenance, its extraction state, its PDF and its extracted text (§4.7, §5.7). **Organization and search** (Session 2.7): metadata search, status filter and sort on the paper list, editing a paper's details (edited fields become the user's), adding existing papers to workspaces and removing them, and deleting papers with their extracted text and stored file (§4.8, §5.8). The **Intelligent Reader** (Session 3.1, the first Phase 3 session) opens a Library paper's stored PDF in place: PDF.js renders the pages (with selectable text) in a scrolling desk with page navigation, zoom and the paper's details in a side panel, using the same paper records and file endpoint (§5.9). **Document chunking** (Session 3.2) prepares the extracted text for retrieval: every completed extraction is split into overlapping, section-aware passages of a configurable token size, each stored in `paper_chunks` with its pages and character offsets, and served by `GET /api/v1/papers/{id}/chunks` (§4.9, §6.8). **Embeddings** (Session 3.3): after chunking, a second background task embeds every chunk with a local Sentence Transformers model (BAAI/bge-small-en-v1.5, 384 dimensions, CPU) and stores the vectors in `paper_chunks.embedding vector(384)` (pgvector), with status, retries and no duplicate work (§4.10, §6.9). **Semantic retrieval** (Session 3.4): `POST /api/v1/search` embeds a question with the same model and ranks the user's chunks by cosine similarity in one pgvector query, within one paper, selected papers, a workspace or the whole Library, with top-k, a calibrated relevance cut-off, and a list of the papers that couldn't be searched yet (§4.11, §6.10). **LLM inference** (Session 3.5): a reusable, provider-isolated LLM service (`services/llm.py`) calls Google's Gemini API (free tier, `gemini-3.5-flash-lite` by default) with a system instruction, a prompt and context blocks, with retries, rate-limit and quota handling and typed errors; `GET /api/v1/health/llm` reports its configuration (§4.12, §6.11). **Paper Q&A** (Session 3.6): `POST /api/v1/papers/{id}/questions` answers a question from that paper's own passages (RAG): retrieval within the paper, its abstract and conclusion as anchors, numbered and located passages, a grounding prompt, one LLM request, and citation checks; it says when the paper doesn't contain the answer (§4.13, §6.12). **Citations and evidence attribution** (Session 3.7): each answer is split into claims, each tied to the passages *it* cites, with unsupported statements and numbers or quotations missing from their cited passage flagged (§6.13); the Reader's panel has an **Ask** tab where answers show citation markers that open the cited PDF page, and the cited passages' real text (§5.9). **Structured paper analysis** (Session 3.8, the first piece of **Research Intelligence**): `POST /api/v1/papers/{id}/analysis` extracts ten aspects (problem, contributions, objectives, methodology, models and techniques, datasets, metrics, findings, limitations, future directions) in one structured-output LLM request validated with Pydantic, each item stated / inferred / unsupported with its cited passages, stored in `paper_analyses` with a passage snapshot (§4.14, §6.14); `/intelligence/:paperId` shows it with an evidence ledger and evidence that opens the Reader at the cited page (§5.10). **Multi-paper comparison** (Session 3.9): `POST /api/v1/comparisons` compares 2–5 analyzed papers on eight dimensions (objectives, methodology, models and architectures, datasets, metrics, results, limitations, contributions) from their stored analyses, in one structured LLM request; each similarity, difference or conflict must cite passages of every paper it involves, a paper whose analysis found nothing for a dimension is never compared on it, and failing statements are kept apart; stored in `paper_comparisons` (§4.15, §6.15). `/intelligence` selects papers to compare; `/intelligence/compare/:id` shows each dimension's statements with the papers' passages side by side, and each paper's analysis items in a matrix (§5.11). **Research Discovery** (Session 4.1, the first Phase 4 session): `GET /api/v1/discovery/search` searches **OpenAlex** or **arXiv** by topic, title, author or keywords, with sort, paging (the first 1000 results), a short cache and rate-limit handling, and marks results already in the Library by DOI, arXiv id or OpenAlex id; `POST /api/v1/discovery/papers` saves one to the Library from the server's own copy of the record, with its PDF only when asked (a guarded download, then the upload pipeline) (§4.16, §6.16); `/discovery` is the search page (§5.12). No conversation memory, research-gap detection, passage highlighting on the page, OCR, LLM metadata extraction or multi-paper answers yet. Everything marked *planned* or **Open decision** is not built.
 
 ---
 
@@ -70,12 +70,13 @@ axiom/
 │   │   ├── api/router.py           # api_router: mounts every route module under /api/v1
 │   │   ├── api/deps.py             # Shared dependency aliases: DbSession, SettingsDep, CurrentUser, StorageDep, SessionScopeDep
 │   │   ├── api/dev_identity.py     # DEVELOPMENT-ONLY acting user (not authentication; 501 in production)
-│   │   ├── api/errors.py           # Domain errors → HTTP (404, 409, 413, 415, 422, 503)
+│   │   ├── api/errors.py           # Domain errors → HTTP (404, 409, 413, 415, 422, 503; LLM and source errors by code)
 │   │   ├── api/routes/health.py    # GET /api/v1/health, /health/db, /health/llm
 │   │   ├── api/routes/workspaces.py # Workspace CRUD (§4.4)
 │   │   ├── api/routes/papers.py    # PDF upload + paper metadata + controlled file retrieval (§4.5)
 │   │   ├── api/routes/search.py    # POST /api/v1/search: semantic retrieval (§4.11)
-│   │   ├── schemas/{common,health,workspaces,papers,search,paper_qa,paper_analysis,paper_comparison}.py  # Pydantic request/response models (the API contract)
+│   │   ├── api/routes/discovery.py # GET /discovery/search, POST /discovery/papers: external sources (§4.16)
+│   │   ├── schemas/{common,health,workspaces,papers,search,paper_qa,paper_analysis,paper_comparison,discovery}.py  # Pydantic request/response models (the API contract)
 │   │   ├── services/health.py      # Logic (database status); knows nothing about HTTP
 │   │   ├── services/{users,workspaces,papers}.py  # Domain logic + queries, scoped by owner
 │   │   ├── services/pdf_extraction.py  # Pure PyMuPDF parsing: page text + detected metadata (§6.7)
@@ -89,7 +90,11 @@ axiom/
 │   │   ├── services/citations.py   # Evidence attribution: answer → claims → their citations + evidence checks (§6.13)
 │   │   ├── services/paper_analysis.py  # Structured analysis: per-aspect retrieval → one JSON-schema LLM call → Pydantic → evidence (§6.14)
 │   │   ├── services/paper_comparison.py  # Comparison of stored analyses: one JSON-schema LLM call → statements checked per paper (§6.15)
-│   │   ├── services/errors.py      # Domain errors (NotFound, Conflict, InvalidFile, UnsupportedFileType, FileTooLarge, Storage, ModelUnavailable, LLM)
+│   │   ├── services/discovery.py   # Research discovery: sources interface, cache + single flight, Library matches, saving (§6.16)
+│   │   ├── services/{openalex,arxiv}.py  # The two sources' clients: query building, parsing, limits (§6.16)
+│   │   ├── services/pdf_download.py  # The guarded download of a source's PDF link (SSRF checks, size, signature; §6.16)
+│   │   ├── services/identifiers.py # DOI / arXiv / OpenAlex id normalization, one form everywhere (§6.16)
+│   │   ├── services/errors.py      # Domain errors (NotFound, Conflict, InvalidFile, UnsupportedFileType, FileTooLarge, Storage, ModelUnavailable, LLM, Source)
 │   │   ├── storage/local.py        # LocalFileStorage: private files under STORAGE_DIR (§6.6)
 │   │   ├── models/__init__.py      # Imports every model so Base.metadata (and Alembic) sees it
 │   │   ├── models/mixins.py        # UUIDv7 primary key, created_at/updated_at
@@ -424,6 +429,23 @@ There is deliberately **no public "send a prompt" endpoint**: without authentica
 - `stale`: `analysis_changed` (a paper was analyzed again) / `paper_removed` / `comparator_changed`, or null.
 - One request, ≈ 3–8 s measured (9–13k tokens in, 0.4–1.3k out).
 
+### 4.16 Research discovery (Session 4.1)
+
+| Method & path | Success | Errors |
+|---|---|---|
+| `GET /api/v1/discovery/search?source=&q=&mode=&sort=&page=&per_page=` | 200 one page of results | 422 (empty or punctuation-only `q`, > 300 characters, unknown source or mode, `most_cited` on arXiv, `per_page` > 50, past the first 1000 results), 429 + `Retry-After` (`rate_limited`, `quota_exhausted`), 502 `bad_response`, 503 `unavailable`, 504 `timeout` |
+| `POST /api/v1/discovery/papers` `{source, source_id, include_pdf, workspace_id?}` | 201 `{paper, pdf_status, pdf_detail}`, `Location` → the paper | 404 (no such record at the source, unknown workspace), 409 (already in the Library: same DOI, arXiv id, OpenAlex id, or the same PDF), 422, 429 / 502 / 503 / 504 |
+
+- **Search parameters:** `source` `openalex` (default) | `arxiv`; `mode` `topic` (default) | `title` | `author` | `keywords`; `sort` `relevance` (default) | `newest` | `most_cited` (OpenAlex only); `page` from 1; `per_page` 1–50 (default 20). Validated by `DiscoverySearchParams` before any request leaves the server.
+- **Search body:** `{source, mode, query, sort, page, per_page, total, reachable, has_more, skipped, cached, results}`.
+  - `total`: what the source says matches; `reachable`: how many of them paging can reach (≤ 1000).
+  - `skipped`: records on the page without a title (not shown); `cached`: served from the server's cache, no request to the source.
+  - Each result: `{source, source_id, title, authors, authors_truncated, abstract, publication_date, publication_year, venue, doi, arxiv_id, openalex_id, url, pdf_url, open_access, cited_by_count, kind, library_paper_id}`. Any field may be null: the source didn't give it.
+- **Saving** sends only ids. The server takes the record from its cache (the search that showed it) or looks it up by id; title, authors and URLs from a client are never used (an extra `title` in the body is ignored).
+- `pdf_status`: `saved` (downloaded, extraction and embeddings queued as for an upload), `not_requested`, `not_available` (the source lists no PDF), `failed` (`pdf_detail` says why, e.g. "the PDF's server refused access"). A PDF that fails never fails the save.
+- Error bodies are `{detail, code}`, like the LLM's (`api/errors.source_error_response`).
+- Measured: OpenAlex searches 1.3–3.6 s, a repeat 0.25 s (cached); arXiv 0.6–3.6 s (including its 3 s spacing); saving with an arXiv PDF ≈ 1 s, with an ACL Anthology PDF ≈ 8 s.
+
 ## 5. Frontend architecture
 
 ### 5.1 Folders and their rules
@@ -655,6 +677,40 @@ The Reader opens a paper from the Library: the same `papers` record and the same
 - generate via a replayed POST: generating status, the papers posted in order, toast;
 - delete; light theme; no overflow at 390px on the index and the comparison (evidence chips wrap).
 
+### 5.12 Research Discovery (Session 4.1)
+
+```
+/discovery?source=&mode=&q=&sort=&page=   DiscoveryPage (document archetype, wide)
+  SearchComposer   Source (OpenAlex | arXiv) and Search in (Topic | Title | Author | Keywords): native radio groups
+                   drawn as segmented controls; the text; "Search <source>"; one line on what the source holds
+                   Runs only on Search / Enter, never while typing (budgets, arXiv's spacing). Keyed by the URL's
+                   search, so Back restores the text
+  BeforeSearch     EmptyState: what searching does, that nothing is filled in, that PDFs download only on request
+  Results          "1–20 of 285,980 in OpenAlex" (+ ", from a search moments ago" when cached) · Sort (the source's own)
+    ResultRow      title → the paper's page (new tab) · authors ("and N more") · date · venue · citations · type
+                   identifiers (DOI, arXiv; OpenAlex when there's no DOI) · abstract (2 lines, Show the abstract)
+                   or "No abstract from OpenAlex" · actions:
+                     in the Library → "In your Library" + Open its record (/library/:id)
+                     else → Save with PDF (if a PDF is listed) + Save details only / Save to Library, and what's listed
+    Pager          Previous / Next; past the first 1000: "Refine the search to reach others"
+  failures         429: "The source is limiting requests" + the server's reason + Try again / Search <other> instead
+                   422: "This search can't be run"; others: ErrorNotice with retry
+```
+
+- `features/discovery/api.ts` mirrors `schemas/discovery.py`; the sources' descriptions, modes and sort labels live there. It declares the slice of a saved paper it needs (features don't import each other).
+- **Dates as the source gives them**, read as calendar dates (no time-zone shift). 1 January is shown as the year alone, with the source's value in a tooltip: OpenAlex uses `YYYY-01-01` when only the year is known (an EMNLP December paper showed as "January 1, 2023").
+- The Library and the Reader name a saved paper's source: `SOURCE_LABEL` gains "From OpenAlex's record" / "From arXiv's record"; the Library shows the OpenAlex id; extraction values not applied over a source's field say "the paper keeps its source's record"; the Reader's Details note says the details come from the source's record.
+
+**Verified** in headless Edge over CDP, 29 checks:
+- before a search: the explanation, Search disabled, no request; source and mode are radio groups;
+- typing sends nothing; the button names the source; Enter searches; the search is in the URL; at most two requests (React StrictMode in development; one reaches the source: single flight, §6.16);
+- a live arXiv title search: "1–20 of 71 in arXiv", the paper first, already saved → "In your Library" linking to its record; arXiv offers no "Most cited"; the abstract opens;
+- a replayed real OpenAlex page: 20 rows, "Save with PDF" where a PDF is listed, citations, missing abstracts said, "Most cited"; Next → page 2, "21–40"; a 1 January date shown as the year;
+- a real save (details only) marks the row and toasts "Saved to Library"; a replayed `failed` PDF toasts "Saved without the PDF" with the reason;
+- a replayed 429 offers the other source;
+- the saved paper's Library record: "From OpenAlex's record", the OpenAlex link, "No PDF attached";
+- light theme; no overflow at 390px (rows stack, actions below).
+
 ## 6. Database
 
 ### 6.1 Local PostgreSQL
@@ -724,7 +780,7 @@ users ──1:N──▶ workspaces ──┐
 |---|---|---|
 | `users` | `email` (≤320), `display_name` | `uq_users_email`; email must be lowercase; display name not blank |
 | `workspaces` | `owner_id → users`, `name` (≤200), `description` | `uq_workspaces_owner_id_name` (its index also serves "workspaces of user X"); name not blank |
-| `papers` | `owner_id → users`, `title`, `authors text[]` (default `{}`), `abstract`, `publication_year`, `venue`, `doi`, `arxiv_id`, `url` | `uq_papers_owner_id_doi`, `uq_papers_owner_id_arxiv_id` (NULLs never collide); title not blank; year 1000–2100 |
+| `papers` | `owner_id → users`, `title`, `authors text[]` (default `{}`), `abstract`, `publication_year`, `venue`, `doi`, `arxiv_id`, `url`; `openalex_id` (≤20, Session 4.1) | `uq_papers_owner_id_doi`, `uq_papers_owner_id_arxiv_id`, `uq_papers_owner_id_openalex_id` (Session 4.1, migration `d02e7e71f34f`; NULLs never collide); title not blank; year 1000–2100 |
 | `paper_files` | `paper_id → papers` (unique: one PDF per paper), `owner_id → users`, `storage_key` (unique, ≤255), `original_filename`, `content_type`, `size_bytes bigint`, `sha256` | `uq_paper_files_owner_id_sha256` (duplicate detection); size > 0; sha256 is 64 hex chars. Migration `33b2681b31bb` |
 | `paper_files` (Session 2.5 columns) | `processing_status` (default `uploaded`), `processing_error_code`, `processing_error`, `processing_attempts` (the lease), `processing_started_at`, `processed_at`, `page_count`, `extracted_metadata jsonb` | status is one of four values; `(status = 'failed') = (error_code IS NOT NULL)`. Migration `3dc5059d878e` (the two checks were added by hand: autogenerate doesn't detect checks on existing tables) |
 | `paper_pages` | composite PK `(paper_file_id, page_number)`, `text` (`''` for an image-only page) | the PK makes duplicate pages impossible; `page_number >= 1`; cascades with the file |
@@ -1295,6 +1351,103 @@ POST /comparisons {paper_ids}
 - conflicts across more than the stored analyses (a targeted retrieval for a claim);
 - more than five papers.
 
+### 6.16 Research discovery (Session 4.1)
+
+```
+GET /discovery/search?source=openalex&mode=title&q=…
+ └─ DiscoverySearchParams (422 before any request) → services/discovery.search
+     1. Discovery.search: cache hit (10 min)? → that page
+        else single flight: an identical search already running → wait for it, share its answer
+        else the source: OpenAlexClient / ArxivClient .search(SearchQuery) → SearchPage of DiscoveredPaper
+     2. library_matches: ONE query, the page's DOIs, arXiv ids and OpenAlex ids against the user's papers
+
+POST /discovery/papers {source, source_id, include_pdf}
+ └─ services/discovery.save_paper
+     1. the record: the cache (the search that showed it) or source.get(id); never the client's data
+     2. already in the Library (any identifier) → 409, before downloading anything
+     3. library_fields: the record cut to the Library's limits; only fields the source gave
+     4. include_pdf and a pdf_url → pdf_download.download_pdf (guarded) → papers.upload_pdf(metadata=…, metadata_source=…)
+          → the route queues extraction + embeddings, as for an upload
+        no PDF / download refused / not a PDF → papers.create_paper (metadata only) + pdf_status, pdf_detail
+     5. the unique constraints on (owner_id, doi / arxiv_id / openalex_id) decide a race → 409
+```
+
+**The two sources** (chosen in this session; both free, both open data):
+
+| | OpenAlex | arXiv |
+|---|---|---|
+| Holds | ~480M works, every field: journals, conferences, books, preprints | preprints: physics, maths, CS, statistics, related fields |
+| Identifiers | OpenAlex work id, DOI; a preprint's arXiv id (from arXiv's DOI `10.48550/arXiv.<id>`, `ids` or its locations) | arXiv id; the published version's DOI when the authors gave one |
+| Abstract | an inverted index (`{"word": [positions]}`), rebuilt; **missing for many publishers** (licensing) | always |
+| PDF | `best_oa_location.pdf_url` when a free copy is known, else arXiv's for a preprint; often none, sometimes a page that isn't a PDF | always, `https://arxiv.org/pdf/<id>` |
+| Extras | venue, citation count, type, open-access flag | categories (not used), journal reference (as venue) |
+| Sort | relevance, publication date, citations | relevance, submission date |
+| Format | JSON | Atom XML (stdlib ElementTree; expat refuses entity bombs, fetches no external entities) |
+| Limits | a usage-based daily budget: no key, $0.10 shared by everyone on the IP (a search costs $0.001, ~100); a free key, $1 of its own. Lookups by id are free. 429 when over, `X-RateLimit-Reset` in seconds (midnight UTC) | one request every 3 s on one connection (terms of use); 429 / 503 "Rate exceeded" when busy |
+
+OpenAlex is the default (breadth, DOIs, venues); arXiv is for recent preprints and guaranteed PDFs. Both sit behind `ResearchSource` (`search`, `get`, `sorts`), the way `LLMClient` hides Gemini: `services/discovery.py` never sees a URL or a response format, and tests use `FakeSource`.
+
+**Mode → query:**
+
+| Mode | OpenAlex | arXiv |
+|---|---|---|
+| topic | `search=<text>` (title, abstract, full text) | `all:w AND …` |
+| title | `filter=title.search:<text>`, `sort=relevance_score:desc` | `ti:"<words>" OR (ti:w AND …)` |
+| author | `filter=raw_author_name.search:<text>` | `au:w AND …` |
+| keywords | `filter=title_and_abstract.search:<text>` | `(ti:w OR abs:w) AND …` |
+
+- A user's text never becomes query syntax. OpenAlex: `,` and `|` (filter separators) become spaces. arXiv: only letters, digits and `. - '` survive (no quotes, parentheses, field prefixes or operators).
+- **Measured on arXiv:** requiring a common word in a title matches nothing (`ti:attention AND ti:is AND ti:need` → 0; Lucene doesn't index stopwords there), so common words are dropped from required words. The exact phrase is added for titles, and ranks the paper first (`ti:"attention is all you need"` → "Attention Is All You Need" first of 71).
+
+**Normalization** (`services/identifiers.py`): DOI lowercase without `https://doi.org/` or `doi:`; arXiv id without prefix, URL, `.pdf` or version; OpenAlex `W…`. The Library's unique constraints only catch duplicates if every writer stores the same form: user edits (`PaperUpdate`, which keeps its own copy because schemas import nothing from `app`; a test checks both agree), extraction and discovery. The same paper from arXiv, from OpenAlex, or uploaded with its arXiv id detected is one paper (verified live: the OpenAlex record of the saved arXiv paper was marked "In your Library", and saving it was refused).
+
+**Provenance.** Saved fields are recorded as `openalex` / `arxiv` in `metadata_sources`. They aren't in extraction's `AUTOMATIC_SOURCES`, so a PDF's heuristics never replace them; extraction still fills fields the record left empty. Verified live: arXiv's title, authors and abstract kept after extracting its 15-page PDF.
+
+**The cache and single flight.** `TTLCache` (in memory, per process, `DISCOVERY_CACHE_SECONDS`, 500 entries) holds pages and every record they returned, so saving a result needs no lookup. Failures aren't cached. Identical searches arriving together wait for the first (found live: React StrictMode's doubled effect sent two identical requests, which would have cost two OpenAlex searches).
+
+**Rate limits.** OpenAlex: a short 429 (≤ 2 s) or a 5xx / timeout is retried once; a spent daily budget (`X-RateLimit-Remaining-USD` ≤ 0) is `quota_exhausted` with the reset time, never retried. arXiv: a process-wide lock spaces requests 3 s apart (a request waits its turn); its "Rate exceeded" is `rate_limited` with 3 s. Keys are never echoed: a 403 says to check `OPENALEX_API_KEY`.
+
+**The PDF download** (`services/pdf_download.py`) is the only place Axiom fetches a URL from outside data, so it's guarded against server-side request forgery:
+- only http/https on the default ports, no `user:password@`;
+- every address the host resolves to must be public (`ipaddress.is_global`: no loopback, private, link-local such as 169.254.169.254, carrier-grade NAT, reserved), checked again on every redirect (at most 5, followed by hand);
+- 200 only; an HTML page or a declared size over the limit is refused before reading; the body is counted while streaming and must start with `%PDF-` (a web page served as `application/pdf` stops at its first bytes);
+- then `papers.upload_pdf` checks the bytes again, like any upload.
+- **Residual risk (deferred):** DNS rebinding. The name is resolved for the check and again by the HTTP client; a hostile DNS server could answer differently the second time. Closing it needs connecting to the checked address directly.
+
+**Live verification** (9 OpenAlex searches, ≈ $0.009 of the shared $0.10 daily budget, plus free lookups by id; about 17 arXiv requests, 3 s apart):
+
+| What | Result |
+|---|---|
+| OpenAlex topic "retrieval augmented generation" | 285,980 works, reachable 1000; 19/20 with abstracts, 20 PDF links (ACL Anthology, arXiv, NeurIPS, ACM) |
+| OpenAlex title "attention is all you need" | the paper first, arXiv id from arXiv's DOI; the same search again: cached, 0.25 s |
+| OpenAlex author "geoffrey hinton", most cited | "Deep learning" (Nature), AlexNet, t-SNE… 409 works; 2 of the first 20 without an abstract |
+| OpenAlex keywords "coral reef bleaching", newest | 6,882 works; 6 of 20 without an abstract. The newest is dated **2027-09-11**: OpenAlex's data, shown as given |
+| arXiv title "attention is all you need" | first **0 results** (stopwords required); after the fix, 71 with the paper first |
+| arXiv author "vaswani", newest; keywords "diffusion protein design" | 166 and 339 results, every abstract present, PDFs always |
+| Save arXiv 1706.03762 with PDF | 2.2 MB in ≈ 1 s; extraction (15 pages) and embeddings completed; arXiv's fields kept |
+| Save "Active Retrieval Augmented Generation" with PDF | from ACL Anthology, 24 pages, completed |
+| Save Nature "Deep learning" with PDF | from HAL; OpenAlex gives no abstract and extraction found none: it stays empty |
+| Save AlexNet (ACM `ft_gateway` link) with PDF | refused by ACM → saved without it: "the PDF's server refused access (it may need a subscription or a browser)" |
+| Save t-SNE with PDF | no PDF listed → `not_available`, saved as a record |
+| The OpenAlex record of the saved arXiv paper | marked "In your Library" through its arXiv id; saving it again → 409 |
+
+**Tests** (136 new; 585 pass in all):
+- `test_identifiers.py` (26): DOI, arXiv and OpenAlex forms; a user's edit is stored exactly like a discovered id.
+- `test_openalex.py` (20): a real-shaped work kept as given (abstract rebuilt, arXiv id from the DOI, raw names, arXiv PDF fallback); missing metadata stays missing; unsafe links dropped; each mode and sort → its request; filter text can't add filters; the key only when set; titleless records counted; budget vs rate limit; one retry; unusable answers never echo the key; lookups.
+- `test_arxiv.py` (20): an entry → a record (versions dropped, whitespace collapsed, DOI and journal reference); query building (stopwords, phrase, injection, Unicode); paging and sort; the 3 s spacing; error entries; rate limits; an entity-expansion bomb refused; lookups.
+- `test_pdf_download.py` (31): unsafe links refused before any request (schemes, credentials, ports, loopback, private, metadata service, CGNAT, mixed answers, unresolvable); real local literals; redirects checked each time, a redirect into the network refused, loops end; web pages, empty, too large (declared and streamed), 403/404/500, timeouts; a non-PDF stops at its first bytes.
+- `test_discovery.py` (16): cache, expiry, eviction, failures not cached, single flight; Library matches by any identifier and only the user's; sorts a source lacks; saving keeps only what the source gave (and drops an impossible year); long values cut; never saved twice (across sources, before downloading); the constraint decides a race; a PDF through the upload path with the source's fields surviving extraction; three ways without a usable PDF, nothing left in storage; an unknown workspace before downloading.
+- `test_discovery_api.py` (23): the search contract and the cache; ten validation cases with no source call; five source failures with status, `{detail, code}` and `Retry-After`; save details only, the Library match on the next search, 409; save with the PDF runs extraction and embeddings; save validation (a client's title ignored); unknown workspace.
+- Mutation checks: 13 (no address check, no redirect check, no early signature check, no duplicate pre-check, wrong provenance, impossible years kept, filter text unescaped, budget treated as rate limit, no arXiv spacing, raw query text, stopwords required, DOI case kept, a non-PDF failing the save); each fails a test. The early-signature one first survived: a test was added.
+
+**Deferred:**
+- attaching a PDF to a paper saved without one (upload creates a new paper today);
+- choosing a workspace when saving (the API takes `workspace_id`; the page doesn't offer it yet);
+- more sources (Semantic Scholar, Crossref, PubMed, DBLP) behind the same interface;
+- semantic search across sources, recommendations from the Library, following topics, authors and venues (the module's other capabilities, PRODUCT_OVERVIEW);
+- DNS-rebinding-proof downloads (connect to the checked address);
+- a persistent cache shared between processes.
+
 ## 7. Security baseline (applies from the first line of code)
 
 - Secrets are never committed; they live in `.env` files (git-ignored), with a committed `.env.example`.
@@ -1309,6 +1462,7 @@ POST /comparisons {paper_ids}
 - PDF parsing (Session 2.5) uses MuPDF on untrusted bytes: PDF parser forced, page cap, no rendering or JavaScript, failures recorded with safe messages. It runs in the API process; isolating it in a worker process with a time limit is deferred (§6.7).
 - Request bodies are capped app-wide at 1 MiB (`max_body_size` in `main.py`); routes that need more set their own limit.
 - The LLM API key (`GEMINI_API_KEY`) is a `SecretStr` read only by the backend; it's sent in a header (never a URL), never logged, never returned by any endpoint. Frontend code never calls the LLM provider directly. Text from documents passed as LLM context is data: callers wrap it in delimited blocks and tell the model not to follow instructions inside it (prompt injection; paper Q&A does, §6.12, tested once live). Q&A answers are generated text, never HTML: a client must render them as text/markdown, never as raw HTML. The Reader renders claims as React text nodes, with only `**bold**` turned into `<strong>` (§6.13).
+- External research sources (Session 4.1, §6.16): saving takes only ids from the client and re-reads the record itself; a source's PDF link is downloaded through an SSRF guard (public addresses only, checked on every redirect, size and signature checks), then the upload checks again; source XML is parsed by expat (no external entities, entity bombs refused); a user's text never becomes query syntax; `OPENALEX_API_KEY` is a `SecretStr`, sent only to OpenAlex, never logged or echoed. DNS rebinding remains (deferred).
 - Experiment Lab code execution must be **sandboxed** (designed when that module is built).
 
 ## 8. Open decisions
@@ -1330,5 +1484,5 @@ These are intentionally **not** decided yet. Each will be decided, with its trad
 | Reader: clickable links and citations inside PDFs (pdf.js `AnnotationLayer` + a link service), find in the document, thumbnails / outline, password-protected PDFs | Reader, later sessions. *PDF parsing (PyMuPDF, §6.7) and rendering (PDF.js core API, §5.9) are decided* |
 | Graph storage and query approach (Postgres tables vs. a graph extension) | Research Graph |
 | Sandboxed code-execution environment (affected by Docker being unavailable) | Experiment Lab |
-| Scholarly data sources and their API terms | Discovery |
+| More scholarly sources (Semantic Scholar needs a key for reasonable limits; Crossref, PubMed); a persistent, shared discovery cache; DNS-rebinding-proof PDF downloads | When discovery needs more coverage or runs in several processes. *Decided: OpenAlex + arXiv (Session 4.1, §6.16)* |
 | Deployment target and production database | Later phase (requires approval) |

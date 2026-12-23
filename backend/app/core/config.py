@@ -98,6 +98,17 @@ class Settings(BaseSettings):
     # characters each): 60k ≈ 15k tokens is enough for five papers.
     comparison_max_context_chars: int = Field(default=60_000, ge=10_000, le=150_000)
 
+    # Research discovery (docs/ARCHITECTURE.md §6.16): OpenAlex and arXiv, both free.
+    # OpenAlex works without a key on a small daily budget shared by everyone on this IP
+    # (≈ 100 searches); a free key from openalex.org/settings/api gives its own, 10× larger.
+    # The key is a secret like the Gemini one: backend/.env only, sent in a query parameter
+    # to OpenAlex (its documented way), never logged or returned.
+    openalex_api_key: SecretStr | None = None
+    discovery_timeout_seconds: float = Field(default=20.0, gt=0, le=120)
+    # Search results are cached in memory this long: paging back, or the same search
+    # again, costs neither OpenAlex budget nor arXiv's 3-second spacing.
+    discovery_cache_seconds: int = Field(default=600, ge=0, le=86_400)
+
     @field_validator("storage_dir")
     @classmethod
     def resolve_storage_dir(cls, value: Path) -> Path:

@@ -6,8 +6,10 @@ import { apiRequest, apiUpload, apiUrl, type UploadProgress } from '@/lib/api-cl
 export type ProcessingStatus = 'uploaded' | 'processing' | 'completed' | 'failed'
 export type Confidence = 'high' | 'medium' | 'low'
 export type DetectionSource = 'pdf_metadata' | 'pdf_layout' | 'pdf_text'
+/** A research source a paper was saved from (Research Discovery). */
+export type RecordSource = 'openalex' | 'arxiv'
 /** Where a paper field's current value came from (papers.metadata_sources). */
-export type FieldSource = 'user' | 'filename' | DetectionSource
+export type FieldSource = 'user' | 'filename' | DetectionSource | RecordSource
 
 /** A value the extractor found. Detection is evidence, not fact: show its confidence. */
 export type DetectedValue = {
@@ -56,6 +58,8 @@ export type Paper = {
   venue: string | null
   doi: string | null
   arxiv_id: string | null
+  /** OpenAlex's work id (W…), for papers saved from Research Discovery. */
+  openalex_id: string | null
   url: string | null
   file: PaperFile | null
   workspace_ids: string[]

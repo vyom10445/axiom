@@ -270,3 +270,22 @@ New dependencies are added only with a stated reason, recorded here.
 - The comparison reuses the structured-output request (`response_schema`), Pydantic validation and the schema conversion of Session 3.8 (`plain_schema`, now shared).
 - It's one more table pair (`paper_comparisons`, `paper_comparison_papers`; Alembic `8f07f119a8b4`).
 - Frontend: a native checkbox (no new primitive).
+
+## Session 4.1: External research discovery
+
+**No new dependencies.** Two external services, both free and open data:
+
+| Service | Used for | Terms and limits | Key |
+|---|---|---|---|
+| **OpenAlex** API (`api.openalex.org`) | Search across ~480M works (every field); lookup by id | Usage-based daily budget: $0.10 shared per IP without a key (≈ 100 searches), $1 with a free key; lookups by id free; data CC0 | Optional `OPENALEX_API_KEY` (free, `openalex.org/settings/api`), backend only |
+| **arXiv** API (`export.arxiv.org/api/query`) | Search of preprints; lookup by id; PDFs from `arxiv.org/pdf` | One request every 3 s on one connection (enforced in `services/arxiv.py`); metadata CC0 | none |
+
+- HTTP: `httpx2`, already the LLM's client (pooled connections, timeouts, `MockTransport` for offline tests).
+- arXiv's Atom XML: the standard library's `xml.etree.ElementTree`. `defusedxml` isn't needed: Python 3.14's bundled expat refuses entity-expansion bombs and ElementTree never fetches external entities (tested with a "billion laughs" document).
+- Address checks for downloads: the standard library's `ipaddress` and `socket.getaddrinfo`.
+- Considered and not used:
+  - `pyalex`, the `arxiv` package: thin wrappers over the same requests. They would hide the request and error handling this session is about, and add a dependency each.
+  - Semantic Scholar: good, but its unauthenticated limits are shared and low, and a key needs an application.
+  - Google Scholar: no API, and its terms forbid scraping.
+  - Paid sources (Scopus, Web of Science, Dimensions): not without approval.
+- One column (`papers.openalex_id` with its unique constraint; Alembic `d02e7e71f34f`).

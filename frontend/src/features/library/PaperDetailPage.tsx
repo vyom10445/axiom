@@ -183,6 +183,11 @@ function PaperDetail({ paper, workspaces, onChange }: { paper: Paper; workspaces
               <ExternalId href={`https://arxiv.org/abs/${paper.arxiv_id}`} label={paper.arxiv_id} provenance={provenanceOf(paper, 'arxiv_id')} />
             </Fact>
           )}
+          {paper.openalex_id && (
+            <Fact term="OpenAlex">
+              <ExternalId href={`https://openalex.org/${paper.openalex_id}`} label={paper.openalex_id} provenance={null} />
+            </Fact>
+          )}
           {paper.publication_year && <Fact term="Year">{paper.publication_year}</Fact>}
           {paper.venue && <Fact term="Venue">{paper.venue}</Fact>}
           {paper.url && (

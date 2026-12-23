@@ -11,6 +11,8 @@ background tasks use; tests swap it so background work joins the test transactio
 `EmbedderDep` is the process-wide embedding model (loaded on first use); tests swap
 it for a fast, deterministic fake. `LLMDep` is the process-wide language-model client
 (services/llm.py); tests swap it for a fake that never calls the network.
+`DiscoveryDep` is the process-wide set of research sources (OpenAlex, arXiv) and their
+cache (services/discovery.py); tests swap it for sources with a mock transport.
 """
 
 from collections.abc import Callable
@@ -26,8 +28,11 @@ from app.api.dev_identity import get_current_user
 from app.core.config import Settings, get_settings
 from app.db.session import get_db, session_scope
 from app.models import User
+from app.services.arxiv import ArxivClient
+from app.services.discovery import Discovery, TTLCache
 from app.services.embeddings import Embedder, SentenceTransformerEmbedder
 from app.services.llm import GeminiClient, LLMClient
+from app.services.openalex import OpenAlexClient
 from app.storage import LocalFileStorage
 
 DbSession = Annotated[Session, Depends(get_db)]
@@ -95,3 +100,21 @@ def get_llm(settings: SettingsDep) -> LLMClient:
 
 
 LLMDep = Annotated[LLMClient, Depends(get_llm)]
+
+
+@cache  # one per process: the HTTP connections, arXiv's request spacing and the cache are shared
+def _discovery(openalex_api_key: SecretStr | None, timeout_seconds: float, cache_seconds: int) -> Discovery:
+    return Discovery(
+        sources={
+            "openalex": OpenAlexClient(api_key=openalex_api_key, timeout_seconds=timeout_seconds),
+            "arxiv": ArxivClient(timeout_seconds=timeout_seconds),
+        },
+        cache=TTLCache(cache_seconds),
+    )
+
+
+def get_discovery(settings: SettingsDep) -> Discovery:
+    return _discovery(settings.openalex_api_key, settings.discovery_timeout_seconds, settings.discovery_cache_seconds)
+
+
+DiscoveryDep = Annotated[Discovery, Depends(get_discovery)]

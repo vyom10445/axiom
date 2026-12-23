@@ -98,10 +98,13 @@ const DETECTABLE = ['title', 'authors', 'abstract', 'doi', 'arxiv_id'] as const
  * Shown in the panel's Details tab; questions are the Ask tab (AskPanel).
  */
 export function PaperDetails({ paper, pageCount, recordHref }: { paper: ReaderPaper; pageCount: number | null; recordHref: string }) {
-  const detected = DETECTABLE.some((field) => {
+  const filledBy = (field: (typeof DETECTABLE)[number]) => {
     const source = paper.metadata_sources[field]
-    return source !== undefined && source !== 'user' && (field === 'authors' ? paper.authors.length > 0 : paper[field] !== null)
-  })
+    const present = field === 'authors' ? paper.authors.length > 0 : paper[field] !== null
+    return present ? source : undefined
+  }
+  const detected = DETECTABLE.some((field) => ['filename', 'pdf_metadata', 'pdf_layout', 'pdf_text'].includes(filledBy(field) ?? ''))
+  const record = DETECTABLE.map(filledBy).find((source) => source === 'openalex' || source === 'arxiv')
 
   return (
     <div className="grid gap-6 p-5">
@@ -133,6 +136,11 @@ export function PaperDetails({ paper, pageCount, recordHref }: { paper: ReaderPa
       {detected && (
         <p className="m-0 type-meta text-subtle-foreground">
           Some details were filled in automatically, from the PDF or its file name. Check them against the paper, and correct them on its record.
+        </p>
+      )}
+      {record && (
+        <p className="m-0 type-meta text-subtle-foreground">
+          Details come from {record === 'openalex' ? 'OpenAlex' : 'arXiv'}'s record of this paper, saved from Research Discovery. Correct them on its record if the PDF says otherwise.
         </p>
       )}
 

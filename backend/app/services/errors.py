@@ -49,6 +49,24 @@ class ModelUnavailableError(ServiceError):
     (e.g. the first download failed). Temporary: retrying later may work."""
 
 
+class SourceError(ServiceError):
+    """An external research source (OpenAlex, arXiv) couldn't answer usefully
+    (services/openalex.py, services/arxiv.py).
+
+    `code` decides the HTTP status (app/api/errors.py):
+        rate_limited, quota_exhausted   the source's limits (429, with retry_after)
+        unavailable                     the source is down or refused us (503)
+        timeout                         it didn't answer in time (504)
+        bad_response                    it answered, but not in a form we can read (502)
+    The message is safe to show: never a key, never the source's raw body.
+    """
+
+    def __init__(self, code: str, message: str, *, retry_after: float | None = None) -> None:
+        super().__init__(message)
+        self.code = code
+        self.retry_after = retry_after
+
+
 class LLMError(ServiceError):
     """The language model couldn't produce a usable response (services/llm.py).
 

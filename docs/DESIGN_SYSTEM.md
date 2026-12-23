@@ -324,3 +324,32 @@ Sentence case. Plain verbs that say what happens ("Upload a paper", not "Submit"
   - a dimension with no supported statement shows a dashed `CircleDashed` line written by code, never the model's note: "Only Paper C's analysis found limitations, so there's nothing to compare. Missing information isn't counted as a difference."
 - **Failed statements** sit behind a warning disclosure ("N comparisons failed the evidence checks…"), each with its reasons in words ("cites only Paper B; names Paper A without citing it.").
 - **Matrix:** "Each paper's analysis", one column per paper (`md:grid-cols-[repeat(var(--papers),…)]` with an inline `--papers`, never a class built from a string), with hairline gaps on a raised card; on phones the columns stack.
+
+### Research Discovery (Session 4.1)
+
+- **Layout:** document archetype, `wide`. The search panel and abstracts keep the reading width (`max-w-reading`); results get the page width, so each row's facts and actions sit side by side.
+- **The search panel** is the page's one bold element: a raised card holding two segmented controls and the field.
+  - Source: OpenAlex | arXiv. Search in: Topic | Title | Author | Keywords.
+  - Each segmented control is **native radios** (`sr-only`) inside labels, on a `bg-muted` track. The chosen option lifts onto the raised plane (`bg-card shadow-raised`, semibold). Keyboard focus shows the ring on the label (`has-[:focus-visible]`), and arrow keys move between options.
+  - A 40px field on the sheet plane inside the card; the primary button names the source ("Search arXiv").
+  - One `type-meta` line under it says what the source holds and what the mode searches.
+  - Searching happens only on submit: every external search spends a budget, so there's no search-as-you-type here (unlike the Library's local search).
+- **Results** reuse the Library catalogue's language: one raised panel, hairline dividers, a row per paper.
+  - **Title** (`type-subheading`) links to the paper's page in a new tab, with a small `ExternalLink` icon.
+  - **Authors:** "and N more"; "and more than N more" when the source cut the list.
+  - **Facts** in `type-meta`: date, venue, "Cited 2,216 times", type.
+  - **Identifiers** (DOI, arXiv) are links in the mono face, `break-all`.
+  - **Abstract:** two lines with "Show the abstract" (`aria-expanded`).
+  - **Actions** sit in a 176px column on the right from md, and below the text on phones.
+- **What's missing is said, never left blank:**
+  - "No abstract from OpenAlex.";
+  - "No authors given by arXiv";
+  - "No PDF listed by OpenAlex";
+  - under a listed PDF, "A free copy is listed; checked when saved" (arXiv: "Free PDF from arXiv");
+  - 1 January dates are shown as the year, because the source's `YYYY-01-01` usually means "year only".
+- **Saved papers:** a `success` badge "In your Library" (`LibraryBig`) and "Open its record". Saving toasts "Saved to Library", or "Saved with the PDF" with "Its text is being read now". A failed PDF toasts `warning` "Saved without the PDF", with the server's reason.
+- **Failures:**
+  - a rate limit or a spent budget is an `EmptyState` with a `Timer` icon in `text-warning`, the server's explanation, "Try again", and "Search <other source> instead";
+  - an impossible search (422) explains itself;
+  - anything else is an `ErrorNotice` with retry.
+- **Counts:** "1–20 of 285,980 in OpenAlex", plus ", from a search moments ago" when the server answered from its cache. Past the first 1000 results the pager says to refine the search.

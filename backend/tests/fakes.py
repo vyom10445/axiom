@@ -222,3 +222,46 @@ class FakeLLM:
             text=self.reply, model=self.model, finish_reason="MAX_TOKENS" if self.truncated else "STOP", truncated=self.truncated,
             input_tokens=len(prompt.split()), output_tokens=len(self.reply.split()), latency_ms=1,
         )  # fmt: skip
+
+
+class FakeSource:
+    """A research source (services/discovery.ResearchSource) that never calls the network.
+
+    Set `.records` (what search returns and get looks up), `.total`, or `.error` (a
+    SourceError to raise). `.searches` / `.lookups` record every call.
+    """
+
+    def __init__(self, name: str = "openalex", sorts: frozenset[str] = frozenset({"relevance", "newest", "most_cited"})) -> None:
+        self.name = name
+        self.sorts = sorts
+        self.records: list = []
+        self.total: int | None = None
+        self.skipped = 0
+        self.error: Exception | None = None
+        self.searches: list = []
+        self.lookups: list[str] = []
+
+    def search(self, query):
+        from app.services.discovery import SearchPage
+
+        self.searches.append(query)
+        if self.error is not None:
+            raise self.error
+        start = (query.page - 1) * query.per_page
+        page = self.records[start : start + query.per_page]
+        total = self.total if self.total is not None else len(self.records)
+        return SearchPage(results=tuple(page), total=total, skipped=self.skipped)
+
+    def get(self, source_id: str):
+        self.lookups.append(source_id)
+        if self.error is not None:
+            raise self.error
+        return next((r for r in self.records if r.source_id == source_id), None)
+
+
+def discovered(source: str = "openalex", source_id: str = "W100", title: str = "A discovered paper", **fields):
+    """A DiscoveredPaper with sensible ids for its source; override any field."""
+    from app.services.discovery import DiscoveredPaper
+
+    ids = {"openalex_id": source_id} if source == "openalex" else {"arxiv_id": source_id}
+    return DiscoveredPaper(source=source, source_id=source_id, title=title, **(ids | fields))

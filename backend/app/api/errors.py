@@ -13,6 +13,8 @@ service call, and the same error always produces the same status code:
     LLMError                  → by its code (STATUS_BY_LLM_CODE): 429 + Retry-After for
                                 rate limits and quota, 503 for setup or outages, 502 for
                                 unusable responses
+    SourceError               → by its code (STATUS_BY_SOURCE_CODE): 429 + Retry-After,
+                                503 down, 504 slow, 502 unreadable (OpenAlex, arXiv)
 
 Subclasses are listed before their base class: Starlette picks the handler by
 walking the exception's class hierarchy (MRO), so the most specific one wins anyway,
@@ -34,6 +36,7 @@ from app.services.errors import (
     ModelUnavailableError,
     NotFoundError,
     ServiceError,
+    SourceError,
     StorageError,
     UnsupportedFileTypeError,
 )
@@ -77,6 +80,27 @@ def llm_error_response(error: LLMError) -> JSONResponse:
     )
 
 
+# External research sources (services/openalex.py, services/arxiv.py).
+STATUS_BY_SOURCE_CODE: dict[str, int] = {
+    "rate_limited": status.HTTP_429_TOO_MANY_REQUESTS,
+    "quota_exhausted": status.HTTP_429_TOO_MANY_REQUESTS,
+    "unavailable": status.HTTP_503_SERVICE_UNAVAILABLE,
+    "timeout": status.HTTP_504_GATEWAY_TIMEOUT,
+    "bad_response": status.HTTP_502_BAD_GATEWAY,
+}
+
+
+def source_error_response(error: SourceError) -> JSONResponse:
+    headers = {}
+    if error.retry_after is not None:
+        headers["Retry-After"] = str(max(1, math.ceil(error.retry_after)))
+    return JSONResponse(
+        status_code=STATUS_BY_SOURCE_CODE.get(error.code, status.HTTP_502_BAD_GATEWAY),
+        content={"detail": error.message, "code": error.code},
+        headers=headers,
+    )
+
+
 def install_error_handlers(app: FastAPI) -> None:
     for error_class, status_code in STATUS_BY_ERROR.items():
 
@@ -93,3 +117,9 @@ def install_error_handlers(app: FastAPI) -> None:
         return llm_error_response(error)
 
     app.add_exception_handler(LLMError, handle_llm_error)
+
+    def handle_source_error(request: Request, error: Exception) -> JSONResponse:
+        assert isinstance(error, SourceError)
+        return source_error_response(error)
+
+    app.add_exception_handler(SourceError, handle_source_error)

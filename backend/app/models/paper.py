@@ -35,6 +35,9 @@ class Paper(UUIDPrimaryKeyMixin, TimestampMixin, Base):
         # Both indexes start with owner_id, so they also serve "all papers of user X".
         UniqueConstraint("owner_id", "doi", name="uq_papers_owner_id_doi"),
         UniqueConstraint("owner_id", "arxiv_id", name="uq_papers_owner_id_arxiv_id"),
+        # OpenAlex's work id (W2626778328), set when a paper is saved from Research
+        # Discovery: the identifier for works that have neither a DOI nor an arXiv id.
+        UniqueConstraint("owner_id", "openalex_id", name="uq_papers_owner_id_openalex_id"),
         CheckConstraint("btrim(title) <> ''", name="title_not_blank"),
         CheckConstraint("publication_year BETWEEN 1000 AND 2100", name="publication_year_range"),
     )
@@ -50,11 +53,13 @@ class Paper(UUIDPrimaryKeyMixin, TimestampMixin, Base):
     venue: Mapped[str | None] = mapped_column(String(300))  # journal or conference
     doi: Mapped[str | None] = mapped_column(String(255))
     arxiv_id: Mapped[str | None] = mapped_column(String(50))
+    openalex_id: Mapped[str | None] = mapped_column(String(20))
     url: Mapped[str | None] = mapped_column(String(2048))
     # Where each bibliographic field's value came from: "user", "filename" (derived at
-    # upload), or an extraction source ("pdf_metadata", "pdf_layout", "pdf_text").
-    # Extraction may only replace values it (or the filename) produced, never a
-    # user's. A field with no entry and a non-empty value is treated as the user's.
+    # upload), an extraction source ("pdf_metadata", "pdf_layout", "pdf_text"), or the
+    # research source it was saved from ("openalex", "arxiv"; services/discovery.py).
+    # Extraction may only replace values it (or the filename) produced, never a user's
+    # or a source record's. A field with no entry and a non-empty value is treated as the user's.
     metadata_sources: Mapped[dict[str, str]] = mapped_column(JSONB, server_default="{}")
 
     owner: Mapped["User"] = relationship(back_populates="papers")

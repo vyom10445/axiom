@@ -46,6 +46,7 @@ function unappliedValues(paper: Paper): Unapplied[] {
     let reason = 'Not applied'
     if (detected.confidence === 'low') reason = 'Not applied: too uncertain'
     else if (source === 'user') reason = 'Not applied: you entered your own'
+    else if (source === 'openalex' || source === 'arxiv') reason = "Not applied: the paper keeps its source's record"
     result.push({ field, detected, reason })
   }
   return result

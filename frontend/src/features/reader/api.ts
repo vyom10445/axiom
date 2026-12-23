@@ -7,8 +7,8 @@
 
 import { apiRequest, apiUrl } from '@/lib/api-client'
 
-/** Where a field's value came from (papers.metadata_sources): the user, or automatic detection. */
-type FieldSource = 'user' | 'filename' | 'pdf_metadata' | 'pdf_layout' | 'pdf_text'
+/** Where a field's value came from (papers.metadata_sources): the user, automatic detection, or a research source's record. */
+type FieldSource = 'user' | 'filename' | 'pdf_metadata' | 'pdf_layout' | 'pdf_text' | 'openalex' | 'arxiv'
 
 export type ReaderPaper = {
   id: string
