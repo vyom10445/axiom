@@ -1,6 +1,6 @@
 # Axiom — Architecture
 
-> **Status (Session 3.4):** the frontend, backend and database foundation are **built and verified**, and both apps are organized for the ten modules: a layered backend under `/api/v1`, and a routed frontend with the application shell, the dashboard and a page for every module (empty states until each module is built). The browser calls the API through CORS; the API connects to PostgreSQL 16 + pgvector through SQLAlchemy; Alembic manages the schema. The **first domain tables** exist (Session 2.1): `users`, `workspaces`, `papers` and the `workspace_papers` link (§6.4), and the first domain API: workspace CRUD under `/api/v1/workspaces` (§4.4), acting as a **development-only identity** because authentication doesn't exist yet. The **Research Workspace module is the first one built end to end** (Session 2.3): list, create, view, edit and delete in the browser (§5.6), and the dashboard's Workspaces slot shows real data. **PDF upload and private file storage** exist on the backend (Session 2.4): `POST /api/v1/papers/upload` validates and stores a PDF as a new Library paper (optionally linked to a workspace), and `GET /api/v1/papers/{id}/file` serves it back to its owner only (§4.5, §6.6). **Text extraction** (Session 2.5) runs in the background after each upload: PyMuPDF extracts page text and detects title, abstract, authors, DOI and arXiv id, each with a source and confidence, and processing status is tracked per file (`uploaded` → `processing` → `completed` | `failed`), with retry (§4.6, §6.7). The **Research Library interface** (Session 2.6) is the second module built end to end: upload PDFs with byte-level progress, watch each one's processing, browse the catalogue (newest first, filter by workspace) and open a paper's record, its detected metadata with provenance, its extraction state, its PDF and its extracted text (§4.7, §5.7). **Organization and search** (Session 2.7): metadata search, status filter and sort on the paper list, editing a paper's details (edited fields become the user's), adding existing papers to workspaces and removing them, and deleting papers with their extracted text and stored file (§4.8, §5.8). The **Intelligent Reader** (Session 3.1, the first Phase 3 session) opens a Library paper's stored PDF in place: PDF.js renders the pages (with selectable text) in a scrolling desk with page navigation, zoom and the paper's details in a side panel, using the same paper records and file endpoint (§5.9). **Document chunking** (Session 3.2) prepares the extracted text for retrieval: every completed extraction is split into overlapping, section-aware passages of a configurable token size, each stored in `paper_chunks` with its pages and character offsets, and served by `GET /api/v1/papers/{id}/chunks` (§4.9, §6.8). **Embeddings** (Session 3.3): after chunking, a second background task embeds every chunk with a local Sentence Transformers model (BAAI/bge-small-en-v1.5, 384 dimensions, CPU) and stores the vectors in `paper_chunks.embedding vector(384)` (pgvector), with status, retries and no duplicate work (§4.10, §6.9). **Semantic retrieval** (Session 3.4): `POST /api/v1/search` embeds a question with the same model and ranks the user's chunks by cosine similarity in one pgvector query, within one paper, selected papers, a workspace or the whole Library, with top-k, a calibrated relevance cut-off, and a list of the papers that couldn't be searched yet (§4.11, §6.10). No LLM-generated answers, OCR, LLM metadata extraction or AI assistant yet. Everything marked *planned* or **Open decision** is not built.
+> **Status (Session 3.5):** the frontend, backend and database foundation are **built and verified**, and both apps are organized for the ten modules: a layered backend under `/api/v1`, and a routed frontend with the application shell, the dashboard and a page for every module (empty states until each module is built). The browser calls the API through CORS; the API connects to PostgreSQL 16 + pgvector through SQLAlchemy; Alembic manages the schema. The **first domain tables** exist (Session 2.1): `users`, `workspaces`, `papers` and the `workspace_papers` link (§6.4), and the first domain API: workspace CRUD under `/api/v1/workspaces` (§4.4), acting as a **development-only identity** because authentication doesn't exist yet. The **Research Workspace module is the first one built end to end** (Session 2.3): list, create, view, edit and delete in the browser (§5.6), and the dashboard's Workspaces slot shows real data. **PDF upload and private file storage** exist on the backend (Session 2.4): `POST /api/v1/papers/upload` validates and stores a PDF as a new Library paper (optionally linked to a workspace), and `GET /api/v1/papers/{id}/file` serves it back to its owner only (§4.5, §6.6). **Text extraction** (Session 2.5) runs in the background after each upload: PyMuPDF extracts page text and detects title, abstract, authors, DOI and arXiv id, each with a source and confidence, and processing status is tracked per file (`uploaded` → `processing` → `completed` | `failed`), with retry (§4.6, §6.7). The **Research Library interface** (Session 2.6) is the second module built end to end: upload PDFs with byte-level progress, watch each one's processing, browse the catalogue (newest first, filter by workspace) and open a paper's record, its detected metadata with provenance, its extraction state, its PDF and its extracted text (§4.7, §5.7). **Organization and search** (Session 2.7): metadata search, status filter and sort on the paper list, editing a paper's details (edited fields become the user's), adding existing papers to workspaces and removing them, and deleting papers with their extracted text and stored file (§4.8, §5.8). The **Intelligent Reader** (Session 3.1, the first Phase 3 session) opens a Library paper's stored PDF in place: PDF.js renders the pages (with selectable text) in a scrolling desk with page navigation, zoom and the paper's details in a side panel, using the same paper records and file endpoint (§5.9). **Document chunking** (Session 3.2) prepares the extracted text for retrieval: every completed extraction is split into overlapping, section-aware passages of a configurable token size, each stored in `paper_chunks` with its pages and character offsets, and served by `GET /api/v1/papers/{id}/chunks` (§4.9, §6.8). **Embeddings** (Session 3.3): after chunking, a second background task embeds every chunk with a local Sentence Transformers model (BAAI/bge-small-en-v1.5, 384 dimensions, CPU) and stores the vectors in `paper_chunks.embedding vector(384)` (pgvector), with status, retries and no duplicate work (§4.10, §6.9). **Semantic retrieval** (Session 3.4): `POST /api/v1/search` embeds a question with the same model and ranks the user's chunks by cosine similarity in one pgvector query, within one paper, selected papers, a workspace or the whole Library, with top-k, a calibrated relevance cut-off, and a list of the papers that couldn't be searched yet (§4.11, §6.10). **LLM inference** (Session 3.5): a reusable, provider-isolated LLM service (`services/llm.py`) calls Google's Gemini API (free tier, `gemini-3.5-flash-lite` by default) with a system instruction, a prompt and context blocks, with retries, rate-limit and quota handling and typed errors; `GET /api/v1/health/llm` reports its configuration (§4.12, §6.11). Nothing calls it yet: no paper RAG, OCR, LLM metadata extraction or AI assistant yet. Everything marked *planned* or **Open decision** is not built.
 
 ---
 
@@ -71,7 +71,7 @@ axiom/
 │   │   ├── api/deps.py             # Shared dependency aliases: DbSession, SettingsDep, CurrentUser, StorageDep, SessionScopeDep
 │   │   ├── api/dev_identity.py     # DEVELOPMENT-ONLY acting user (not authentication; 501 in production)
 │   │   ├── api/errors.py           # Domain errors → HTTP (404, 409, 413, 415, 422, 503)
-│   │   ├── api/routes/health.py    # GET /api/v1/health, GET /api/v1/health/db
+│   │   ├── api/routes/health.py    # GET /api/v1/health, /health/db, /health/llm
 │   │   ├── api/routes/workspaces.py # Workspace CRUD (§4.4)
 │   │   ├── api/routes/papers.py    # PDF upload + paper metadata + controlled file retrieval (§4.5)
 │   │   ├── api/routes/search.py    # POST /api/v1/search: semantic retrieval (§4.11)
@@ -84,12 +84,13 @@ axiom/
 │   │   ├── services/embeddings.py  # The embedding model (bge-small, local): texts → unit vectors (§6.9)
 │   │   ├── services/paper_embedding.py # Embedding lifecycle: claim/lease, batches, retries, backfill (§6.9)
 │   │   ├── services/retrieval.py   # Semantic search: query vector → top-k chunks by cosine similarity (§6.10)
-│   │   ├── services/errors.py      # Domain errors (NotFound, Conflict, InvalidFile, UnsupportedFileType, FileTooLarge, Storage, ModelUnavailable)
+│   │   ├── services/llm.py         # LLM inference: LLMClient + GeminiClient (REST), retries, typed errors (§6.11)
+│   │   ├── services/errors.py      # Domain errors (NotFound, Conflict, InvalidFile, UnsupportedFileType, FileTooLarge, Storage, ModelUnavailable, LLM)
 │   │   ├── storage/local.py        # LocalFileStorage: private files under STORAGE_DIR (§6.6)
 │   │   ├── models/__init__.py      # Imports every model so Base.metadata (and Alembic) sees it
 │   │   ├── models/mixins.py        # UUIDv7 primary key, created_at/updated_at
 │   │   ├── models/{user,workspace,paper,paper_file,paper_page,paper_chunk}.py  # Domain tables (§6.4)
-│   │   └── commands/{rechunk,embed}.py  # Maintenance: `uv run python -m app.commands.<name>` (§6.8, §6.9)
+│   │   └── commands/{rechunk,embed,llm}.py  # Maintenance: `uv run python -m app.commands.<name>` (§6.8, §6.9, §6.11)
 │   ├── migrations/                 # Alembic: env.py + versions/ (one file per schema change)
 │   ├── storage/                    # STORAGE_DIR: uploaded PDFs (git-ignored, never served directly)
 │   └── tests/                      # Mirrors app/: api/, services/, models/, storage/, test_config.py, test_db_session.py
@@ -345,6 +346,22 @@ Error codes: `model_unavailable` (the model couldn't be loaded, e.g. no network 
 - **`min_similarity`** in [−1, 1], default `SEARCH_MIN_SIMILARITY` (0.62, calibrated in §6.10). Top-k matches below it are left out and counted in `below_threshold`: an empty `results` with `below_threshold > 0` means "nothing relevant", not "nothing searched".
 - **`unsearchable`** lists papers in scope that weren't searched, with a reason: `no_file`, `not_extracted`, `no_text`, `embedding_pending`, `embedding_failed`, `outdated_model`.
 - POST rather than GET: a structured body, and question text stays out of URLs and logs. Nothing is written.
+
+### 4.12 LLM status and errors (Session 3.5)
+
+| Method & path | Success | Errors |
+|---|---|---|
+| `GET /api/v1/health/llm` | 200 `{provider, model, configured}`. `configured` = a key is set. Never calls the provider (no quota spent), so it can't tell whether the key works; never returns the key | none |
+
+There is deliberately **no public "send a prompt" endpoint**: without authentication, anyone reaching the API could spend the free quota. LLM features come with the sessions that use them (RAG next). When they raise `LLMError`, `api/errors.py` answers by its code, with the body `{"detail": <safe message>, "code": <code>}`:
+
+| Code | Status | Meaning |
+|---|---|---|
+| `rate_limited` | 429 + `Retry-After` | per-minute limit, after retries (or a wait > 15 s) |
+| `quota_exhausted` | 429 + `Retry-After` | the daily free quota; never retried |
+| `not_configured`, `auth_failed`, `model_not_found` | 503 | the server's setup (no key, rejected key, unavailable model) |
+| `unavailable`, `timeout` | 503 | the provider is down, overloaded or slow, after retries |
+| `invalid_request`, `blocked`, `empty_response`, `bad_response` | 502 | the request was refused, or the response can't be used |
 
 ## 5. Frontend architecture
 
@@ -830,6 +847,69 @@ POST /search {query, scope, top_k}
 
 **Deferred:** a vector index (§8); a cross-encoder re-ranker; hybrid search (combining with keyword/full-text matching, useful for exact terms like "SQuAD v1.1" or equation names); excluding sections such as References (they sometimes match on cited titles); a search UI; LLM-generated answers with citations (a later session).
 
+### 6.11 LLM inference (Session 3.5)
+
+**Provider: Google Gemini API, free tier** (chosen by the user from Gemini free, Groq free, local Ollama and OpenAI paid). It gives the best answer quality among the free options and a very large context window, with no card needed.
+
+```
+caller (a later session: RAG, summaries, agents)
+   └─ LLMDep → services/llm.GeminiClient.generate(prompt, system=, context=[…])
+        1. checks: key set, prompt not empty, prompt + context ≤ LLM_MAX_INPUT_CHARS   (no request otherwise)
+        2. POST /v1beta/models/{LLM_MODEL}:generateContent   header x-goog-api-key
+             {systemInstruction, contents: [user: <context index=1>…</context> … prompt], generationConfig}
+        3. retry: 429 with retryDelay ≤ 15 s (that delay), 500/502/503/504, timeouts, dropped connections
+                  (backoff 1 s, 2 s, … + jitter; at most LLM_MAX_RETRIES)
+           never: daily quota, bad key, unknown model, 400
+        4. parse: text parts of candidate 0 (skipping "thought" parts), finishReason, usageMetadata
+   ← LLMResponse(text, model, finish_reason, truncated, input_tokens, output_tokens, latency_ms) | LLMError(code)
+```
+
+**Isolation.** Only `services/llm.py` knows Gemini's URL, JSON and error format. Callers use the `LLMClient` protocol, and tests use `FakeLLM` (`tests/fakes.py`). There's one provider and no multi-provider routing; a second one would be a new class behind the same protocol. Nothing in document processing or retrieval imports it.
+
+**REST via `httpx2`, not Google's SDK.**
+- `httpx2` was already installed (as the test client's HTTP library); it moved from a dev to a runtime dependency, so there's no new package.
+- The request is ~20 lines of visible JSON, and retries and error mapping are ours to test with `MockTransport`.
+- The SDK would add google-auth, websockets and more.
+
+**Configuration** (`backend/.env`, `core/config.py`):
+
+| Setting | Default | Why |
+|---|---|---|
+| `GEMINI_API_KEY` | none | `SecretStr`: masked in logs and reprs. Backend only: never in the frontend, never in git. Missing → the app runs; LLM calls are `not_configured` (503) |
+| `LLM_MODEL` | `gemini-3.5-flash-lite` | the exact name, not a `-latest` alias, which Google can repoint silently. List the options with `--list-models` |
+| `LLM_TIMEOUT_SECONDS` | 60 | per attempt (connect 10 s). A long answer can take tens of seconds |
+| `LLM_MAX_RETRIES` | 2 | worst case ≈ 3 × timeout; a bad key or the daily quota are never retried |
+| `LLM_TEMPERATURE` | 0.2 | low randomness: factual, repeatable answers for research |
+| `LLM_MAX_OUTPUT_TOKENS` | 2048 | a long answer; a cut-off answer is returned with `truncated: true` |
+| `LLM_MAX_INPUT_CHARS` | 200 000 | ≈ 50k tokens, refused locally, to protect the free per-minute token budget |
+
+**Choosing the model (live, 2026-12-23, this key).**
+- The key can list 53 models, but listing doesn't mean the free tier serves them.
+- `gemini-2.5-flash` returned 404 (Google restricts 2.5 to earlier users).
+- `gemini-3.8-flash` and `gemini-3.5-flash` returned 503s and timeouts (overloaded) on every try.
+- `gemini-3.5-flash-lite` answered in 1–5 s, so it is the default. Switching is one line in `.env`; try a full Flash model again when it's less loaded.
+
+**Verified live:**
+- a plain prompt;
+- system instruction + two context blocks: a correct answer, citing "(Context 1)", 172 tokens in / 105 out;
+- a question the context doesn't answer: it said so rather than guess;
+- a 20-token budget: `truncated: true`, `MAX_TOKENS`;
+- an invalid key: HTTP 400 → `auth_failed`, one attempt;
+- a real 503 retried and recovered.
+
+The request log shows the URL without the key.
+
+**Free-tier constraints. Don't assume unlimited use:**
+- **Limits are per Google Cloud project and per model, not per key.** They're counted as requests per minute (RPM), tokens per minute (TPM) and requests per day (RPD). Reported free-tier figures in late 2026 range from about 5 RPM / 20 RPD on the newest Flash to more on Flash-Lite. Google changes them without notice: the source of truth is AI Studio's rate-limit page for your project.
+- The daily quota resets at midnight Pacific time. Failed requests (503) may still count.
+- Free models are often overloaded (503) at busy times, and some listed models aren't served on the free tier at all (404).
+- **Data:** outside the EU/UK/Switzerland, Google may use free-tier prompts and responses to improve its products, and human reviewers may read them. Don't send confidential or personal text. Published papers are usually fine; private notes or drafts are not. A billing-enabled (paid) project changes these terms (an open decision, §8).
+- One request per LLM call. RAG (next session) should send one request per question with a few retrieved chunks, never one per chunk.
+
+**Tests:** `tests/services/test_llm.py` (30, MockTransport in Gemini's real formats) and `tests/api/test_llm_api.py` (17: the status endpoint, the key never shown, every code's status, `Retry-After`). No test calls the network.
+
+**Deferred:** RAG over papers (next session), streaming responses, a local token counter, a per-process request limiter, a fallback provider, and prompt caching.
+
 ## 7. Security baseline (applies from the first line of code)
 
 - Secrets are never committed; they live in `.env` files (git-ignored), with a committed `.env.example`.
@@ -843,6 +923,7 @@ POST /search {query, scope, top_k}
 - Uploaded files (PDFs) are treated as untrusted (Session 2.4, §4.5 and §6.6): request-body and per-file size limits, extension + declared type + `%PDF-` content check, server-generated storage names, private storage directory, owner-only retrieval with `nosniff`. Files are never executed or parsed on the server yet; text extraction (later) must treat them as hostile input too.
 - PDF parsing (Session 2.5) uses MuPDF on untrusted bytes: PDF parser forced, page cap, no rendering or JavaScript, failures recorded with safe messages. It runs in the API process; isolating it in a worker process with a time limit is deferred (§6.7).
 - Request bodies are capped app-wide at 1 MiB (`max_body_size` in `main.py`); routes that need more set their own limit.
+- The LLM API key (`GEMINI_API_KEY`) is a `SecretStr` read only by the backend; it's sent in a header (never a URL), never logged, never returned by any endpoint. Frontend code never calls the LLM provider directly. Text from documents passed as LLM context is data: callers wrap it in delimited blocks and tell the model not to follow instructions inside it (prompt injection).
 - Experiment Lab code execution must be **sandboxed** (designed when that module is built).
 
 ## 8. Open decisions
@@ -851,7 +932,7 @@ These are intentionally **not** decided yet. Each will be decided, with its trad
 
 | Topic | Needed by |
 |---|---|
-| LLM provider(s) | Reader / Intelligence / Agents. *The embedding model is decided: bge-small-en-v1.5, 384 dimensions, local CPU (Session 3.3, §6.9)* |
+| A second LLM provider or a local fallback (e.g. Ollama) for when the free tier is exhausted or overloaded; paid-tier billing (changes Google's data terms) | When free-tier limits or data terms become a problem (needs approval). *Decided: Gemini free tier via `services/llm.py` (Session 3.5, §6.11); embeddings: bge-small-en-v1.5 (§6.9)* |
 | Vector index (HNSW, with pgvector 0.8 iterative scans for filtered queries); sizing chunks with the embedding model's own tokenizer; re-ranking and hybrid (keyword + vector) search | When a Library reaches ~100k chunks (exact search ≈ 0.3 s there) or answer quality needs it. *Retrieval is exact since Session 3.4, §6.10* |
 | Authentication approach | Workspace / multi-user features |
 | Background job processing (PDF parsing, embeddings, agents): durable queue, worker process isolation, automatic retries | Library ingestion / embeddings. *Interim (Sessions 2.5, 3.3): FastAPI `BackgroundTasks` + claim/lease on `paper_files`, §6.7, §6.9. Embedding adds ~770 MB and CPU load to the API process: a stronger reason to move work into a worker* |

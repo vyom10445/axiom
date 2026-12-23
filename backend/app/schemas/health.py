@@ -12,6 +12,14 @@ class HealthResponse(BaseModel):
     environment: str
 
 
+class LLMStatusResponse(BaseModel):
+    provider: str
+    model: str = Field(description="The configured model (LLM_MODEL)")
+    configured: bool = Field(
+        description="An API key is set. Doesn't call the provider (no quota spent), so it can't tell whether the key works"
+    )
+
+
 class DatabaseHealthResponse(BaseModel):
     status: Literal["ok"]
     postgres_version: str

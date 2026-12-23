@@ -9,7 +9,8 @@ behind this alias changes, and no route has to.
 one in a temporary directory. `SessionScopeDep` is the session factory that
 background tasks use; tests swap it so background work joins the test transaction.
 `EmbedderDep` is the process-wide embedding model (loaded on first use); tests swap
-it for a fast, deterministic fake.
+it for a fast, deterministic fake. `LLMDep` is the process-wide language-model client
+(services/llm.py); tests swap it for a fake that never calls the network.
 """
 
 from collections.abc import Callable
@@ -18,6 +19,7 @@ from functools import cache
 from typing import Annotated
 
 from fastapi import Depends
+from pydantic import SecretStr
 from sqlalchemy.orm import Session
 
 from app.api.dev_identity import get_current_user
@@ -25,6 +27,7 @@ from app.core.config import Settings, get_settings
 from app.db.session import get_db, session_scope
 from app.models import User
 from app.services.embeddings import Embedder, SentenceTransformerEmbedder
+from app.services.llm import GeminiClient, LLMClient
 from app.storage import LocalFileStorage
 
 DbSession = Annotated[Session, Depends(get_db)]
@@ -56,3 +59,39 @@ def get_embedder(settings: SettingsDep) -> Embedder:
 
 
 EmbedderDep = Annotated[Embedder, Depends(get_embedder)]
+
+
+@cache  # one client per process and configuration: it keeps a pooled HTTPS connection
+def _llm(
+    api_key: SecretStr | None,
+    model: str,
+    timeout_seconds: float,
+    max_retries: int,
+    temperature: float,
+    max_output_tokens: int,
+    max_input_chars: int,
+) -> GeminiClient:
+    return GeminiClient(
+        api_key=api_key,
+        model=model,
+        timeout_seconds=timeout_seconds,
+        max_retries=max_retries,
+        temperature=temperature,
+        max_output_tokens=max_output_tokens,
+        max_input_chars=max_input_chars,
+    )
+
+
+def get_llm(settings: SettingsDep) -> LLMClient:
+    return _llm(
+        settings.gemini_api_key,
+        settings.llm_model,
+        settings.llm_timeout_seconds,
+        settings.llm_max_retries,
+        settings.llm_temperature,
+        settings.llm_max_output_tokens,
+        settings.llm_max_input_chars,
+    )
+
+
+LLMDep = Annotated[LLMClient, Depends(get_llm)]

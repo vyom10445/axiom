@@ -10,6 +10,9 @@ service call, and the same error always produces the same status code:
     InvalidFileError          → 422 Unprocessable Content (e.g. an empty file)
     StorageError              → 503 Service Unavailable (cause logged, not sent)
     ModelUnavailableError     → 503 Service Unavailable (the embedding model)
+    LLMError                  → by its code (STATUS_BY_LLM_CODE): 429 + Retry-After for
+                                rate limits and quota, 503 for setup or outages, 502 for
+                                unusable responses
 
 Subclasses are listed before their base class: Starlette picks the handler by
 walking the exception's class hierarchy (MRO), so the most specific one wins anyway,
@@ -18,6 +21,8 @@ but the table reads in the same order.
 The body keeps FastAPI's {"detail": "..."} shape (schemas/common.ErrorResponse).
 """
 
+import math
+
 from fastapi import FastAPI, Request, status
 from fastapi.responses import JSONResponse
 
@@ -25,6 +30,7 @@ from app.services.errors import (
     ConflictError,
     FileTooLargeError,
     InvalidFileError,
+    LLMError,
     ModelUnavailableError,
     NotFoundError,
     ServiceError,
@@ -43,6 +49,34 @@ STATUS_BY_ERROR: dict[type[ServiceError], int] = {
 }
 
 
+# 429: the client should slow down. 503: the server can't do it now (its setup, or the
+# provider is down). 502 Bad Gateway: the upstream provider answered, but unusably.
+STATUS_BY_LLM_CODE: dict[str, int] = {
+    "rate_limited": status.HTTP_429_TOO_MANY_REQUESTS,
+    "quota_exhausted": status.HTTP_429_TOO_MANY_REQUESTS,
+    "not_configured": status.HTTP_503_SERVICE_UNAVAILABLE,
+    "auth_failed": status.HTTP_503_SERVICE_UNAVAILABLE,
+    "model_not_found": status.HTTP_503_SERVICE_UNAVAILABLE,
+    "unavailable": status.HTTP_503_SERVICE_UNAVAILABLE,
+    "timeout": status.HTTP_503_SERVICE_UNAVAILABLE,
+    "invalid_request": status.HTTP_502_BAD_GATEWAY,
+    "blocked": status.HTTP_502_BAD_GATEWAY,
+    "empty_response": status.HTTP_502_BAD_GATEWAY,
+    "bad_response": status.HTTP_502_BAD_GATEWAY,
+}
+
+
+def llm_error_response(error: LLMError) -> JSONResponse:
+    headers = {}
+    if error.retry_after is not None:
+        headers["Retry-After"] = str(max(1, math.ceil(error.retry_after)))  # whole seconds (RFC 9110)
+    return JSONResponse(
+        status_code=STATUS_BY_LLM_CODE.get(error.code, status.HTTP_502_BAD_GATEWAY),
+        content={"detail": error.message, "code": error.code},
+        headers=headers,
+    )
+
+
 def install_error_handlers(app: FastAPI) -> None:
     for error_class, status_code in STATUS_BY_ERROR.items():
 
@@ -53,3 +87,9 @@ def install_error_handlers(app: FastAPI) -> None:
             return JSONResponse(status_code=status_code, content={"detail": error.message})
 
         app.add_exception_handler(error_class, handler)
+
+    def handle_llm_error(request: Request, error: Exception) -> JSONResponse:
+        assert isinstance(error, LLMError)
+        return llm_error_response(error)
+
+    app.add_exception_handler(LLMError, handle_llm_error)

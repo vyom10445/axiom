@@ -196,3 +196,28 @@ def fake_vector(text: str) -> list[float]:
     values = values[:EMBEDDING_DIMENSION]
     norm = math.sqrt(sum(v * v for v in values))
     return [v / norm for v in values]
+
+
+class FakeLLM:
+    """A stand-in LLMClient: no network, no quota. Returns `reply`, or raises `error`;
+    records every call's arguments."""
+
+    provider = "fake"
+
+    def __init__(self, reply: str = "A fake answer.", *, model: str = "fake-llm", configured: bool = True, error=None) -> None:
+        self.reply = reply
+        self.model = model
+        self.configured = configured
+        self.error = error
+        self.calls: list[dict] = []
+
+    def generate(self, prompt, *, system=None, context=(), temperature=None, max_output_tokens=None):
+        from app.services.llm import LLMResponse
+
+        self.calls.append({"prompt": prompt, "system": system, "context": list(context)})
+        if self.error is not None:
+            raise self.error
+        return LLMResponse(
+            text=self.reply, model=self.model, finish_reason="STOP", truncated=False,
+            input_tokens=len(prompt.split()), output_tokens=len(self.reply.split()), latency_ms=1,
+        )  # fmt: skip

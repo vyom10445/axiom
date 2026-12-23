@@ -47,3 +47,22 @@ class StorageError(ServiceError):
 class ModelUnavailableError(ServiceError):
     """The embedding model couldn't be loaded or run, so a search can't be answered now
     (e.g. the first download failed). Temporary: retrying later may work."""
+
+
+class LLMError(ServiceError):
+    """The language model couldn't produce a usable response (services/llm.py).
+
+    `code` says why, and decides the HTTP status (app/api/errors.py):
+        not_configured, auth_failed, model_not_found   the server's setup (503)
+        rate_limited, quota_exhausted                    provider limits (429, with retry_after)
+        unavailable, timeout                             the provider is down or slow (503)
+        invalid_request                                  the request was refused as malformed or too long (502)
+        blocked, empty_response, bad_response            the response can't be used (502)
+    `retry_after` (seconds), when the provider said how long to wait.
+    The message is safe to show: never the key, never the provider's raw error body.
+    """
+
+    def __init__(self, code: str, message: str, *, retry_after: float | None = None) -> None:
+        super().__init__(message)
+        self.code = code
+        self.retry_after = retry_after

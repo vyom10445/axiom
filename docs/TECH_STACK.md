@@ -83,7 +83,7 @@ Managed with **uv**; exact versions are locked in `backend/uv.lock`.
 | `uvicorn` | 0.58 | runtime | ASGI server: the process that listens on a port and hands HTTP requests to FastAPI |
 | `pydantic-settings` | 2.16 | runtime | Typed, validated settings from environment variables and `.env` |
 | `pytest` | 9.2 | dev | Test runner |
-| `httpx2` | 2.18 | dev | HTTP client required by FastAPI/Starlette's `TestClient` (Starlette deprecated `httpx` in favour of `httpx2`) |
+| `httpx2` | 2.18 | runtime (since 3.5; dev before) | HTTP client required by FastAPI/Starlette's `TestClient` (Starlette deprecated `httpx` in favour of `httpx2`). Since Session 3.5 also the LLM service's client for the Gemini REST API |
 
 Notable transitive dependencies (pulled in automatically): `pydantic` (validation), `starlette` (the toolkit FastAPI is built on), `python-dotenv` (reads `.env`), `opentelemetry-api` (a small tracing interface that recent FastAPI depends on; unused by us so far).
 
@@ -219,3 +219,17 @@ New dependencies are added only with a stated reason, recorded here.
 - **A separate vector database** (Qdrant, Chroma, FAISS, Pinecone): the session's brief excludes one, and pgvector filters by owner, paper and workspace in the same SQL query as the similarity ranking.
 - **A vector index (HNSW / IVFFlat):** not a dependency, but deliberately not created yet. Exact search measures 0.68 ms over 201 chunks (ARCHITECTURE §6.10).
 - **A cross-encoder re-ranker** (e.g. bge-reranker): would separate "same topic" from "answers the question", at the cost of a second model (~100–500 MB) and slower queries. Deferred until answer quality needs it.
+
+## Session 3.5: LLM inference
+
+**Provider: Google Gemini API, free tier.** Chosen by the user from Gemini (free), Groq (free), a local model through Ollama, and OpenAI (paid, a $3 key). Gemini's free tier gives the best answer quality at no cost and needs no card. The default model is `gemini-3.5-flash-lite`: the one that answered reliably on the free tier when tested (ARCHITECTURE §6.11). Limits, data terms and model choice are documented there.
+
+| Package | Version | Kind | Purpose / why |
+|---|---|---|---|
+| `httpx2` | 2.18.1 | dev → **runtime** | Calls the Gemini REST API. It was already installed for the test client, so nothing new is downloaded. It has a pooled connection, separate connect/read timeouts, and `MockTransport` for offline tests |
+
+**Not added:**
+- **`google-genai` (Google's SDK):** convenient, but it pulls in google-auth, websockets and more. The REST call is small, and its retries and errors are better tested as our own code.
+- **`openai` / `groq` / `ollama` clients:** one provider only. The session's brief rules out multi-provider orchestration.
+- **LangChain / LlamaIndex:** frameworks for chaining prompts; unnecessary for one call, and they hide the request.
+- **`tenacity` (retry library):** the retry loop is ~25 lines and needs Gemini-specific decisions (RetryInfo, daily vs per-minute quota).

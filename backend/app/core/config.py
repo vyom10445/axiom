@@ -61,6 +61,20 @@ class Settings(BaseSettings):
     # bge-small-en-v1.5 (docs/ARCHITECTURE.md §6.10); a request can pass its own.
     search_min_similarity: float = Field(default=0.62, ge=-1.0, le=1.0)
 
+    # LLM inference (services/llm.py): Google's Gemini API, free tier (docs/ARCHITECTURE.md §6.11).
+    # The key is a secret: only in backend/.env (git-ignored), never in the frontend or in
+    # git. Without it the app still runs; only LLM features answer 503 "not configured".
+    gemini_api_key: SecretStr | None = None
+    # Which Gemini model. Free-tier models and their limits change: list the ones your key
+    # can use with `uv run python -m app.commands.llm --list-models`.
+    llm_model: str = Field(default="gemini-3.5-flash-lite", min_length=1, max_length=100, pattern=r"^[a-z0-9][a-z0-9.\-]*$")
+    llm_timeout_seconds: float = Field(default=60.0, gt=0, le=600)
+    llm_max_retries: int = Field(default=2, ge=0, le=5)  # for rate limits, timeouts, outages; never for a bad key
+    llm_temperature: float = Field(default=0.2, ge=0.0, le=2.0)  # low: factual, repeatable answers
+    llm_max_output_tokens: int = Field(default=2048, ge=16, le=65536)
+    # Checked before any request is sent, to protect the free tier's token budget.
+    llm_max_input_chars: int = Field(default=200_000, ge=1000, le=4_000_000)
+
     @field_validator("storage_dir")
     @classmethod
     def resolve_storage_dir(cls, value: Path) -> Path:
