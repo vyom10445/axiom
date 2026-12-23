@@ -245,7 +245,37 @@ Sentence case. Plain verbs that say what happens ("Upload a paper", not "Submit"
 - **The one bold element:** a 2px reading-position track along the toolbar's bottom edge, filled in the **Understand** hue from the first page to the current one. It's decorative (`aria-hidden`); the page field says the same in words.
 - **Toolbar** (48px, one row): back to the record (icon button, tooltip), the title (`type-subheading`, truncated, full title in `title`), then page navigation (Prev, a 44px numeric field "N", "of 15", Next; the field selects on focus, Enter or blur goes, Escape cancels, out-of-range values clamp), zoom (Zoom out, a `NativeSelect` with "Fit width (91%)", "Fit page", 25–400%, Zoom in; tooltips name Ctrl − / Ctrl +; hidden below 640px), and after a divider: open in the browser's viewer, and the panel toggle (`aria-pressed`).
 - **Desk:** pages centered with 24px padding and 16px gaps; wider pages scroll sideways. A page not yet drawn shows its number in `paper-foreground` at its center. The desk is focusable ("Document pages"), so arrows, Page Up/Down, Space and Home/End scroll it; its focus outline is inset.
-- **Panel** (22rem): title (`type-heading`), authors, a `dl` of year, venue, pages, DOI and arXiv (external links), added; a note when values were filled in automatically ("Check them against the paper, and correct them on its record"); the abstract; "Edit details and workspaces" → the record. Open by default at ≥ 1280px; beside the desk at ≥ 1024px, sliding over the desk below that. It is the slot for notes, questions and citations later: nothing appears there before it works.
+- **Panel** (22rem): title (`type-heading`), authors, a `dl` of year, venue, pages, DOI and arXiv (external links), added; a note when values were filled in automatically ("Check them against the paper, and correct them on its record"); the abstract; "Edit details and workspaces" → the record. Open by default at ≥ 1280px; beside the desk at ≥ 1024px, sliding over the desk below that. Notes will join it later: nothing appears there before it works.
 - **Text selection** on a page uses the highlighter at 45% so the printed ink shows through.
 - **States:** a blank paper with "Opening the PDF", a bytes progress track in the Understand hue and "1.2 MB of 2.1 MB" while loading; `EmptyState` on the desk for a password-protected PDF (offers the browser's viewer, which can ask for the password), a damaged file (browser's viewer + the record), a missing stored file (Try again + the record), an unreachable API (Try again), and anything else (the message + Try again); "Paper not found" and "This paper has no PDF" in a document layout.
 - **`/reader`:** the module header (glyph, stage, title, description) and a ledger of the 50 most recent papers with a PDF (title, then authors, pages and date), each row a link; an empty state pointing to the Library.
+
+### Reader questions and citations (Session 3.7)
+
+- **Panel tabs:**
+  - *Details* and *Ask*, in a 44px sticky bar with the close button;
+  - the selected tab has a 2px Understand-hue underline, and arrow keys move between tabs;
+  - two toolbar toggles: *Ask this paper* (`MessageSquareQuote`) and *Paper details* (`PanelRight`), each `aria-pressed`;
+  - the panel is now 24rem.
+- **Ask view:**
+  - label "Ask about this paper" (`type-subheading`), a `Textarea` (Enter asks, Shift+Enter adds a line), a primary **Ask** button with `loading`;
+  - a hint: "Answers use only this paper's text. Each question uses one request of the free AI quota";
+  - when empty, an `EmptyState` ("Answers cite the paper") with four starter questions as links. They *fill* the box and never ask, because each question spends quota;
+  - answers newest first: the question in `type-subheading`, then a `role=status` line and skeleton bars while it's answered.
+- **Answer:** claims in `type-body`. List items use "–" or "1." markers in `subtle-foreground`. Only `**bold**` is rendered from markdown; everything else is plain text.
+- **Citation marker** (the one bold element here): a 16px chip, `bg-stage-understand/12`, `text-stage-understand`, `type-meta` tabular figures, raised slightly, after the sentence it supports.
+  - Tooltip: "Source 2: p. 3, 3.1 Encoder and Decoder Stacks".
+  - Accessible name: "Source 2, page 3: go to the page".
+  - A click opens the page, and the matching source card gets a 3px **highlighter** inset bar.
+- **Unsupported, said in words** (`type-meta text-warning`, `TriangleAlert`), never colour alone:
+  - "no source cited" after an uncited statement, which also gets a dotted warning underline;
+  - "41.8 isn't in source 3";
+  - "quotation not found in source 3";
+  - "[12] isn't a source".
+
+  A statement that the paper lacks the information is set in `muted-foreground`.
+- **Status:** a `Badge`: "Partly answered" (warning), "Not covered by this paper" (neutral), "Cut off" (warning). A fully answered answer has no badge.
+- **Attribution line** (`type-meta`, `subtle-foreground`, above a hairline): "3 of 4 statements cite a passage. A citation shows where the answer says a statement comes from; it isn't checked to support it. Open the page to confirm." The server's notes follow in warning.
+- **Cited passages:** cards (`bg-card`, hairline border). Each has the number chip, then the page link in `primary` and the section, then the passage's own text (240 characters, "Show the whole passage" to expand).
+- **Passages given but not cited:** behind a disclosure, "7 more passages were given to the AI, not cited", as page links only. They are never shown as citations.
+- **Never shown:** "verified", "grounded", similarity scores, a citation for a passage that wasn't cited.

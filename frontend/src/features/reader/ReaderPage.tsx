@@ -13,9 +13,12 @@ import { fileSize } from '@/lib/format'
 import { getPaper, paperFileUrl, type ReaderPaper } from './api'
 import type { PdfProblem } from './pdf'
 import { PdfViewport, type PdfViewportHandle } from './PdfViewport'
-import { ReaderPanel } from './ReaderPanel'
+import type { AnswerSource } from './api'
+import { AskPanel } from './AskPanel'
+import { PaperDetails, ReaderPanel, type PanelView } from './ReaderPanel'
 import { ReaderToolbar, type ReaderNavigation } from './ReaderToolbar'
 import { usePdfDocument } from './usePdfDocument'
+import { useQuestions } from './useQuestions'
 import { DEFAULT_ZOOM, scaleFor, stepZoom, zoomPercent, type Zoom } from './zoom'
 
 const module = getModule('reader')
@@ -73,9 +76,14 @@ export function ReaderPage() {
   return <Reader key={paper.id} paper={paper} />
 }
 
-function initialPanelOpen(): boolean {
+function initialPanel(): PanelView | null {
   // Open by default where it fits beside a full-width page; closed on smaller screens.
-  return window.matchMedia('(min-width: 80rem)').matches
+  return window.matchMedia('(min-width: 80rem)').matches ? 'details' : null
+}
+
+/** Below 1024px the panel covers the desk (ReaderLayout), so it gets out of the way of a cited page. */
+function panelCoversDesk(): boolean {
+  return !window.matchMedia('(min-width: 64rem)').matches
 }
 
 function Reader({ paper }: { paper: ReaderPaper }) {
@@ -88,7 +96,8 @@ function Reader({ paper }: { paper: ReaderPaper }) {
   const [initialPage] = useState(() => Math.max(1, Number.parseInt(searchParams.get('page') ?? '', 10) || 1))
   const [currentPage, setCurrentPage] = useState(initialPage)
   const [zoom, setZoom] = useState<Zoom>(DEFAULT_ZOOM)
-  const [panelOpen, setPanelOpen] = useState(initialPanelOpen)
+  const [panel, setPanel] = useState<PanelView | null>(initialPanel)
+  const questions = useQuestions(paper.id)
   const viewport = useRef<PdfViewportHandle>(null)
 
   // The desk's size, for the fit-to-width and fit-to-page zooms.
@@ -140,6 +149,17 @@ function Reader({ paper }: { paper: ReaderPaper }) {
     return () => window.removeEventListener('keydown', onKeyDown)
   }, [ready, percent])
 
+  // A citation opens the page its passage starts on. (Highlighting the passage on the
+  // page is deferred: the offsets are into PyMuPDF's text, not pdf.js's text layer.)
+  const openSource = useCallback(
+    (source: AnswerSource) => {
+      if (!ready) return
+      viewport.current?.goToPage(source.start_page)
+      if (panelCoversDesk()) setPanel(null)
+    },
+    [ready],
+  )
+
   const navigation: ReaderNavigation | null = ready
     ? {
         pageCount: ready.pages.length,
@@ -159,17 +179,19 @@ function Reader({ paper }: { paper: ReaderPaper }) {
           recordHref={recordHref}
           fileUrl={fileUrl}
           navigation={navigation}
-          panelOpen={panelOpen}
-          onTogglePanel={() => setPanelOpen((open) => !open)}
+          panel={panel}
+          onTogglePanel={(view) => setPanel((current) => (current === view ? null : view))}
         />
       }
-      panelOpen={panelOpen}
+      panelOpen={panel !== null}
+      panelLabel={panel === 'ask' ? 'Questions about this paper' : 'Paper details'}
       panel={
         <ReaderPanel
-          paper={paper}
-          pageCount={ready ? ready.pages.length : paper.file?.page_count ?? null}
-          recordHref={recordHref}
-          onClose={() => setPanelOpen(false)}
+          view={panel ?? 'details'}
+          onViewChange={setPanel}
+          onClose={() => setPanel(null)}
+          details={<PaperDetails paper={paper} pageCount={ready ? ready.pages.length : paper.file?.page_count ?? null} recordHref={recordHref} />}
+          ask={<AskPanel entries={questions.entries} pending={questions.pending} onAsk={questions.ask} onRetry={questions.retry} onOpenSource={openSource} />}
         />
       }
     >

@@ -39,6 +39,7 @@ every other user-owned record. STORAGE_DIR itself is never mounted or exposed.
 """
 
 import uuid
+from dataclasses import asdict
 from typing import Annotated
 
 from fastapi import APIRouter, BackgroundTasks, File, Form, Query, Request, Response, UploadFile, status
@@ -48,7 +49,16 @@ from pydantic import StringConstraints
 from app.api.deps import CurrentUser, DbSession, EmbedderDep, LLMDep, SessionScopeDep, SettingsDep, StorageDep
 from app.core.config import get_settings
 from app.schemas.common import ErrorResponse
-from app.schemas.paper_qa import AnswerResponse, AnswerSource, Grounding, QuestionRequest, Usage
+from app.schemas.paper_qa import (
+    AnswerBlock,
+    AnswerClaim,
+    AnswerResponse,
+    AnswerSource,
+    AttributionSummary,
+    Grounding,
+    QuestionRequest,
+    Usage,
+)
 from app.schemas.papers import (
     ChunkRead,
     PageRead,
@@ -61,7 +71,7 @@ from app.schemas.papers import (
     ProcessingStatus,
     SearchText,
 )
-from app.services import paper_embedding, paper_processing, paper_qa
+from app.services import citations, paper_embedding, paper_processing, paper_qa
 from app.services import papers as paper_service
 
 router = APIRouter(prefix="/papers", tags=["papers"])
@@ -322,6 +332,11 @@ def request_embeddings(
     return PaperRead.model_validate(paper)
 
 
+# What `grounding.checked` reports: only what was actually checked (services/citations.py).
+CHECKED_WITH_MODEL = ["citations_refer_to_supplied_passages", "cited_numbers_and_quotes_appear_in_cited_passages"]
+CHECKED_WITHOUT_MODEL: list[str] = []  # no model answer, nothing to check
+
+
 @router.post(
     "/{paper_id}/questions",
     response_model=AnswerResponse,
@@ -359,6 +374,7 @@ def ask_question(
         min_similarity=settings.qa_min_similarity,
         max_context_chars=settings.qa_max_context_chars,
     )
+    attribution = result.attribution or citations.attribute(result.answer, [])
     return AnswerResponse(
         paper_id=paper_id,
         question=result.question,
@@ -368,6 +384,9 @@ def ask_question(
             AnswerSource(
                 number=source.number,
                 cited=source.cited,
+                paper_id=source.hit.paper_id,
+                paper_title=source.hit.paper_title,
+                page_label=citations.page_label(source.hit.start_page, source.hit.end_page),
                 kind=source.kind,
                 similarity=source.similarity,
                 chunk_index=source.hit.chunk_index,
@@ -381,6 +400,7 @@ def ask_question(
             for source in result.sources
         ],
         grounding=Grounding(
+            checked=CHECKED_WITH_MODEL if result.model else CHECKED_WITHOUT_MODEL,
             cited_numbers=result.grounding.cited_numbers,
             invalid_citations=result.grounding.invalid_citations,
             uncited=result.grounding.uncited,
@@ -392,5 +412,15 @@ def ask_question(
         passages_omitted=result.passages_omitted,
         below_threshold=result.below_threshold,
         notes=result.notes,
+        blocks=[
+            AnswerBlock(
+                type=block.type,
+                depth=block.depth,
+                number=block.number,
+                claims=[AnswerClaim(**asdict(claim)) for claim in block.claims],
+            )
+            for block in attribution.blocks
+        ],
+        attribution=AttributionSummary(**asdict(attribution.summary)),
         usage=Usage(input_tokens=result.input_tokens, output_tokens=result.output_tokens, latency_ms=result.latency_ms),
     )

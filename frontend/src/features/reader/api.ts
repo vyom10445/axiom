@@ -48,3 +48,76 @@ export function listRecentPapers(signal: AbortSignal): Promise<{ items: ReaderPa
 export function paperFileUrl(id: string): string {
   return apiUrl(`/papers/${encodeURIComponent(id)}/file`)
 }
+
+// --- Questions about the paper (POST /papers/{id}/questions) ---------------------
+// Mirrors backend/app/schemas/paper_qa.py. Every source is a real passage of this
+// paper; `cited` says whether the answer cites it. A claim's citations are the
+// model's attribution, not a verified judgment that the passage supports it.
+
+export type AnswerStatus = 'answered' | 'partial' | 'insufficient_evidence' | 'no_relevant_passages'
+
+export type AnswerSource = {
+  number: number
+  cited: boolean
+  paper_id: string
+  paper_title: string
+  /** "p. 4" or "pp. 4–5": PDF pages, as the Reader numbers them. */
+  page_label: string
+  kind: 'retrieved' | 'abstract' | 'conclusion'
+  similarity: number | null
+  chunk_index: number
+  text: string
+  section: string | null
+  start_page: number
+  start_offset: number
+  end_page: number
+  end_offset: number
+}
+
+export type ClaimStatus = 'cited' | 'uncited' | 'insufficient' | 'no_claim'
+
+export type AnswerClaim = {
+  text: string
+  citations: number[]
+  status: ClaimStatus
+  unmatched_numbers: string[]
+  unmatched_quotes: string[]
+  invalid_citations: number[]
+}
+
+export type AnswerBlock = {
+  type: 'paragraph' | 'list_item' | 'heading'
+  depth: number
+  number: number | null
+  claims: AnswerClaim[]
+}
+
+export type PaperAnswer = {
+  paper_id: string
+  question: string
+  answer: string
+  status: AnswerStatus
+  sources: AnswerSource[]
+  grounding: { checked: string[]; cited_numbers: number[]; invalid_citations: number[]; uncited: boolean; says_insufficient: boolean }
+  model: string | null
+  truncated: boolean
+  passages_retrieved: number
+  passages_omitted: number
+  below_threshold: number
+  notes: string[]
+  blocks: AnswerBlock[]
+  attribution: { claims: number; cited: number; uncited: number; insufficient: number; with_unmatched_evidence: number }
+  usage: { input_tokens: number | null; output_tokens: number | null; latency_ms: number | null }
+}
+
+/** The model can take a while (and the backend retries a busy one), so allow longer than the default. */
+const QUESTION_TIMEOUT_MS = 120_000
+
+export function askQuestion(paperId: string, question: string, signal?: AbortSignal): Promise<PaperAnswer> {
+  return apiRequest<PaperAnswer>(`/papers/${encodeURIComponent(paperId)}/questions`, {
+    method: 'POST',
+    body: { question },
+    signal,
+    timeoutMs: QUESTION_TIMEOUT_MS,
+  })
+}

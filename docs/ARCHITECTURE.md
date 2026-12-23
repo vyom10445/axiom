@@ -1,6 +1,6 @@
 # Axiom — Architecture
 
-> **Status (Session 3.6):** the frontend, backend and database foundation are **built and verified**, and both apps are organized for the ten modules: a layered backend under `/api/v1`, and a routed frontend with the application shell, the dashboard and a page for every module (empty states until each module is built). The browser calls the API through CORS; the API connects to PostgreSQL 16 + pgvector through SQLAlchemy; Alembic manages the schema. The **first domain tables** exist (Session 2.1): `users`, `workspaces`, `papers` and the `workspace_papers` link (§6.4), and the first domain API: workspace CRUD under `/api/v1/workspaces` (§4.4), acting as a **development-only identity** because authentication doesn't exist yet. The **Research Workspace module is the first one built end to end** (Session 2.3): list, create, view, edit and delete in the browser (§5.6), and the dashboard's Workspaces slot shows real data. **PDF upload and private file storage** exist on the backend (Session 2.4): `POST /api/v1/papers/upload` validates and stores a PDF as a new Library paper (optionally linked to a workspace), and `GET /api/v1/papers/{id}/file` serves it back to its owner only (§4.5, §6.6). **Text extraction** (Session 2.5) runs in the background after each upload: PyMuPDF extracts page text and detects title, abstract, authors, DOI and arXiv id, each with a source and confidence, and processing status is tracked per file (`uploaded` → `processing` → `completed` | `failed`), with retry (§4.6, §6.7). The **Research Library interface** (Session 2.6) is the second module built end to end: upload PDFs with byte-level progress, watch each one's processing, browse the catalogue (newest first, filter by workspace) and open a paper's record, its detected metadata with provenance, its extraction state, its PDF and its extracted text (§4.7, §5.7). **Organization and search** (Session 2.7): metadata search, status filter and sort on the paper list, editing a paper's details (edited fields become the user's), adding existing papers to workspaces and removing them, and deleting papers with their extracted text and stored file (§4.8, §5.8). The **Intelligent Reader** (Session 3.1, the first Phase 3 session) opens a Library paper's stored PDF in place: PDF.js renders the pages (with selectable text) in a scrolling desk with page navigation, zoom and the paper's details in a side panel, using the same paper records and file endpoint (§5.9). **Document chunking** (Session 3.2) prepares the extracted text for retrieval: every completed extraction is split into overlapping, section-aware passages of a configurable token size, each stored in `paper_chunks` with its pages and character offsets, and served by `GET /api/v1/papers/{id}/chunks` (§4.9, §6.8). **Embeddings** (Session 3.3): after chunking, a second background task embeds every chunk with a local Sentence Transformers model (BAAI/bge-small-en-v1.5, 384 dimensions, CPU) and stores the vectors in `paper_chunks.embedding vector(384)` (pgvector), with status, retries and no duplicate work (§4.10, §6.9). **Semantic retrieval** (Session 3.4): `POST /api/v1/search` embeds a question with the same model and ranks the user's chunks by cosine similarity in one pgvector query, within one paper, selected papers, a workspace or the whole Library, with top-k, a calibrated relevance cut-off, and a list of the papers that couldn't be searched yet (§4.11, §6.10). **LLM inference** (Session 3.5): a reusable, provider-isolated LLM service (`services/llm.py`) calls Google's Gemini API (free tier, `gemini-3.5-flash-lite` by default) with a system instruction, a prompt and context blocks, with retries, rate-limit and quota handling and typed errors; `GET /api/v1/health/llm` reports its configuration (§4.12, §6.11). **Paper Q&A** (Session 3.6): `POST /api/v1/papers/{id}/questions` answers a question from that paper's own passages (RAG): retrieval within the paper, its abstract and conclusion as anchors, numbered and located passages, a grounding prompt, one LLM request, and citation checks; it says when the paper doesn't contain the answer (§4.13, §6.12). No Q&A user interface, conversation memory, OCR, LLM metadata extraction or multi-paper answers yet. Everything marked *planned* or **Open decision** is not built.
+> **Status (Session 3.7):** the frontend, backend and database foundation are **built and verified**, and both apps are organized for the ten modules: a layered backend under `/api/v1`, and a routed frontend with the application shell, the dashboard and a page for every module (empty states until each module is built). The browser calls the API through CORS; the API connects to PostgreSQL 16 + pgvector through SQLAlchemy; Alembic manages the schema. The **first domain tables** exist (Session 2.1): `users`, `workspaces`, `papers` and the `workspace_papers` link (§6.4), and the first domain API: workspace CRUD under `/api/v1/workspaces` (§4.4), acting as a **development-only identity** because authentication doesn't exist yet. The **Research Workspace module is the first one built end to end** (Session 2.3): list, create, view, edit and delete in the browser (§5.6), and the dashboard's Workspaces slot shows real data. **PDF upload and private file storage** exist on the backend (Session 2.4): `POST /api/v1/papers/upload` validates and stores a PDF as a new Library paper (optionally linked to a workspace), and `GET /api/v1/papers/{id}/file` serves it back to its owner only (§4.5, §6.6). **Text extraction** (Session 2.5) runs in the background after each upload: PyMuPDF extracts page text and detects title, abstract, authors, DOI and arXiv id, each with a source and confidence, and processing status is tracked per file (`uploaded` → `processing` → `completed` | `failed`), with retry (§4.6, §6.7). The **Research Library interface** (Session 2.6) is the second module built end to end: upload PDFs with byte-level progress, watch each one's processing, browse the catalogue (newest first, filter by workspace) and open a paper's record, its detected metadata with provenance, its extraction state, its PDF and its extracted text (§4.7, §5.7). **Organization and search** (Session 2.7): metadata search, status filter and sort on the paper list, editing a paper's details (edited fields become the user's), adding existing papers to workspaces and removing them, and deleting papers with their extracted text and stored file (§4.8, §5.8). The **Intelligent Reader** (Session 3.1, the first Phase 3 session) opens a Library paper's stored PDF in place: PDF.js renders the pages (with selectable text) in a scrolling desk with page navigation, zoom and the paper's details in a side panel, using the same paper records and file endpoint (§5.9). **Document chunking** (Session 3.2) prepares the extracted text for retrieval: every completed extraction is split into overlapping, section-aware passages of a configurable token size, each stored in `paper_chunks` with its pages and character offsets, and served by `GET /api/v1/papers/{id}/chunks` (§4.9, §6.8). **Embeddings** (Session 3.3): after chunking, a second background task embeds every chunk with a local Sentence Transformers model (BAAI/bge-small-en-v1.5, 384 dimensions, CPU) and stores the vectors in `paper_chunks.embedding vector(384)` (pgvector), with status, retries and no duplicate work (§4.10, §6.9). **Semantic retrieval** (Session 3.4): `POST /api/v1/search` embeds a question with the same model and ranks the user's chunks by cosine similarity in one pgvector query, within one paper, selected papers, a workspace or the whole Library, with top-k, a calibrated relevance cut-off, and a list of the papers that couldn't be searched yet (§4.11, §6.10). **LLM inference** (Session 3.5): a reusable, provider-isolated LLM service (`services/llm.py`) calls Google's Gemini API (free tier, `gemini-3.5-flash-lite` by default) with a system instruction, a prompt and context blocks, with retries, rate-limit and quota handling and typed errors; `GET /api/v1/health/llm` reports its configuration (§4.12, §6.11). **Paper Q&A** (Session 3.6): `POST /api/v1/papers/{id}/questions` answers a question from that paper's own passages (RAG): retrieval within the paper, its abstract and conclusion as anchors, numbered and located passages, a grounding prompt, one LLM request, and citation checks; it says when the paper doesn't contain the answer (§4.13, §6.12). **Citations and evidence attribution** (Session 3.7): each answer is split into claims, each tied to the passages *it* cites, with unsupported statements and numbers or quotations missing from their cited passage flagged (§6.13); the Reader's panel has an **Ask** tab where answers show citation markers that open the cited PDF page, and the cited passages' real text (§5.9). No conversation memory, passage highlighting on the page, OCR, LLM metadata extraction or multi-paper answers yet. Everything marked *planned* or **Open decision** is not built.
 
 ---
 
@@ -86,6 +86,7 @@ axiom/
 │   │   ├── services/retrieval.py   # Semantic search: query vector → top-k chunks by cosine similarity (§6.10)
 │   │   ├── services/llm.py         # LLM inference: LLMClient + GeminiClient (REST), retries, typed errors (§6.11)
 │   │   ├── services/paper_qa.py    # Paper RAG: retrieve → context → prompt → LLM → citation checks (§6.12)
+│   │   ├── services/citations.py   # Evidence attribution: answer → claims → their citations + evidence checks (§6.13)
 │   │   ├── services/errors.py      # Domain errors (NotFound, Conflict, InvalidFile, UnsupportedFileType, FileTooLarge, Storage, ModelUnavailable, LLM)
 │   │   ├── storage/local.py        # LocalFileStorage: private files under STORAGE_DIR (§6.6)
 │   │   ├── models/__init__.py      # Imports every model so Base.metadata (and Alembic) sees it
@@ -379,6 +380,11 @@ There is deliberately **no public "send a prompt" endpoint**: without authentica
 - `sources[n].number` is the `[n]` in the answer. `kind` is `retrieved` (with its `similarity`), `abstract` or `conclusion` (always included). Pages and offsets locate each passage for the Reader.
 - `grounding.checked` lists what was verified (citations point at supplied passages). Claims themselves are not verified; `notes` carries the warnings to show with an answer.
 - Cost: one LLM request per question (≈ 2–3k input tokens), none for `no_relevant_passages`.
+- **Session 3.7 additions:**
+  - each source carries `paper_id`, `paper_title` and `page_label` ("p. 4" / "pp. 4–5", PDF pages);
+  - `blocks: [{type: paragraph|list_item|heading, depth, number, claims: [{text, citations, status: cited|uncited|insufficient|no_claim, unmatched_numbers, unmatched_quotes, invalid_citations}]}]`;
+  - `attribution: {claims, cited, uncited, insufficient, with_unmatched_evidence}`;
+  - `grounding.checked` lists `cited_numbers_and_quotes_appear_in_cited_passages` when a model answered, and is empty when none did (§6.13).
 
 ## 5. Frontend architecture
 
@@ -524,7 +530,13 @@ The Reader opens a paper from the Library: the same `papers` record and the same
                          + a reading-position track (Understand hue)
          PdfViewport     the desk: one scroller, page boxes laid out from known sizes
            └─ PdfPage ×N  drawn only near the screen: canvas (page.render) + TextLayer (selectable text)
-         ReaderPanel     title, authors, year, venue, pages, DOI/arXiv, added, abstract; link to the record
+         ReaderPanel     tabs (Details | Ask), arrow keys between them; both stay mounted
+           PaperDetails  title, authors, year, venue, pages, DOI/arXiv, added, abstract; link to the record
+           AskPanel      question box (Enter asks), starter questions (fill, don't ask), answers newest first
+             AnswerView  claims with citation markers [n] → viewport.goToPage(source.start_page);
+                         flags in text: "no source cited", "41.8 isn't in source 3", "quotation not found…";
+                         cited passages (page, section, real text); uncited ones collapsed as "given, not cited"
+       useQuestions(paper.id)   the questions while the paper is open (Reader state, survives closing the panel)
 /reader                                                            ReaderIndexPage (50 most recent papers with a PDF)
 ```
 
@@ -978,16 +990,74 @@ POST /papers/{id}/questions {question}
 - **Verification is mechanical.** Citations are checked to exist, not that each cited passage *supports* its claim. An "entailment" check would need a second model call per answer.
 - **Citations are per passage, not per sentence or character span.**
 
-**Tests:** `tests/services/test_paper_qa.py` (20) and `tests/api/test_paper_qa_api.py` (11), with `FakeLLM` (now the default in `db_client`) and `FakeEmbedder`. Mutation checks (search the whole Library, always call the LLM, keep reference lists, accept any citation number) each make tests fail.
+**Tests:** `tests/services/test_paper_qa.py` (20) and `tests/api/test_paper_qa_api.py` (11; 12 after Session 3.7), with `FakeLLM` (now the default in `db_client`) and `FakeEmbedder`. Mutation checks (search the whole Library, always call the LLM, keep reference lists, accept any citation number) each make tests fail.
 
 **Deferred:**
-- the Q&A panel in the Reader (citations that jump to the page and highlight the passage, using the returned offsets);
 - conversation history (follow-up questions);
 - streaming answers;
 - table-aware extraction;
 - an entailment check;
 - question rewriting (e.g. HyDE) for better recall;
 - questions across several papers (Research Intelligence).
+
+### 6.13 Citations and evidence attribution (Session 3.7)
+
+**The problem.** A RAG answer that merely *lists* the passages it was given proves nothing. Every passage in the prompt would look like a citation. Attribution has to answer: which statement comes from which passage, and where is that in the PDF?
+
+```
+LLM answer (rule 8: plain text, a citation at the end of each sentence)
+ └─ services/citations.attribute(answer, passages)
+     blocks:  one per line: list item ("- ", "1."), heading ("**X**", "#", short "…:" lead-in), paragraph
+     claims:  each block split into sentences by chunking.split_sentences (the chunker's own splitter:
+              "et al." and "e.g." don't end a sentence)
+     per claim:
+       citations   the [n] inside that sentence that name a supplied passage ([1,3], [2-4], [Passage 2])
+       status      cited | uncited (asserts, cites nothing) | insufficient ("the paper does not state…")
+                   | no_claim (heading / lead-in)
+       evidence checks against the text of ITS cited passages only (not all passages):
+         unmatched_numbers  numbers ≥ 10, decimals and percentages not found (4,500,000 = 4500000;
+                            "28" doesn't match "28.4"; small integers skipped: "six" vs "6")
+         unmatched_quotes   "quoted text" (≥ 3 words) not found verbatim (normalized: quote and dash
+                            styles, case, whitespace, letter-hyphen-letter joined: "position- wise")
+       invalid_citations  [n] that no supplied passage has
+```
+
+**The source reference format** (one shape everywhere, built from what retrieval stored; nothing is inferred):
+- `number`: the `[n]` the answer uses;
+- `paper_id`, `paper_title`;
+- `page_label`: "p. 4" / "pp. 4–5" (1-based PDF pages, as the Reader numbers them; *not* the page numbers printed in the paper);
+- `section`, `chunk_index`;
+- `start_page` / `start_offset` / `end_page` / `end_offset` (into `paper_pages.text`);
+- `text`: the passage itself, verbatim.
+
+**What the statuses mean, and don't:**
+- `cited` = *the model attributed* the sentence to that passage. It is **not** verified support.
+- The number and quote checks catch one class of mismatch: a value or quotation absent from the evidence. They can't catch a real number from the wrong row or column. Live example, BERT SQuAD: "Test F1 90.9" cites the right table, but 90.9 is in the **Dev** column. The check passes, and the citation lets the user see the mistake on p. 7 in one click.
+- So `grounding.checked` names exactly two checks, and the UI says "a citation shows where the answer says a statement comes from; it isn't checked to support it".
+
+**In the Reader (§5.9):**
+- A citation marker opens `start_page` through `PdfViewport.goToPage`. Below 1024px the panel covers the desk, so it closes; the answers survive in `useQuestions`.
+- Only `cited` passages are listed as citations. Passages given to the model but not cited are behind a disclosure labelled "given to the AI, not cited".
+- Unsupported claims are flagged in words, not only colour.
+
+**Verified (live, gemini-3.5-flash-lite, Attention + BERT, 2 questions through the browser; plus replays of the saved real responses for UI states):**
+- every claim citation rendered as a marker; the source cards were exactly the cited passages; every marker opened its source's start page;
+- **page check with an independent engine:** for all 16 sources (cited and not), pdf.js found 76–100% of the passage's 6-word shingles on the page(s) the source names, and 0–3% on a neighbouring page. Chunks come from PyMuPDF; the shortfall is extraction differences (math, ligatures, table order, masked running headers);
+- narrow window (900px): a marker closes the covering panel and opens the page; reopening keeps the answer;
+- tabs work with the arrow keys; a starter question fills the box without spending quota; light and dark themes;
+- warning flags rendered from a real attribution of a hand-written answer over BERT's real passages (UI fixture, labelled as such).
+
+**Tests:**
+- `tests/services/test_citations.py` (14 test functions), on real Attention sentences: per-sentence citations, abbreviations, uncited and lead-ins, insufficient phrasing, numbers checked against the *cited* passage only, number formats, verbatim quotes and hyphenation, invalid numbers, lists and headings, the summary, page labels;
+- the API contract and claim test in `tests/api/test_paper_qa_api.py`;
+- mutation checks (check numbers against all passages, skip the number check, never mark uncited, accept unsupplied numbers) each fail tests.
+
+**Deferred:**
+- **highlighting the cited passage on the page.** The offsets index PyMuPDF's page text; pdf.js builds its own text layer, with different spacing, order and ligatures. Mapping one onto the other needs fuzzy alignment (the shingle check above is the start of one);
+- entailment checking (does the passage *support* the claim; a second model call);
+- per-sentence citations of a span inside a passage;
+- links to the printed page numbers;
+- persisting questions and answers.
 
 ## 7. Security baseline (applies from the first line of code)
 
@@ -1002,7 +1072,7 @@ POST /papers/{id}/questions {question}
 - Uploaded files (PDFs) are treated as untrusted (Session 2.4, §4.5 and §6.6): request-body and per-file size limits, extension + declared type + `%PDF-` content check, server-generated storage names, private storage directory, owner-only retrieval with `nosniff`. Files are never executed or parsed on the server yet; text extraction (later) must treat them as hostile input too.
 - PDF parsing (Session 2.5) uses MuPDF on untrusted bytes: PDF parser forced, page cap, no rendering or JavaScript, failures recorded with safe messages. It runs in the API process; isolating it in a worker process with a time limit is deferred (§6.7).
 - Request bodies are capped app-wide at 1 MiB (`max_body_size` in `main.py`); routes that need more set their own limit.
-- The LLM API key (`GEMINI_API_KEY`) is a `SecretStr` read only by the backend; it's sent in a header (never a URL), never logged, never returned by any endpoint. Frontend code never calls the LLM provider directly. Text from documents passed as LLM context is data: callers wrap it in delimited blocks and tell the model not to follow instructions inside it (prompt injection; paper Q&A does, §6.12, tested once live). Q&A answers are generated text, never HTML: a client must render them as text/markdown, never as raw HTML.
+- The LLM API key (`GEMINI_API_KEY`) is a `SecretStr` read only by the backend; it's sent in a header (never a URL), never logged, never returned by any endpoint. Frontend code never calls the LLM provider directly. Text from documents passed as LLM context is data: callers wrap it in delimited blocks and tell the model not to follow instructions inside it (prompt injection; paper Q&A does, §6.12, tested once live). Q&A answers are generated text, never HTML: a client must render them as text/markdown, never as raw HTML. The Reader renders claims as React text nodes, with only `**bold**` turned into `<strong>` (§6.13).
 - Experiment Lab code execution must be **sandboxed** (designed when that module is built).
 
 ## 8. Open decisions

@@ -1,4 +1,4 @@
-import { ChevronLeft, ChevronRight, ExternalLink, Minus, PanelRight, Plus } from 'lucide-react'
+import { ChevronLeft, ChevronRight, ExternalLink, MessageSquareQuote, Minus, PanelRight, Plus } from 'lucide-react'
 import { useState } from 'react'
 import { Link } from 'react-router'
 import { STAGE_STYLES } from '@/app/modules'
@@ -7,6 +7,7 @@ import { Input } from '@/components/ui/input'
 import { NativeSelect } from '@/components/ui/native-select'
 import { Tooltip } from '@/components/ui/tooltip'
 import { cn } from '@/lib/utils'
+import type { PanelView } from './ReaderPanel'
 import { MAX_PERCENT, MIN_PERCENT, stepZoom, ZOOM_STEPS, type Zoom } from './zoom'
 
 /** The document's state, as far as the toolbar needs it. Null while it loads or if it failed. */
@@ -26,16 +27,18 @@ type ReaderToolbarProps = {
   recordHref: string
   fileUrl: string | null
   navigation: ReaderNavigation | null
-  panelOpen: boolean
-  onTogglePanel: () => void
+  /** Which panel view is open, or null when the panel is hidden. */
+  panel: PanelView | null
+  /** Open that view, or hide the panel if it's the one showing. */
+  onTogglePanel: (view: PanelView) => void
 }
 
 /**
  * The reader's bar: back to the record, the title, page navigation, zoom, and
- * the panel toggle. Its bottom edge is a track in the Understand hue that fills
+ * the panel toggles (Ask, Details). Its bottom edge is a track in the Understand hue that fills
  * as you move through the paper: the reading position at a glance.
  */
-export function ReaderToolbar({ title, recordHref, fileUrl, navigation, panelOpen, onTogglePanel }: ReaderToolbarProps) {
+export function ReaderToolbar({ title, recordHref, fileUrl, navigation, panel, onTogglePanel }: ReaderToolbarProps) {
   const progress = navigation && navigation.pageCount > 1 ? (navigation.currentPage - 1) / (navigation.pageCount - 1) : navigation ? 1 : 0
 
   return (
@@ -64,14 +67,26 @@ export function ReaderToolbar({ title, recordHref, fileUrl, navigation, panelOpe
             </Button>
           </Tooltip>
         )}
-        <Tooltip label={panelOpen ? 'Hide details' : 'Show details'}>
+        <Tooltip label={panel === 'ask' ? 'Hide questions' : 'Ask this paper'}>
+          <Button
+            variant="ghost"
+            size="icon"
+            aria-label="Ask this paper"
+            aria-pressed={panel === 'ask'}
+            onClick={() => onTogglePanel('ask')}
+            className={cn(panel === 'ask' && 'bg-accent text-foreground')}
+          >
+            <MessageSquareQuote />
+          </Button>
+        </Tooltip>
+        <Tooltip label={panel === 'details' ? 'Hide details' : 'Show details'}>
           <Button
             variant="ghost"
             size="icon"
             aria-label="Paper details"
-            aria-pressed={panelOpen}
-            onClick={onTogglePanel}
-            className={cn(panelOpen && 'bg-accent text-foreground')}
+            aria-pressed={panel === 'details'}
+            onClick={() => onTogglePanel('details')}
+            className={cn(panel === 'details' && 'bg-accent text-foreground')}
           >
             <PanelRight />
           </Button>

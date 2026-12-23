@@ -285,6 +285,13 @@ def _sentences(text: str, start: int, end: int, section: str | None) -> list[_Sp
     return result
 
 
+def split_sentences(text: str) -> list[tuple[int, int]]:
+    """Sentence spans (start, end) in `text`, with the same abbreviation-aware rules the
+    chunker uses. Public so other text (e.g. LLM answers, services/citations.py) is
+    split the same way."""
+    return [(span.start, span.end) for span in _sentences(text, 0, len(text), None)]
+
+
 def _is_abbreviation(text: str, sentence_start: int, dot: int) -> bool:
     """Is the '.' at `dot` the end of an abbreviation or an initial, not of a sentence?"""
     if text[dot] != ".":

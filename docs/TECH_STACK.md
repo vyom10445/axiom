@@ -241,3 +241,14 @@ New dependencies are added only with a stated reason, recorded here.
 **Not added:**
 - **LangChain / LlamaIndex RAG pipelines:** the workflow is five visible steps in ~150 lines. A framework would hide the prompt and context construction this session is meant to teach and test.
 - **A re-ranker or an entailment (NLI) model:** would improve recall or check claims, at the cost of another model or an extra LLM call per answer. Deferred (ARCHITECTURE §6.12).
+
+## Session 3.7: Citations and evidence attribution
+
+**No new dependencies.**
+- Claim splitting reuses the chunker's sentence splitter (`chunking.split_sentences`, now public).
+- The evidence checks are a few regular expressions.
+- The Reader UI uses existing primitives (Badge, Tooltip, Textarea, Button, EmptyState, ErrorNotice) and Lucide icons.
+
+**Not added:**
+- **A markdown renderer** (react-markdown etc.): answers are split into claims on the server, and only `**bold**` is rendered. A renderer would bring HTML-rendering risk and a dependency for one feature.
+- **An NLI / entailment model** to verify that a passage supports a claim: another local model (hundreds of MB), or a second LLM call per answer. Deferred (ARCHITECTURE §6.13).

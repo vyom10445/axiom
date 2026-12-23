@@ -1,9 +1,92 @@
 import { ExternalLink, X } from 'lucide-react'
+import { useRef } from 'react'
 import { Link } from 'react-router'
 import { Button } from '@/components/ui/button'
 import { Tooltip } from '@/components/ui/tooltip'
 import { longDate } from '@/lib/format'
+import { cn } from '@/lib/utils'
 import type { ReaderPaper } from './api'
+
+export type PanelView = 'details' | 'ask'
+
+const VIEWS: { id: PanelView; label: string }[] = [
+  { id: 'details', label: 'Details' },
+  { id: 'ask', label: 'Ask' },
+]
+
+/**
+ * The reader's side panel: tabs for the paper's details and for questions about it.
+ * Both views stay mounted while the panel is open (hidden, not unmounted), so a
+ * half-typed question or a scrolled answer list survives switching tabs.
+ */
+export function ReaderPanel({
+  view,
+  onViewChange,
+  onClose,
+  details,
+  ask,
+}: {
+  view: PanelView
+  onViewChange: (view: PanelView) => void
+  onClose: () => void
+  details: React.ReactNode
+  ask: React.ReactNode
+}) {
+  const tabs = useRef<(HTMLButtonElement | null)[]>([])
+
+  // Arrow keys move between tabs (WAI-ARIA tabs pattern, automatic activation).
+  function onKeyDown(event: React.KeyboardEvent, index: number) {
+    const step = event.key === 'ArrowRight' ? 1 : event.key === 'ArrowLeft' ? -1 : 0
+    if (!step) return
+    event.preventDefault()
+    const next = (index + step + VIEWS.length) % VIEWS.length
+    onViewChange(VIEWS[next].id)
+    tabs.current[next]?.focus()
+  }
+
+  return (
+    <div className="flex min-h-0 flex-1 flex-col">
+      <div className="sticky top-0 z-10 flex h-11 shrink-0 items-center gap-1 border-b border-border bg-sheet px-3">
+        <div role="tablist" aria-label="Panel" className="flex flex-1 items-center gap-1">
+          {VIEWS.map((v, i) => (
+            <button
+              key={v.id}
+              ref={(el) => {
+                tabs.current[i] = el
+              }}
+              type="button"
+              role="tab"
+              id={`reader-tab-${v.id}`}
+              aria-selected={view === v.id}
+              aria-controls={`reader-view-${v.id}`}
+              tabIndex={view === v.id ? 0 : -1}
+              onClick={() => onViewChange(v.id)}
+              onKeyDown={(e) => onKeyDown(e, i)}
+              className={cn(
+                'relative h-11 cursor-pointer px-2 type-body font-medium transition-colors',
+                view === v.id
+                  ? 'text-foreground after:absolute after:inset-x-2 after:-bottom-px after:h-0.5 after:bg-stage-understand'
+                  : 'text-muted-foreground hover:text-foreground',
+              )}
+            >
+              {v.label}
+            </button>
+          ))}
+        </div>
+        <Tooltip label="Hide the panel">
+          <Button variant="ghost" size="icon-sm" aria-label="Hide the panel" onClick={onClose} className="-mr-1">
+            <X />
+          </Button>
+        </Tooltip>
+      </div>
+      {VIEWS.map((v) => (
+        <div key={v.id} role="tabpanel" id={`reader-view-${v.id}`} aria-labelledby={`reader-tab-${v.id}`} hidden={view !== v.id}>
+          {v.id === 'details' ? details : ask}
+        </div>
+      ))}
+    </div>
+  )
+}
 
 const DETECTABLE = ['title', 'authors', 'abstract', 'doi', 'arxiv_id'] as const
 
@@ -12,10 +95,9 @@ const DETECTABLE = ['title', 'authors', 'abstract', 'doi', 'arxiv_id'] as const
  * from the paper's record; values filled in automatically are flagged once,
  * because detection is evidence, not fact.
  *
- * The panel is the reader's second column (ReaderLayout); notes, questions and
- * citations will join it as further sections when those features exist.
+ * Shown in the panel's Details tab; questions are the Ask tab (AskPanel).
  */
-export function ReaderPanel({ paper, pageCount, recordHref, onClose }: { paper: ReaderPaper; pageCount: number | null; recordHref: string; onClose: () => void }) {
+export function PaperDetails({ paper, pageCount, recordHref }: { paper: ReaderPaper; pageCount: number | null; recordHref: string }) {
   const detected = DETECTABLE.some((field) => {
     const source = paper.metadata_sources[field]
     return source !== undefined && source !== 'user' && (field === 'authors' ? paper.authors.length > 0 : paper[field] !== null)
@@ -23,14 +105,7 @@ export function ReaderPanel({ paper, pageCount, recordHref, onClose }: { paper: 
 
   return (
     <div className="grid gap-6 p-5">
-      <div className="flex items-start justify-between gap-3">
-        <h2 className="m-0 type-heading break-words text-foreground">{paper.title}</h2>
-        <Tooltip label="Hide details">
-          <Button variant="ghost" size="icon-sm" aria-label="Hide details" onClick={onClose} className="-mt-0.5 -mr-1.5">
-            <X />
-          </Button>
-        </Tooltip>
-      </div>
+      <h2 className="m-0 type-heading break-words text-foreground">{paper.title}</h2>
 
       {paper.authors.length > 0 ? (
         <p className="m-0 -mt-3 type-body text-muted-foreground">{paper.authors.join(', ')}</p>

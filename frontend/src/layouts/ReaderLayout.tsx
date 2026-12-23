@@ -5,7 +5,7 @@ type ReaderLayoutProps = {
   toolbar: React.ReactNode
   /** The document: the recessed desk with raised pages. Scrolls by itself. */
   children: React.ReactNode
-  /** The side panel beside the document (paper details today; notes, questions, citations later). */
+  /** The side panel beside the document: paper details and questions (notes later). */
   panel?: React.ReactNode
   panelOpen?: boolean
   panelLabel?: string
@@ -40,7 +40,7 @@ export function ReaderLayout({ toolbar, children, panel, panelOpen = false, pane
           <aside
             aria-label={panelLabel}
             className={cn(
-              'absolute inset-y-0 right-0 z-10 flex w-[min(22rem,100%)] flex-col overflow-y-auto border-l border-border bg-sheet shadow-overlay',
+              'absolute inset-y-0 right-0 z-10 flex w-[min(24rem,100%)] flex-col overflow-y-auto border-l border-border bg-sheet shadow-overlay',
               'motion-safe:animate-[page-in_180ms_var(--ease-out)] lg:static lg:shadow-none',
             )}
           >
