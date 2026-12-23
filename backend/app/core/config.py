@@ -75,6 +75,17 @@ class Settings(BaseSettings):
     # Checked before any request is sent, to protect the free tier's token budget.
     llm_max_input_chars: int = Field(default=200_000, ge=1000, le=4_000_000)
 
+    # Paper Q&A (services/paper_qa.py, docs/ARCHITECTURE.md §6.12). Passages scoring below
+    # QA_MIN_SIMILARITY aren't shown to the model; if none pass, the answer is "not covered"
+    # and no LLM request is made. The context budget keeps each question small (one
+    # request, a few thousand tokens) for the free tier.
+    qa_top_k: int = Field(default=6, ge=1, le=20)
+    # 0.45, not search's 0.62: generic paper questions ("what are the limitations?") score
+    # 0.48–0.63 against their own paper; off-topic ones 0.35–0.50 (measured, §6.12).
+    qa_min_similarity: float = Field(default=0.45, ge=-1.0, le=1.0)
+    # ~20k characters ≈ 5k tokens: 6 retrieved passages + abstract + conclusion.
+    qa_max_context_chars: int = Field(default=20_000, ge=1000, le=200_000)
+
     @field_validator("storage_dir")
     @classmethod
     def resolve_storage_dir(cls, value: Path) -> Path:

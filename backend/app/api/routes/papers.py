@@ -12,6 +12,8 @@
     GET  /papers/{id}/text        extracted text, page by page → 200 | 404 | 409 (not completed)
     GET  /papers/{id}/chunks      passages for retrieval, with pages and offsets → 200 | 404 | 409
     POST /papers/{id}/embeddings  (re-)generate missing chunk embeddings → 202 | 404 | 409
+    POST /papers/{id}/questions   answer a question from this paper's passages (RAG)
+                                  → 200 | 404 | 409 (not ready) | 422 | 429 | 502 | 503
 
 Text extraction runs as a background task: the upload (or retry) responds first,
 with processing_status "uploaded"; the task then claims the file and moves it to
@@ -43,9 +45,10 @@ from fastapi import APIRouter, BackgroundTasks, File, Form, Query, Request, Resp
 from fastapi.responses import FileResponse
 from pydantic import StringConstraints
 
-from app.api.deps import CurrentUser, DbSession, EmbedderDep, SessionScopeDep, SettingsDep, StorageDep
+from app.api.deps import CurrentUser, DbSession, EmbedderDep, LLMDep, SessionScopeDep, SettingsDep, StorageDep
 from app.core.config import get_settings
 from app.schemas.common import ErrorResponse
+from app.schemas.paper_qa import AnswerResponse, AnswerSource, Grounding, QuestionRequest, Usage
 from app.schemas.papers import (
     ChunkRead,
     PageRead,
@@ -58,7 +61,7 @@ from app.schemas.papers import (
     ProcessingStatus,
     SearchText,
 )
-from app.services import paper_embedding, paper_processing
+from app.services import paper_embedding, paper_processing, paper_qa
 from app.services import papers as paper_service
 
 router = APIRouter(prefix="/papers", tags=["papers"])
@@ -317,3 +320,77 @@ def request_embeddings(
     paper = paper_embedding.request_embedding(db, user.id, paper_id, embedder.model_id)
     background_tasks.add_task(paper_embedding.run_embedding, session_scope, embedder, paper.file.id)
     return PaperRead.model_validate(paper)
+
+
+@router.post(
+    "/{paper_id}/questions",
+    response_model=AnswerResponse,
+    responses={
+        **NOT_FOUND,
+        status.HTTP_409_CONFLICT: _error("The paper isn't ready for questions (still processing, failed, no text)"),
+        status.HTTP_429_TOO_MANY_REQUESTS: _error("The language model's rate limit or daily quota (see Retry-After)"),
+        status.HTTP_502_BAD_GATEWAY: _error("The language model's response couldn't be used"),
+        status.HTTP_503_SERVICE_UNAVAILABLE: _error("A model is unavailable or not configured"),
+    },
+)
+def ask_question(
+    paper_id: uuid.UUID,
+    body: QuestionRequest,
+    db: DbSession,
+    user: CurrentUser,
+    settings: SettingsDep,
+    embedder: EmbedderDep,
+    llm: LLMDep,
+) -> AnswerResponse:
+    """Answer a question using only this paper's passages, with the passages as sources.
+
+    One language-model request per question (none when nothing relevant is found).
+    Nothing is stored. Read `grounding` and `notes` before trusting an answer: citations
+    are checked to point at real passages, but claims are not verified.
+    """
+    result = paper_qa.answer_question(
+        db,
+        embedder,
+        llm,
+        user.id,
+        paper_id,
+        body.question,
+        top_k=body.top_k or settings.qa_top_k,
+        min_similarity=settings.qa_min_similarity,
+        max_context_chars=settings.qa_max_context_chars,
+    )
+    return AnswerResponse(
+        paper_id=paper_id,
+        question=result.question,
+        answer=result.answer,
+        status=result.status,
+        sources=[
+            AnswerSource(
+                number=source.number,
+                cited=source.cited,
+                kind=source.kind,
+                similarity=source.similarity,
+                chunk_index=source.hit.chunk_index,
+                text=source.hit.text,
+                section=source.hit.section,
+                start_page=source.hit.start_page,
+                start_offset=source.hit.start_offset,
+                end_page=source.hit.end_page,
+                end_offset=source.hit.end_offset,
+            )
+            for source in result.sources
+        ],
+        grounding=Grounding(
+            cited_numbers=result.grounding.cited_numbers,
+            invalid_citations=result.grounding.invalid_citations,
+            uncited=result.grounding.uncited,
+            says_insufficient=result.grounding.says_insufficient,
+        ),
+        model=result.model,
+        truncated=result.truncated,
+        passages_retrieved=result.passages_retrieved,
+        passages_omitted=result.passages_omitted,
+        below_threshold=result.below_threshold,
+        notes=result.notes,
+        usage=Usage(input_tokens=result.input_tokens, output_tokens=result.output_tokens, latency_ms=result.latency_ms),
+    )

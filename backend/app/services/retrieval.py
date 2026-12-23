@@ -35,7 +35,7 @@ import uuid
 from dataclasses import dataclass, field
 from typing import Literal
 
-from sqlalchemy import func, select
+from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
 
 from app.models import Paper, PaperChunk, PaperFile, workspace_papers
@@ -95,8 +95,13 @@ def search_chunks(
     min_similarity: float,
     paper_ids: list[uuid.UUID] | None = None,
     workspace_id: uuid.UUID | None = None,
+    exclude_sections: str | None = None,
 ) -> SearchResult:
     """Rank the scope's chunks by similarity to `query` and return the best `top_k`.
+
+    `exclude_sections`: a case-insensitive regular expression; chunks whose section
+    heading matches it are skipped (paper Q&A uses it for reference lists, which match
+    almost any question on cited titles). Chunks with no section are kept.
 
     Raises NotFoundError (a paper or the workspace isn't the user's) or
     ModelUnavailableError (the query couldn't be embedded).
@@ -123,6 +128,7 @@ def search_chunks(
             PaperFile.owner_id == owner_id,
             PaperFile.embedding_status == "completed",
             PaperFile.embedding_model == embedder.model_id,
+            *_section_filter(exclude_sections),
         )
         # Ties (identical vectors) in a stable order: the same query gives the same list.
         .order_by(distance, PaperChunk.paper_file_id, PaperChunk.chunk_index)
@@ -156,7 +162,7 @@ def search_chunks(
     searched_chunks = db.scalar(
         select(func.count())
         .select_from(PaperChunk)
-        .where(PaperChunk.paper_file_id.in_(file_ids), PaperChunk.embedding.is_not(None))
+        .where(PaperChunk.paper_file_id.in_(file_ids), PaperChunk.embedding.is_not(None), *_section_filter(exclude_sections))
     )
     return SearchResult(
         hits=hits,
@@ -165,6 +171,13 @@ def search_chunks(
         searched_chunks=searched_chunks or 0,
         unsearchable=unsearchable,
     )
+
+
+def _section_filter(pattern: str | None) -> list:
+    if pattern is None:
+        return []
+    # `!~*` is PostgreSQL's case-insensitive "doesn't match"; the pattern is a bound parameter.
+    return [or_(PaperChunk.section.is_(None), PaperChunk.section.op("!~*")(pattern))]
 
 
 def _scope(

@@ -233,3 +233,11 @@ New dependencies are added only with a stated reason, recorded here.
 - **`openai` / `groq` / `ollama` clients:** one provider only. The session's brief rules out multi-provider orchestration.
 - **LangChain / LlamaIndex:** frameworks for chaining prompts; unnecessary for one call, and they hide the request.
 - **`tenacity` (retry library):** the retry loop is ~25 lines and needs Gemini-specific decisions (RetryInfo, daily vs per-minute quota).
+
+## Session 3.6: Paper question answering (RAG)
+
+**No new dependencies.** RAG is composed from what exists: retrieval (pgvector + the local embedder, Session 3.4) and the LLM service (Gemini over `httpx2`, Session 3.5). Each question costs one Gemini request.
+
+**Not added:**
+- **LangChain / LlamaIndex RAG pipelines:** the workflow is five visible steps in ~150 lines. A framework would hide the prompt and context construction this session is meant to teach and test.
+- **A re-ranker or an entailment (NLI) model:** would improve recall or check claims, at the cost of another model or an extra LLM call per answer. Deferred (ARCHITECTURE §6.12).
