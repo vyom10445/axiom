@@ -97,8 +97,10 @@ export function AppLayout() {
                 </div>
                 <Toolbar />
                 <div ref={scrollRef} className="min-h-0 flex-1 overflow-y-auto">
-                  {/* Keyed by path: each page enters with a short fade and rise. */}
-                  <div key={pathname} className="motion-safe:animate-[page-in_220ms_var(--ease-out)]">
+                  {/* Keyed by path: each page enters with a short fade and rise. A column
+                      at least as tall as the sheet, so a full-height page (the Reader)
+                      can fill it with flex-1; document pages just flow and scroll. */}
+                  <div key={pathname} className="flex min-h-full flex-col motion-safe:animate-[page-in_220ms_var(--ease-out)]">
                     <Outlet />
                   </div>
                 </div>

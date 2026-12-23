@@ -50,6 +50,11 @@
   --highlighter: #e9d65a; /* selection and marked passages */
   --on-highlighter: #12152a; /* stays dark in both themes */
 
+  /* A PDF page in the Reader: the document's own surface, the same in both
+     themes (a paper is printed on white; recoloring it would misrepresent it). */
+  --paper: #ffffff;
+  --paper-ink: #5c6175; /* placeholders drawn on the page: 6.1 on paper */
+
   --success-ink: #4cc38a; /* ≥ 7.4 */
   --warning-ink: #e3a73b; /* ≥ 7.7 */
   --danger-ink: #ff7a6e; /* ≥ 6.4 */
@@ -182,6 +187,8 @@
   --color-pressed: var(--pressed);
   --color-highlight: var(--highlight);
   --color-highlight-foreground: var(--highlight-foreground);
+  --color-paper: var(--paper);
+  --color-paper-foreground: var(--paper-ink);
   --color-destructive: var(--destructive);
   --color-success: var(--success);
   --color-warning: var(--warning);
@@ -430,6 +437,83 @@
   }
   &:active {
     translate: 0 1px;
+  }
+}
+
+/* -----------------------------------------------------------------------------
+   5b. The Reader's text layer (features/reader/PdfPage.tsx).
+      pdf.js lays transparent text spans exactly over the painted page, so text
+      can be selected, copied and read by screen readers. These rules are the
+      essentials of pdf.js's own .textLayer CSS (web/pdf_viewer.css), which
+      depends on its viewer; the page element sets --total-scale-factor.
+   -------------------------------------------------------------------------- */
+.textLayer {
+  position: absolute;
+  inset: 0;
+  overflow: clip;
+  text-align: initial;
+  line-height: 1;
+  letter-spacing: normal;
+  word-spacing: normal;
+  text-size-adjust: none;
+  forced-color-adjust: none;
+  transform-origin: 0 0;
+  caret-color: var(--paper-ink);
+  z-index: 0;
+  --min-font-size: 1;
+  --text-scale-factor: calc(var(--total-scale-factor) * var(--min-font-size));
+  --min-font-size-inv: calc(1 / var(--min-font-size));
+
+  :is(span, br) {
+    color: transparent;
+    position: absolute;
+    white-space: pre;
+    cursor: text;
+    transform-origin: 0% 0%;
+    user-select: text;
+  }
+
+  > :not(.markedContent),
+  .markedContent span:not(.markedContent) {
+    z-index: 1;
+    --font-height: 0;
+    font-size: calc(var(--text-scale-factor) * var(--font-height));
+    --scale-x: 1;
+    --rotate: 0deg;
+    transform: rotate(var(--rotate)) scaleX(var(--scale-x)) scale(var(--min-font-size-inv));
+  }
+
+  .markedContent {
+    display: contents;
+  }
+
+  span[role='img'] {
+    user-select: none;
+    cursor: default;
+  }
+
+  /* Selection is the highlighter, translucent so the printed ink shows through. */
+  ::selection {
+    background: color-mix(in srgb, var(--highlighter) 45%, transparent);
+    color: transparent;
+  }
+
+  br::selection {
+    background: transparent;
+  }
+
+  /* Keeps a drag-selection from jumping to the end of the page. */
+  .endOfContent {
+    display: block;
+    position: absolute;
+    inset: 100% 0 0;
+    z-index: 0;
+    cursor: default;
+    user-select: none;
+  }
+
+  &.selecting .endOfContent {
+    top: 0;
   }
 }
 

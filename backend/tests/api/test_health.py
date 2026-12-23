@@ -51,6 +51,25 @@ def test_cors_preflight_from_frontend_origin(client: TestClient) -> None:
     assert response.headers.get("access-control-allow-origin") == FRONTEND_ORIGIN
 
 
+def test_cors_allows_range_requests_for_the_pdf_reader(client: TestClient) -> None:
+    # pdf.js sends Range headers cross-origin; the preflight must allow them...
+    preflight = client.options(
+        "/api/v1/health",
+        headers={
+            "Origin": FRONTEND_ORIGIN,
+            "Access-Control-Request-Method": "GET",
+            "Access-Control-Request-Headers": "range",
+        },
+    )
+    assert preflight.status_code == 200
+    assert "range" in preflight.headers["access-control-allow-headers"].lower()
+
+    # ...and the response must let it read Accept-Ranges / Content-Range.
+    response = client.get("/api/v1/health", headers={"Origin": FRONTEND_ORIGIN})
+    exposed = {h.strip().lower() for h in response.headers["access-control-expose-headers"].split(",")}
+    assert {"accept-ranges", "content-range"} <= exposed
+
+
 def test_cors_rejects_unknown_origin(client: TestClient) -> None:
     response = client.get("/api/v1/health", headers={"Origin": "https://evil.example"})
 

@@ -1,4 +1,4 @@
-import { ChevronLeft, ExternalLink, FileSearch, Pencil } from 'lucide-react'
+import { BookOpenText, ChevronLeft, ExternalLink, FileSearch, Pencil } from 'lucide-react'
 import { useCallback, useRef, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router'
 import { getModule, STAGE_STYLES } from '@/app/modules'
@@ -99,12 +99,20 @@ function PaperDetail({ paper, workspaces, onChange }: { paper: Paper; workspaces
         {!editing && (
           <div className="flex flex-wrap items-center gap-2">
             {file && (
-              <Button asChild variant="primary">
-                {/* A plain link: the browser fetches the PDF and shows it in its own viewer. */}
-                <a href={paperFileUrl(paper.id)} target="_blank" rel="noopener noreferrer">
-                  <ExternalLink /> Open PDF
-                </a>
-              </Button>
+              <>
+                {/* A route, not an import: the Reader is its own feature. */}
+                <Button asChild variant="primary">
+                  <Link to={`/reader/${paper.id}`}>
+                    <BookOpenText /> Read
+                  </Link>
+                </Button>
+                <Button asChild variant="secondary">
+                  {/* A plain link: the browser fetches the PDF and shows it in its own viewer. */}
+                  <a href={paperFileUrl(paper.id)} target="_blank" rel="noopener noreferrer">
+                    <ExternalLink /> Open PDF
+                  </a>
+                </Button>
+              </>
             )}
             <Button ref={editButton} variant="secondary" onClick={() => setEditing(true)}>
               <Pencil /> Edit details

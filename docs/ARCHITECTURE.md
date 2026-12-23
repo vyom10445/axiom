@@ -1,6 +1,6 @@
 # Axiom — Architecture
 
-> **Status (Session 2.7):** the frontend, backend and database foundation are **built and verified**, and both apps are organized for the ten modules: a layered backend under `/api/v1`, and a routed frontend with the application shell, the dashboard and a page for every module (empty states until each module is built). The browser calls the API through CORS; the API connects to PostgreSQL 16 + pgvector through SQLAlchemy; Alembic manages the schema. The **first domain tables** exist (Session 2.1): `users`, `workspaces`, `papers` and the `workspace_papers` link (§6.4), and the first domain API: workspace CRUD under `/api/v1/workspaces` (§4.4), acting as a **development-only identity** because authentication doesn't exist yet. The **Research Workspace module is the first one built end to end** (Session 2.3): list, create, view, edit and delete in the browser (§5.6), and the dashboard's Workspaces slot shows real data. **PDF upload and private file storage** exist on the backend (Session 2.4): `POST /api/v1/papers/upload` validates and stores a PDF as a new Library paper (optionally linked to a workspace), and `GET /api/v1/papers/{id}/file` serves it back to its owner only (§4.5, §6.6). **Text extraction** (Session 2.5) runs in the background after each upload: PyMuPDF extracts page text and detects title, abstract, authors, DOI and arXiv id, each with a source and confidence, and processing status is tracked per file (`uploaded` → `processing` → `completed` | `failed`), with retry (§4.6, §6.7). The **Research Library interface** (Session 2.6) is the second module built end to end: upload PDFs with byte-level progress, watch each one's processing, browse the catalogue (newest first, filter by workspace) and open a paper's record, its detected metadata with provenance, its extraction state, its PDF and its extracted text (§4.7, §5.7). **Organization and search** (Session 2.7): metadata search, status filter and sort on the paper list, editing a paper's details (edited fields become the user's), adding existing papers to workspaces and removing them, and deleting papers with their extracted text and stored file (§4.8, §5.8). No embeddings, semantic search, OCR or LLM metadata extraction yet. Everything marked *planned* or **Open decision** is not built.
+> **Status (Session 3.1):** the frontend, backend and database foundation are **built and verified**, and both apps are organized for the ten modules: a layered backend under `/api/v1`, and a routed frontend with the application shell, the dashboard and a page for every module (empty states until each module is built). The browser calls the API through CORS; the API connects to PostgreSQL 16 + pgvector through SQLAlchemy; Alembic manages the schema. The **first domain tables** exist (Session 2.1): `users`, `workspaces`, `papers` and the `workspace_papers` link (§6.4), and the first domain API: workspace CRUD under `/api/v1/workspaces` (§4.4), acting as a **development-only identity** because authentication doesn't exist yet. The **Research Workspace module is the first one built end to end** (Session 2.3): list, create, view, edit and delete in the browser (§5.6), and the dashboard's Workspaces slot shows real data. **PDF upload and private file storage** exist on the backend (Session 2.4): `POST /api/v1/papers/upload` validates and stores a PDF as a new Library paper (optionally linked to a workspace), and `GET /api/v1/papers/{id}/file` serves it back to its owner only (§4.5, §6.6). **Text extraction** (Session 2.5) runs in the background after each upload: PyMuPDF extracts page text and detects title, abstract, authors, DOI and arXiv id, each with a source and confidence, and processing status is tracked per file (`uploaded` → `processing` → `completed` | `failed`), with retry (§4.6, §6.7). The **Research Library interface** (Session 2.6) is the second module built end to end: upload PDFs with byte-level progress, watch each one's processing, browse the catalogue (newest first, filter by workspace) and open a paper's record, its detected metadata with provenance, its extraction state, its PDF and its extracted text (§4.7, §5.7). **Organization and search** (Session 2.7): metadata search, status filter and sort on the paper list, editing a paper's details (edited fields become the user's), adding existing papers to workspaces and removing them, and deleting papers with their extracted text and stored file (§4.8, §5.8). The **Intelligent Reader** (Session 3.1, the first Phase 3 session) opens a Library paper's stored PDF in place: PDF.js renders the pages (with selectable text) in a scrolling desk with page navigation, zoom and the paper's details in a side panel, using the same paper records and file endpoint (§5.9). No embeddings, semantic search, OCR, LLM metadata extraction or AI assistant yet. Everything marked *planned* or **Open decision** is not built.
 
 ---
 
@@ -43,11 +43,13 @@ axiom/
 │       │   ├── router.tsx          #   route table (generated from modules.ts)
 │       │   └── modules.ts          #   module registry: the ten modules, defined once
 │       ├── layouts/AppLayout.tsx   # Shell: sidebar navigation + <Outlet /> + system status
+│       ├── layouts/{Document,Reader}Layout.tsx  # Layout archetypes: width-limited column; full-height desk + side panel (§5.9)
 │       ├── pages/                  # Route-level screens: Dashboard, ModulePage (placeholder), NotFound, Error
 │       ├── features/               # One folder per product capability (UI + its API calls)
 │       │   ├── system-status/      #   api.ts (typed endpoints), SystemStatus.tsx
 │       │   ├── workspaces/         #   api.ts, WorkspacesPage, WorkspaceDetailPage, composer, ledger, edit form, delete dialog (§5.6)
-│       │   └── library/            #   api.ts, LibraryPage, PaperDetailPage, upload intake + queue, catalogue, extraction panel, text view, polling (§5.7)
+│       │   ├── library/            #   api.ts, LibraryPage, PaperDetailPage, upload intake + queue, catalogue, extraction panel, text view, polling (§5.7)
+│       │   └── reader/             #   api.ts, pdf.ts (pdf.js setup), usePdfDocument, PdfViewport, PdfPage, zoom, toolbar, panel, ReaderPage, ReaderIndexPage (§5.9)
 │       ├── components/             # Shared presentational UI (PageHeader, EmptyState, ErrorNotice, ui/ primitives)
 │       ├── hooks/                  # Shared React hooks (useApiQuery, useDocumentTitle, useTheme)
 │       ├── lib/api-client.ts       # The ONLY place that knows the API base URL; ApiError; apiUpload (progress)
@@ -104,6 +106,7 @@ The frontend and backend are **independent projects** in one repository. Each ha
 |---|---|---|
 | Browser → Frontend | Vite dev server (dev) / static files (prod) | Hot module reload in development. **Routing happens in the browser** (React Router), so navigating between pages doesn't contact any server |
 | Frontend → Backend | HTTP + JSON under **`/api/v1/...`**, **cross-origin** with **CORS** | Every call goes through `lib/api-client.ts` → `VITE_API_BASE_URL` + `/api/v1`; the backend allow-lists the frontend origin |
+| Reader (pdf.js) → Backend | pdf.js fetches `GET /papers/{id}/file` itself: a GET, then `Range` requests (206) for the parts it needs | Cross-origin, so CORS allows the `Range` header and exposes `Accept-Ranges` / `Content-Range` (Session 3.1, §5.9) |
 | Backend → Database | SQLAlchemy 2.1 over **psycopg 3**, pooled connections | One session per request via `DbSession` (`Depends(get_db)`); schema changes only through **Alembic migrations** |
 | Contract | FastAPI generates an **OpenAPI** schema from the Pydantic schemas | Served at `/api/v1/openapi.json`, with interactive docs at `/docs` (both disabled when `APP_ENV=production`). Frontend types in `features/*/api.ts` mirror `app/schemas/*` by hand for now; generating them from OpenAPI is a **proposal** |
 
@@ -266,7 +269,7 @@ Decisions:
 - **Duplicates by content, per user.** `uq_paper_files_owner_id_sha256`; the service checks first for a helpful message (`…already in your Library as 'Title'`), and the constraint catches the race. Two users can each upload the same PDF (separate files). Re-linking an existing paper to another workspace is a Library feature, not built yet.
 - **Title** defaults to the filename stem (underscores → spaces) because nothing reads the PDF yet. Extraction (later) can replace it.
 - **Filenames** are display metadata only: last path component, the three browser multipart escapes (`%22`, `%0D`, `%0A`) decoded, control and bidi characters removed, ≤255 chars. They're served back through Starlette's RFC 5987 encoding (`filename*=utf-8''…`), so they can't break the header.
-- **Retrieval** checks ownership like every user-owned read (another user's paper is 404). Responses carry `X-Content-Type-Options: nosniff`, `Cache-Control: private, no-cache` and `Content-Disposition: inline`. `FileResponse` streams from disk and supports `Range` (206), which PDF viewers (the future Reader) use to load pages on demand.
+- **Retrieval** checks ownership like every user-owned read (another user's paper is 404). Responses carry `X-Content-Type-Options: nosniff`, `Cache-Control: private, no-cache` and `Content-Disposition: inline`. `FileResponse` streams from disk and supports `Range` (206), which PDF viewers (the Reader's pdf.js, §5.9) use to load pages on demand.
 
 ### 4.6 Text extraction endpoints (Session 2.5)
 
@@ -329,8 +332,8 @@ Imports use the `@/` alias for `src/` (`@/components/ui/button`). Dependencies p
 - **Library:** React Router 8 (`createBrowserRouter` + `RouterProvider`), using the History API, so URLs are clean (`/library`, not `/#/library`).
 - **Route table** (`app/router.tsx`): one root route renders `AppLayout`; its children are `/` (Dashboard), one route per module generated from `MODULES`, and `*` (NotFound). `errorElement` catches rendering errors.
 - **Module registry** (`app/modules.ts`): the ten modules (id, name, path, summary, icon, layout archetype) defined once. The routes, sidebar navigation and dashboard index are all generated from it.
-- **Built modules:** `BUILT_MODULES` in `router.tsx` gives a built module its own child routes (lazy-loaded). Today: `workspace` → `/workspace` (`WorkspacesPage`) and `/workspace/:workspaceId` (`WorkspaceDetailPage`); `library` → `/library` (`LibraryPage`) and `/library/:paperId` (`PaperDetailPage`). Below a module's page, the module breadcrumb becomes a link back up.
-- **Placeholders:** the other eight module routes render the shared `ModulePage` (header with the primary action, an empty state, what the module will do, its planned layout and its connections; copy in `app/module-content.ts`). When a module is built, its route points at `features/<module>/…Page` instead.
+- **Built modules:** `BUILT_MODULES` in `router.tsx` gives a built module its own child routes (lazy-loaded). Today: `workspace` → `/workspace` (`WorkspacesPage`) and `/workspace/:workspaceId` (`WorkspaceDetailPage`); `library` → `/library` (`LibraryPage`) and `/library/:paperId` (`PaperDetailPage`); `reader` → `/reader` (`ReaderIndexPage`) and `/reader/:paperId` (`ReaderPage`, `?page=N`). Below a module's page, the module breadcrumb becomes a link back up.
+- **Placeholders:** the other seven module routes render the shared `ModulePage` (header with the primary action, an empty state, what the module will do, its planned layout and its connections; copy in `app/module-content.ts`). When a module is built, its route points at `features/<module>/…Page` instead.
 - **Code splitting:** module routes use the router's `lazy` option, so each page's code loads on first visit. During that load the shell shows a progress bar (`useNavigation().state === 'loading'`); on the very first page load the root's `hydrateFallbackElement` (`LoadingScreen`) is shown. Vendor code is split into its own chunks (see TECH_STACK).
 - **Transitions:** the page area is keyed by path, so each page enters with a short fade; the sheet (the scroll container, not the window) is scrolled to the top on navigation.
 - **Dev-only route:** `/design-system` (the design-system reference) is registered only when `import.meta.env.DEV`, and lazily imported, so it is absent from production bundles (verified).
@@ -431,6 +434,41 @@ The registry entry, URL and navigation already exist.
 - **Build the next URL from the address bar.** React Router's `setSearchParams(fn)` passes `fn` the query string of the last *render*: two changes before React re-renders (a status, then a sort) undid each other in the browser test. `changeView` starts from `window.location.search`; verified with two changes in one tick.
 - **Server responses are the truth.** Every write replaces the page's copy with the server's response; nothing is guessed. A row whose status changes under a status filter stays until the next fetch (a row vanishing under the pointer is worse than a briefly stale filter).
 - **Only changed fields are sent**, so an untouched field keeps its provenance instead of becoming "entered by you".
+
+### 5.9 Intelligent Reader (Session 3.1)
+
+The Reader opens a paper from the Library: the same `papers` record and the same stored PDF (`GET /papers/{id}/file`); there is no second paper store. `features/reader/api.ts` declares only the slice of a paper it shows (features don't import each other).
+
+```
+/library/:paperId ── Read ──▶ /reader/:paperId?page=N             ReaderPage
+  useApiQuery(getPaper)          404/422 → Paper not found · no file → "This paper has no PDF"
+  └─ Reader (keyed by paper)
+       usePdfDocument(fileUrl)   pdf.ts loadPdf → getDocument({url}) → worker parses
+         loading: onProgress (bytes) → LoadingDesk
+         ready:   doc + every page's size at 100% (getPage(i).getViewport({scale: 1}))
+         error:   describePdfProblem → password | invalid | missing | unreachable | other → ProblemDesk
+       zoom state  { fit-width | fit-page | custom % } ─ zoom.ts ─▶ percent ─▶ scale (CSS px per PDF point)
+       ReaderLayout
+         ReaderToolbar   back · title · page field + prev/next · zoom − select + · open in browser · panel toggle
+                         + a reading-position track (Understand hue)
+         PdfViewport     the desk: one scroller, page boxes laid out from known sizes
+           └─ PdfPage ×N  drawn only near the screen: canvas (page.render) + TextLayer (selectable text)
+         ReaderPanel     title, authors, year, venue, pages, DOI/arXiv, added, abstract; link to the record
+/reader                                                            ReaderIndexPage (50 most recent papers with a PDF)
+```
+
+- **Layout is computed, not measured.** Every page's size is read before anything is drawn, so `PdfViewport` knows each page's top edge (`pageTops`) at the current scale. The current page is the one crossing a reading line at 35% of the desk's height (binary search over the tops on scroll, at most once per frame); jumping to page N is `scrollTo(tops[N])`. The scrollbar is honest from the start.
+- **Draw only what's near.** Pages within one screen above or below the visible area get a canvas and a text layer; the rest are empty boxes of the right size. Leaving the window removes them and calls `page.cleanup()`. Verified: on page 7 of 15, pages 6–8 are drawn. Canvases are capped at 4096² pixels (high-DPI × high zoom would otherwise need hundreds of MB).
+- **React owns the box, pdf.js owns the pixels.** `PdfPage` renders a sized `div`; an effect creates the canvas and text layer off-screen and swaps them in when painted, so the previous (stretched) drawing stays visible during a re-zoom instead of flashing white. Unmount, scroll-away and re-zoom cancel the render task.
+- **Zoom keeps your place.** On each measure the viewport records an anchor (page + fraction of it under the reading line, horizontal center); after a scale change a layout effect restores it before paint. 100% is actual size (96/72 CSS px per point); "Fit width" (the default) and "Fit page" are computed from the desk's size and the first page. Ctrl/⌘ +, −, 0 zoom the paper (as in other PDF readers), not the app.
+- **The page lives in the URL** (`?page=N`, replaced, not pushed): links and reloads open at that page, scrolling doesn't fill the Back history. Built from `window.location.search` (§5.8).
+- **Text layer.** pdf.js's `TextLayer` positions transparent spans over the glyphs; selection, copy and screen readers use it. Its essential CSS is in `index.css` §5b (pdf.js's own stylesheet belongs to its viewer); the page box sets `--total-scale-factor`. Selection uses the design system's highlighter.
+- **Full-height pages in the shell.** AppLayout's page wrapper is now a min-height flex column; `ReaderLayout` fills it with `flex: 1 1 0px` (a `0%` basis can't resolve against a min-height and fell back to content height: the desk grew to the document's height, found by the browser test) and the desk and panel scroll on their own. Document pages are unchanged.
+- **Security.** PDFs are uploads: XFA is disabled, no PDF JavaScript is run (pdf.js's scripting sandbox isn't loaded), and links inside PDFs aren't rendered yet. The canvas is `aria-hidden`; the text layer carries the content.
+
+**Verified** in headless Edge over CDP with real papers (dev server and production build, 39 checks each): opens at fit width with no sideways scroll; text layer contains the title; only nearby pages drawn; zoom buttons, Ctrl +/0, fit page; typing a page number, Prev/Next (also two quick clicks), clamping 99 → 15, Next disabled on the last page; scrolling updates the page and `?page`; history doesn't grow; zoom keeps the page; `?page=10` opens at 10; panel toggle keeps the page; scanned PDF renders; password-protected, damaged, unknown and malformed-id states; `/reader` list; Read from the Library; text selection; Tab order with visible focus; Page Down scrolls the desk; 390 px phone; non-embedded Symbol / ZapfDingbats fonts load from the bundle; Range requests (206) seen.
+
+**Deferred:** links and citations inside PDFs, find in the document, thumbnails and outline, password entry, remembering zoom, pinch-zoom on phones (below 640 px the zoom controls are hidden; the browser's page zoom applies), notes, highlights, questions and the AI assistant (the panel is the place for them; no AI is shown until it exists).
 
 ## 6. Database
 
@@ -614,7 +652,7 @@ These are intentionally **not** decided yet. Each will be decided, with its trad
 | Search at scale: `pg_trgm` trigram index or PostgreSQL full-text search instead of `ILIKE` scans | When libraries reach tens of thousands of papers |
 | Tests share the development user with manual runs: a non-empty dev database makes list tests fail. A separate test database (or a per-test user) would isolate them | Before CI |
 | Production file storage (object storage such as S3/MinIO vs. a mounted volume); orphaned-file sweep | Deployment / Library. *Development storage is decided: local disk, §6.6* |
-| PDF parsing and rendering approach | Library / Reader |
+| Reader: clickable links and citations inside PDFs (pdf.js `AnnotationLayer` + a link service), find in the document, thumbnails / outline, password-protected PDFs | Reader, later sessions. *PDF parsing (PyMuPDF, §6.7) and rendering (PDF.js core API, §5.9) are decided* |
 | Graph storage and query approach (Postgres tables vs. a graph extension) | Research Graph |
 | Sandboxed code-execution environment (affected by Docker being unavailable) | Experiment Lab |
 | Scholarly data sources and their API terms | Discovery |

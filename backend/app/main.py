@@ -40,7 +40,12 @@ def create_app() -> FastAPI:
         allow_origins=settings.cors_origin_list,
         allow_credentials=False,  # no cookies/auth yet; enable deliberately when auth is designed
         allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE"],
-        allow_headers=["Content-Type", "Authorization"],
+        # Range: the Reader's PDF renderer (pdf.js) asks for byte ranges of a PDF.
+        allow_headers=["Content-Type", "Authorization", "Range"],
+        # Cross-origin JavaScript sees only a few "safelisted" response headers. pdf.js
+        # reads Accept-Ranges to learn that ranges work (otherwise it downloads the
+        # whole file first) and Content-Range on the 206 answers.
+        expose_headers=["Accept-Ranges", "Content-Range"],
     )
 
     install_error_handlers(app)  # domain errors from services → 404 / 409 / 413 / 415 / 422 / 503

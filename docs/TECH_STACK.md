@@ -71,7 +71,6 @@ The `@/` import alias (→ `src/`) is defined in `vite.config.ts` and `tsconfig*
 |---|---|---|
 | `tw-animate-css` | First overlay component (dialog, menu, tooltip) | Enter/exit animations shadcn overlay components expect |
 | Chart / data-viz library and a data palette | Visual Lab and Experiment Lab | Chosen with those modules; data colors are a separate, validated palette |
-| PDF renderer (e.g. PDF.js) | Intelligent Reader | Chosen with the Reader |
 | Graph rendering library | Research Graph | Chosen with the Graph |
 
 ## Backend: installed
@@ -170,3 +169,19 @@ New dependencies are added only with a stated reason, recorded here.
 ## Session 2.7: Paper organization and search
 
 **No dependencies added.** Search is PostgreSQL `ILIKE` with escaped parameters; no search engine (Elasticsearch, Meilisearch), no `pg_trgm` extension yet (it would need a migration that creates an extension, and libraries are small; see ARCHITECTURE §4.8 and §8). Not semantic: no embeddings, no pgvector queries. The frontend uses the router's URL search params for view state; no state library.
+
+## Session 3.1: Intelligent Reader (PDF rendering)
+
+| Package | Version | Kind | Purpose / why |
+|---|---|---|---|
+| `pdfjs-dist` | 6.5.438 | runtime | Mozilla's **PDF.js**, the renderer inside Firefox. Parses PDFs in a web worker and paints pages into canvases; its `TextLayer` lays selectable text over each page. Apache-2.0. Pinned exactly: the Reader relies on its text-layer CSS variables (`--total-scale-factor`), which are internal and change between majors |
+
+**Why PDF.js, and why the core API rather than its viewer.** PDF.js is the de-facto browser PDF renderer (free, local, no service). The package also ships a complete viewer component (`web/pdf_viewer.mjs`: `PDFViewer`, `EventBus`, `PDFLinkService`) with its own global CSS and an imperative, absolutely positioned container. We use only the core API (`getDocument`, `page.render`, `TextLayer`) and lay out pages in React (the rendering core, `pdf.ts`, `usePdfDocument`, `PdfViewport`, `PdfPage` and `zoom.ts`, is about 500 lines including comments), so the page column, zoom and navigation follow Axiom's design system and React's data flow instead of a second UI framework's. Cost: link annotations, find-in-page and thumbnails, which the viewer has, are ours to build (deferred, ARCHITECTURE §5.9).
+
+**Not added:** `react-pdf` (a React wrapper around the same pdfjs-dist; one more layer and version coupling for ~100 lines we'd write anyway), `vite-plugin-static-copy` (PDF.js's data files, its CMaps, standard fonts and wasm decoders, are bundled with `import.meta.glob` and served through a small `BinaryDataFactory` in `features/reader/pdf.ts` instead; verified in the production build).
+
+**Worker and rendering.** The parsing worker (`pdf.worker.min.mjs`) is loaded via Vite's `?url` import. pdf.js 6 can also paint pages inside a worker (OffscreenCanvas), but only when `GlobalWorkerOptions.rendererSrc` is set; we leave it unset, so pages paint on the main thread and canvases can be created and swapped freely. Revisit if rendering ever causes jank on very large pages.
+
+**Bundle.** pdf.js gets its own chunk (`pdfjs`, 570 kB / 183 kB gzipped) loaded only by the Reader route, plus the worker (1.3 MB, fetched when a PDF is opened). Without the dedicated group it landed in the shared `vendor` chunk that every page loads (vendor grew from 147 kB to 718 kB). Vite's 500 kB warning remains for the `pdfjs` chunk: it is one library, lazily loaded.
+
+**Backend:** no dependencies. CORS now allows the `Range` request header and exposes `Accept-Ranges` / `Content-Range` (`app/main.py`), so pdf.js can load PDFs in pieces across origins.

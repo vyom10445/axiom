@@ -20,6 +20,9 @@ export default defineConfig({
         // Axiom's code, so browsers keep it cached across our releases.
         codeSplitting: {
           groups: [
+            // pdf.js (~400 kB) only for the Reader: a group of its own, so the
+            // shared vendor chunk that every page loads doesn't carry it.
+            { name: 'pdfjs', test: /node_modules[\\/]pdfjs-dist[\\/]/ },
             { name: 'react', test: /node_modules[\\/](react|react-dom|scheduler|react-router)[\\/]/ },
             { name: 'vendor', test: /node_modules[\\/]/ },
           ],

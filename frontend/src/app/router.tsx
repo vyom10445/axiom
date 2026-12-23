@@ -16,6 +16,13 @@ const BUILT_MODULES: Record<string, RouteObject[]> = {
       lazy: async () => ({ Component: (await import('@/features/library/PaperDetailPage')).PaperDetailPage }),
     },
   ],
+  reader: [
+    { index: true, lazy: async () => ({ Component: (await import('@/features/reader/ReaderIndexPage')).ReaderIndexPage }) },
+    {
+      path: ':paperId',
+      lazy: async () => ({ Component: (await import('@/features/reader/ReaderPage')).ReaderPage }),
+    },
+  ],
   workspace: [
     { index: true, lazy: async () => ({ Component: (await import('@/features/workspaces/WorkspacesPage')).WorkspacesPage }) },
     {
@@ -42,6 +49,7 @@ const devRoutes: RouteObject[] = import.meta.env.DEV
  *   /                        → DashboardPage
  *   /discovery … /agents     → ModulePage (one route per entry in MODULES)
  *   /library                 → LibraryPage (?workspace=<id> filters); /library/:paperId → PaperDetailPage
+ *   /reader                  → ReaderIndexPage; /reader/:paperId(?page=N) → ReaderPage
  *   /workspace               → WorkspacesPage; /workspace/:workspaceId → WorkspaceDetailPage
  *   /design-system           → DesignSystemPage (development only)
  *   anything else            → NotFoundPage

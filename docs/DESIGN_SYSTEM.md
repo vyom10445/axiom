@@ -51,6 +51,7 @@ Contrast is text against chassis / sheet / raised / raised-hover / overlay, chec
 | Text on signal | `primary-foreground` | #08090E (7.8) | #FFFFFF (6.8) | | |
 | Highlighter | `highlight` | #E9D65A | #F7E463 | ink on it 12.2 | 13.9 |
 | Success / warning / danger | `success`, `warning`, `destructive` | #4CC38A / #E3A73B / #FF7A6E | #1D7350 / #8A5700 / #BD241B | ≥ 6.4 | ≥ 4.8 |
+| Paper: a PDF page in the Reader (Session 3.1) | `paper`, `paper-foreground` | #FFFFFF / #5C6175 | same | 6.1 on paper | 6.1 |
 
 ### Stage hues
 
@@ -199,11 +200,11 @@ chassis ────────────────────────
 | Archetype | Modules | Shape |
 |---|---|---|
 | **Document** | Discovery, Library, Research Intelligence, Gap Intelligence, Workspace | Padded, left-aligned, width-limited column (`DocumentLayout`; `wide` for tables and the dashboard) |
-| **Reader** | Intelligent Reader | The paper on a raised surface beside a panel for notes, questions and citations |
+| **Reader** | Intelligent Reader | `ReaderLayout`: the reader's toolbar, then the paper on a recessed desk beside a side panel; fills the sheet's height, desk and panel scroll separately |
 | **Canvas** | Research Graph, Visual Lab | Full-bleed inside the sheet on `bg-field`; tools and inspector float on the overlay plane |
 | **Console** | Experiment Lab, AI Research Agents | Dense, resizable panes: runs, metrics, logs (monospace), 28px controls |
 
-Only `DocumentLayout` exists today; the others are built with their modules.
+`DocumentLayout` and `ReaderLayout` exist; canvas and console are built with their modules.
 
 ## 9. Writing
 
@@ -233,7 +234,18 @@ Sentence case. Plain verbs that say what happens ("Upload a paper", not "Submit"
 
 - **Catalogue toolbar** (`CatalogueToolbar`, `role="search"`): a full-width search field (search glyph, clear button with a tooltip, Enter searches at once, Escape clears) above one even row of three `NativeSelect`s: status ("Any status"), workspace ("All workspaces"), sort ("Newest first", "Oldest first", "Title A to Z", "Title Z to A"). They wrap on a phone. The count beside the heading becomes "N found" while searching or filtering and is announced (`role="status"`).
 - **No results:** a `SearchX` empty state naming the query ("No papers match “zzzz unicorn”"), what search looks at, and **Clear search and filters**. **Invalid link:** "This view can't be shown", the statuses and sorts that do exist, and **Clear filters**.
-- **Detail actions:** Open PDF (primary), Edit details (secondary), Delete (destructive), in the context row. Editing replaces the header with a raised form (title, authors one per line, year + venue, DOI + arXiv ID, web page, abstract), **Save details** / Cancel, a note that saved values are the user's, and errors in one `role="alert"` line. Focus returns to Edit details afterwards.
+- **Detail actions:** Read (primary, opens the Reader; Session 3.1), Open PDF and Edit details (secondary), Delete (destructive), in the context row. Editing replaces the header with a raised form (title, authors one per line, year + venue, DOI + arXiv ID, web page, abstract), **Save details** / Cancel, a note that saved values are the user's, and errors in one `role="alert"` line. Focus returns to Edit details afterwards.
 - **Workspaces on the detail page:** each workspace a link with a small remove button (tooltip "Remove from workspace"); below, "Choose a workspace" + **Add**. Toasts: "Added to …", "Removed from …".
 - **Detected but not applied** rows carry **Use these authors** / **Use this DOI** (secondary, small); using one makes it the user's value and the row disappears.
 - **Delete paper** confirmation (`AlertDialog`): names the paper and what goes with it (details, extracted text, stored PDF, workspace links), "This can't be undone", **Delete paper**.
+
+### Intelligent Reader (Session 3.1)
+
+- **Planes:** the reader's toolbar and the side panel sit on the sheet; the pages sit on a recessed **desk** (`bg-muted`, the well); each page is **paper** (`bg-paper`, white in both themes, `shadow-raised`). Paper isn't recolored for the dark theme: a printed page is white, and recoloring figures or highlights would misrepresent the document.
+- **The one bold element:** a 2px reading-position track along the toolbar's bottom edge, filled in the **Understand** hue from the first page to the current one. It's decorative (`aria-hidden`); the page field says the same in words.
+- **Toolbar** (48px, one row): back to the record (icon button, tooltip), the title (`type-subheading`, truncated, full title in `title`), then page navigation (Prev, a 44px numeric field "N", "of 15", Next; the field selects on focus, Enter or blur goes, Escape cancels, out-of-range values clamp), zoom (Zoom out, a `NativeSelect` with "Fit width (91%)", "Fit page", 25–400%, Zoom in; tooltips name Ctrl − / Ctrl +; hidden below 640px), and after a divider: open in the browser's viewer, and the panel toggle (`aria-pressed`).
+- **Desk:** pages centered with 24px padding and 16px gaps; wider pages scroll sideways. A page not yet drawn shows its number in `paper-foreground` at its center. The desk is focusable ("Document pages"), so arrows, Page Up/Down, Space and Home/End scroll it; its focus outline is inset.
+- **Panel** (22rem): title (`type-heading`), authors, a `dl` of year, venue, pages, DOI and arXiv (external links), added; a note when values were filled in automatically ("Check them against the paper, and correct them on its record"); the abstract; "Edit details and workspaces" → the record. Open by default at ≥ 1280px; beside the desk at ≥ 1024px, sliding over the desk below that. It is the slot for notes, questions and citations later: nothing appears there before it works.
+- **Text selection** on a page uses the highlighter at 45% so the printed ink shows through.
+- **States:** a blank paper with "Opening the PDF", a bytes progress track in the Understand hue and "1.2 MB of 2.1 MB" while loading; `EmptyState` on the desk for a password-protected PDF (offers the browser's viewer, which can ask for the password), a damaged file (browser's viewer + the record), a missing stored file (Try again + the record), an unreachable API (Try again), and anything else (the message + Try again); "Paper not found" and "This paper has no PDF" in a document layout.
+- **`/reader`:** the module header (glyph, stage, title, description) and a ledger of the 50 most recent papers with a PDF (title, then authors, pages and date), each row a link; an empty state pointing to the Library.

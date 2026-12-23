@@ -39,6 +39,7 @@ const SWATCHES = [
   { name: 'Pencil', token: 'subtle-foreground', role: 'Tertiary text, placeholders' },
   { name: 'Signal', token: 'primary', role: 'Actions, links, keyboard focus' },
   { name: 'Highlighter', token: 'highlight', role: 'Selection and marked passages' },
+  { name: 'Paper', token: 'paper', role: 'A PDF page in the Reader (both themes)' },
   { name: 'Success', token: 'success', role: 'Success state' },
   { name: 'Warning', token: 'warning', role: 'Warning state' },
   { name: 'Danger', token: 'destructive', role: 'Danger state' },
