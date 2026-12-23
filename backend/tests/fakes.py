@@ -164,12 +164,21 @@ class FakeEmbedder:
         self.dimension = EMBEDDING_DIMENSION
         self.fail_after = fail_after  # raise on the call after this many successful ones
         self.calls: list[list[str]] = []
+        self.queries: list[str] = []  # embed_query() texts
 
     def embed(self, texts: list[str]) -> list[list[float]]:
         if self.fail_after is not None and len(self.calls) >= self.fail_after:
             raise EmbeddingError("model_unavailable", "The embedding model couldn't be loaded (simulated)")
         self.calls.append(list(texts))
         return [fake_vector(text) for text in texts]
+
+    def embed_query(self, text: str) -> list[float]:
+        # No instruction prefix: a query equal to a chunk's text then scores exactly 1.0,
+        # which lets retrieval tests know the right answer.
+        if self.fail_after is not None and len(self.calls) >= self.fail_after:
+            raise EmbeddingError("model_unavailable", "The embedding model couldn't be loaded (simulated)")
+        self.queries.append(text)
+        return fake_vector(text)
 
     @property
     def embedded_texts(self) -> list[str]:

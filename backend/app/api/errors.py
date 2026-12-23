@@ -9,6 +9,7 @@ service call, and the same error always produces the same status code:
     UnsupportedFileTypeError  → 415 Unsupported Media Type
     InvalidFileError          → 422 Unprocessable Content (e.g. an empty file)
     StorageError              → 503 Service Unavailable (cause logged, not sent)
+    ModelUnavailableError     → 503 Service Unavailable (the embedding model)
 
 Subclasses are listed before their base class: Starlette picks the handler by
 walking the exception's class hierarchy (MRO), so the most specific one wins anyway,
@@ -24,6 +25,7 @@ from app.services.errors import (
     ConflictError,
     FileTooLargeError,
     InvalidFileError,
+    ModelUnavailableError,
     NotFoundError,
     ServiceError,
     StorageError,
@@ -37,6 +39,7 @@ STATUS_BY_ERROR: dict[type[ServiceError], int] = {
     UnsupportedFileTypeError: status.HTTP_415_UNSUPPORTED_MEDIA_TYPE,
     InvalidFileError: status.HTTP_422_UNPROCESSABLE_CONTENT,
     StorageError: status.HTTP_503_SERVICE_UNAVAILABLE,
+    ModelUnavailableError: status.HTTP_503_SERVICE_UNAVAILABLE,
 }
 
 

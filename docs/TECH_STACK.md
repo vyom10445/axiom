@@ -210,3 +210,12 @@ New dependencies are added only with a stated reason, recorded here.
 - **A separate vector database** (Qdrant, Chroma, FAISS): pgvector keeps vectors next to chunk text and metadata in one transaction (ARCHITECTURE §6.5).
 - **The `kernels` package**, which the resolver listed: it's an optional extra of transformers and not installed.
 - **Paid APIs** (OpenAI, Cohere, Voyage embeddings): not without approval.
+
+## Session 3.4: Semantic retrieval
+
+**No new dependencies.** Retrieval reuses what Session 3.3 installed: the same local model through `sentence-transformers` for the query, and pgvector's `<=>` operator through the `pgvector` SQLAlchemy type for the ranking, in PostgreSQL.
+
+**Not added:**
+- **A separate vector database** (Qdrant, Chroma, FAISS, Pinecone): the session's brief excludes one, and pgvector filters by owner, paper and workspace in the same SQL query as the similarity ranking.
+- **A vector index (HNSW / IVFFlat):** not a dependency, but deliberately not created yet. Exact search measures 0.68 ms over 201 chunks (ARCHITECTURE §6.10).
+- **A cross-encoder re-ranker** (e.g. bge-reranker): would separate "same topic" from "answers the question", at the cost of a second model (~100–500 MB) and slower queries. Deferred until answer quality needs it.

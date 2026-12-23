@@ -42,3 +42,8 @@ class StorageError(ServiceError):
     The message is generic on purpose: the real cause (paths, OS errors) goes to the
     server log, never to the client.
     """
+
+
+class ModelUnavailableError(ServiceError):
+    """The embedding model couldn't be loaded or run, so a search can't be answered now
+    (e.g. the first download failed). Temporary: retrying later may work."""

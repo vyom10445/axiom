@@ -15,8 +15,10 @@ The vectors are normalized to length 1. Then the cosine similarity of two vector
 (the cosine of the angle between them) equals their dot product, and pgvector's
 cosine distance `<=>` is 1 − similarity.
 
-bge models embed *passages* as they are; a *query* gets an instruction prefix
-(QUERY_INSTRUCTION), used by search in the next session, not here.
+bge models embed *passages* as they are (embed); a *query* gets an instruction
+prefix first (embed_query, QUERY_INSTRUCTION), as the model was trained: a short
+question and the passage that answers it then land close together. Both go through
+the same model, so query vectors and chunk vectors live in the same space.
 
 This module only computes vectors: no database. services/paper_embedding.py runs it
 for a paper's chunks and stores the result. The model is loaded once per process, on
@@ -54,7 +56,11 @@ class Embedder(Protocol):
     dimension: int
 
     def embed(self, texts: list[str]) -> list[list[float]]:
-        """One unit-length vector per text, in order."""
+        """One unit-length vector per passage, in order."""
+        ...
+
+    def embed_query(self, text: str) -> list[float]:
+        """A unit-length vector for a search query, comparable with embed()'s."""
         ...
 
 
@@ -70,6 +76,8 @@ class SentenceTransformerEmbedder:
         self._model = None
         # One lock for loading and for encoding: concurrent background tasks share
         # the model, and running two batches at once would only fight over the CPU.
+        # embed() takes it once per batch, not per call, so a search query waits for
+        # at most one batch of a running background job (well under a second).
         self._lock = threading.Lock()
 
     def _load(self):
@@ -101,6 +109,15 @@ class SentenceTransformerEmbedder:
         return model
 
     def embed(self, texts: list[str]) -> list[list[float]]:
+        vectors: list[list[float]] = []
+        for start in range(0, len(texts), self.batch_size):
+            vectors.extend(self._encode(texts[start : start + self.batch_size]))
+        return vectors
+
+    def embed_query(self, text: str) -> list[float]:
+        return self._encode([QUERY_INSTRUCTION + text])[0]
+
+    def _encode(self, texts: list[str]) -> list[list[float]]:
         with self._lock:
             model = self._load()
             truncated = sum(len(ids) > MAX_INPUT_TOKENS for ids in model.tokenizer(texts)["input_ids"])

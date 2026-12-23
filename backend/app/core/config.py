@@ -56,6 +56,11 @@ class Settings(BaseSettings):
     embedding_batch_size: int = Field(default=8, ge=1, le=256)
     embedding_threads: int = Field(default=4, ge=1, le=64)
 
+    # Semantic search (services/retrieval.py): matches whose cosine similarity to the
+    # query is below this are left out as not relevant. Calibrated on real papers for
+    # bge-small-en-v1.5 (docs/ARCHITECTURE.md §6.10); a request can pass its own.
+    search_min_similarity: float = Field(default=0.62, ge=-1.0, le=1.0)
+
     @field_validator("storage_dir")
     @classmethod
     def resolve_storage_dir(cls, value: Path) -> Path:
