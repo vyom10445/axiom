@@ -10,7 +10,7 @@ Adding a module's routes:
 
 from fastapi import APIRouter
 
-from app.api.routes import health, paper_analysis, papers, search, workspaces
+from app.api.routes import health, paper_analysis, paper_comparison, papers, search, workspaces
 
 API_V1_PREFIX = "/api/v1"
 
@@ -20,4 +20,5 @@ api_router.include_router(workspaces.router)
 api_router.include_router(papers.router)
 api_router.include_router(paper_analysis.router)
 api_router.include_router(paper_analysis.list_router)
+api_router.include_router(paper_comparison.router)
 api_router.include_router(search.router)

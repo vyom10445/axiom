@@ -11,14 +11,27 @@ like relationship("Paper").
                  └─1:1─▶ paper_files (the stored PDF) ─1:N─▶ paper_pages (extracted text)
                                                        └─1:N─▶ paper_chunks (passages; FKs to their pages)
                  └─1:1─▶ paper_analyses (the structured analysis, with its passage snapshot)
+                 └─M:N─▶ paper_comparisons (via paper_comparison_papers: 2–5 papers compared)
 """
 
 from app.models.paper import Paper
 from app.models.paper_analysis import PaperAnalysis
 from app.models.paper_chunk import PaperChunk
+from app.models.paper_comparison import PaperComparison, paper_comparison_papers
 from app.models.paper_file import PaperFile
 from app.models.paper_page import PaperPage
 from app.models.user import User
 from app.models.workspace import Workspace, workspace_papers
 
-__all__ = ["Paper", "PaperAnalysis", "PaperChunk", "PaperFile", "PaperPage", "User", "Workspace", "workspace_papers"]
+__all__ = [
+    "Paper",
+    "PaperAnalysis",
+    "PaperChunk",
+    "PaperComparison",
+    "PaperFile",
+    "PaperPage",
+    "User",
+    "Workspace",
+    "paper_comparison_papers",
+    "workspace_papers",
+]

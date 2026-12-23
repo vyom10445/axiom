@@ -22,6 +22,9 @@ const BUILT_MODULES: Record<string, RouteObject[]> = {
       path: ':paperId',
       lazy: async () => ({ Component: (await import('@/features/intelligence/AnalysisPage')).AnalysisPage }),
     },
+    // Static segments rank above `:paperId`, so /intelligence/compare is never read as a paper id.
+    { path: 'compare', lazy: async () => ({ Component: (await import('@/features/intelligence/ComparisonPage')).NewComparisonPage }) },
+    { path: 'compare/:comparisonId', lazy: async () => ({ Component: (await import('@/features/intelligence/ComparisonPage')).ComparisonPage }) },
   ],
   reader: [
     { index: true, lazy: async () => ({ Component: (await import('@/features/reader/ReaderIndexPage')).ReaderIndexPage }) },

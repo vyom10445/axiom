@@ -151,14 +151,20 @@ PROVIDER_DROPS = frozenset({"title", "default", "maxLength", "minLength", "maxIt
 
 
 def response_schema() -> dict[str, Any]:
-    """ModelAnalysis as plain JSON Schema for the provider: references inlined, titles
-    dropped, `X | None` written as a nullable type, and no length limits.
+    """ModelAnalysis as plain JSON Schema for the provider."""
+    return plain_schema(ModelAnalysis)
+
+
+def plain_schema(model: type[BaseModel]) -> dict[str, Any]:
+    """A Pydantic model as plain JSON Schema for the provider: references inlined, titles
+    dropped, `X | None` written as a nullable type, and no length limits. (Also used by
+    services/paper_comparison.py.)
 
     Gemini compiles the schema into a grammar that steers generation; length limits
     (maxLength 1200 on every string, maxItems on nested arrays) multiply its states, and
     it refuses: "too many states for serving" (measured, §6.14). So the limits are
     enforced where they're cheap: by Pydantic, on the way back."""
-    schema = ModelAnalysis.model_json_schema()
+    schema = model.model_json_schema()
     definitions = schema.pop("$defs", {})
 
     def simplify(node: Any) -> Any:

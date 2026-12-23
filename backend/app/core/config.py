@@ -93,6 +93,11 @@ class Settings(BaseSettings):
     analysis_min_similarity: float = Field(default=0.45, ge=-1.0, le=1.0)
     analysis_max_context_chars: int = Field(default=40_000, ge=5000, le=150_000)
 
+    # Paper comparison (docs/ARCHITECTURE.md §6.15): built from stored analyses, one LLM
+    # request. The budget covers the passages the analyses cite (≈ 7–14 per paper, ≈ 1.2k
+    # characters each): 60k ≈ 15k tokens is enough for five papers.
+    comparison_max_context_chars: int = Field(default=60_000, ge=10_000, le=150_000)
+
     @field_validator("storage_dir")
     @classmethod
     def resolve_storage_dir(cls, value: Path) -> Path:

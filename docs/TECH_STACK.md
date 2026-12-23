@@ -263,3 +263,10 @@ New dependencies are added only with a stated reason, recorded here.
 **Not added:**
 - **Instructor / LangChain structured-output wrappers:** they wrap the same two steps, a schema to the provider and validation of the reply, which here are about 30 visible lines (`response_schema()`, `model_validate_json`).
 - **The Google GenAI SDK** (which accepts Pydantic models directly): the project calls Gemini over REST to keep the provider isolated in one file (Session 3.5). The schema conversion it would hide is the part worth seeing, including Gemini's "too many states" limit.
+
+## Session 3.9: Multi-paper comparison
+
+**No new dependencies.**
+- The comparison reuses the structured-output request (`response_schema`), Pydantic validation and the schema conversion of Session 3.8 (`plain_schema`, now shared).
+- It's one more table pair (`paper_comparisons`, `paper_comparison_papers`; Alembic `8f07f119a8b4`).
+- Frontend: a native checkbox (no new primitive).

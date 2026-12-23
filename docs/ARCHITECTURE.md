@@ -1,6 +1,6 @@
 # Axiom — Architecture
 
-> **Status (Session 3.8):** the frontend, backend and database foundation are **built and verified**, and both apps are organized for the ten modules: a layered backend under `/api/v1`, and a routed frontend with the application shell, the dashboard and a page for every module (empty states until each module is built). The browser calls the API through CORS; the API connects to PostgreSQL 16 + pgvector through SQLAlchemy; Alembic manages the schema. The **first domain tables** exist (Session 2.1): `users`, `workspaces`, `papers` and the `workspace_papers` link (§6.4), and the first domain API: workspace CRUD under `/api/v1/workspaces` (§4.4), acting as a **development-only identity** because authentication doesn't exist yet. The **Research Workspace module is the first one built end to end** (Session 2.3): list, create, view, edit and delete in the browser (§5.6), and the dashboard's Workspaces slot shows real data. **PDF upload and private file storage** exist on the backend (Session 2.4): `POST /api/v1/papers/upload` validates and stores a PDF as a new Library paper (optionally linked to a workspace), and `GET /api/v1/papers/{id}/file` serves it back to its owner only (§4.5, §6.6). **Text extraction** (Session 2.5) runs in the background after each upload: PyMuPDF extracts page text and detects title, abstract, authors, DOI and arXiv id, each with a source and confidence, and processing status is tracked per file (`uploaded` → `processing` → `completed` | `failed`), with retry (§4.6, §6.7). The **Research Library interface** (Session 2.6) is the second module built end to end: upload PDFs with byte-level progress, watch each one's processing, browse the catalogue (newest first, filter by workspace) and open a paper's record, its detected metadata with provenance, its extraction state, its PDF and its extracted text (§4.7, §5.7). **Organization and search** (Session 2.7): metadata search, status filter and sort on the paper list, editing a paper's details (edited fields become the user's), adding existing papers to workspaces and removing them, and deleting papers with their extracted text and stored file (§4.8, §5.8). The **Intelligent Reader** (Session 3.1, the first Phase 3 session) opens a Library paper's stored PDF in place: PDF.js renders the pages (with selectable text) in a scrolling desk with page navigation, zoom and the paper's details in a side panel, using the same paper records and file endpoint (§5.9). **Document chunking** (Session 3.2) prepares the extracted text for retrieval: every completed extraction is split into overlapping, section-aware passages of a configurable token size, each stored in `paper_chunks` with its pages and character offsets, and served by `GET /api/v1/papers/{id}/chunks` (§4.9, §6.8). **Embeddings** (Session 3.3): after chunking, a second background task embeds every chunk with a local Sentence Transformers model (BAAI/bge-small-en-v1.5, 384 dimensions, CPU) and stores the vectors in `paper_chunks.embedding vector(384)` (pgvector), with status, retries and no duplicate work (§4.10, §6.9). **Semantic retrieval** (Session 3.4): `POST /api/v1/search` embeds a question with the same model and ranks the user's chunks by cosine similarity in one pgvector query, within one paper, selected papers, a workspace or the whole Library, with top-k, a calibrated relevance cut-off, and a list of the papers that couldn't be searched yet (§4.11, §6.10). **LLM inference** (Session 3.5): a reusable, provider-isolated LLM service (`services/llm.py`) calls Google's Gemini API (free tier, `gemini-3.5-flash-lite` by default) with a system instruction, a prompt and context blocks, with retries, rate-limit and quota handling and typed errors; `GET /api/v1/health/llm` reports its configuration (§4.12, §6.11). **Paper Q&A** (Session 3.6): `POST /api/v1/papers/{id}/questions` answers a question from that paper's own passages (RAG): retrieval within the paper, its abstract and conclusion as anchors, numbered and located passages, a grounding prompt, one LLM request, and citation checks; it says when the paper doesn't contain the answer (§4.13, §6.12). **Citations and evidence attribution** (Session 3.7): each answer is split into claims, each tied to the passages *it* cites, with unsupported statements and numbers or quotations missing from their cited passage flagged (§6.13); the Reader's panel has an **Ask** tab where answers show citation markers that open the cited PDF page, and the cited passages' real text (§5.9). **Structured paper analysis** (Session 3.8, the first piece of **Research Intelligence**): `POST /api/v1/papers/{id}/analysis` extracts ten aspects (problem, contributions, objectives, methodology, models and techniques, datasets, metrics, findings, limitations, future directions) in one structured-output LLM request validated with Pydantic, each item stated / inferred / unsupported with its cited passages, stored in `paper_analyses` with a passage snapshot (§4.14, §6.14); `/intelligence/:paperId` shows it with an evidence ledger and evidence that opens the Reader at the cited page (§5.10). No conversation memory, cross-paper comparison, passage highlighting on the page, OCR, LLM metadata extraction or multi-paper answers yet. Everything marked *planned* or **Open decision** is not built.
+> **Status (Session 3.9):** the frontend, backend and database foundation are **built and verified**, and both apps are organized for the ten modules: a layered backend under `/api/v1`, and a routed frontend with the application shell, the dashboard and a page for every module (empty states until each module is built). The browser calls the API through CORS; the API connects to PostgreSQL 16 + pgvector through SQLAlchemy; Alembic manages the schema. The **first domain tables** exist (Session 2.1): `users`, `workspaces`, `papers` and the `workspace_papers` link (§6.4), and the first domain API: workspace CRUD under `/api/v1/workspaces` (§4.4), acting as a **development-only identity** because authentication doesn't exist yet. The **Research Workspace module is the first one built end to end** (Session 2.3): list, create, view, edit and delete in the browser (§5.6), and the dashboard's Workspaces slot shows real data. **PDF upload and private file storage** exist on the backend (Session 2.4): `POST /api/v1/papers/upload` validates and stores a PDF as a new Library paper (optionally linked to a workspace), and `GET /api/v1/papers/{id}/file` serves it back to its owner only (§4.5, §6.6). **Text extraction** (Session 2.5) runs in the background after each upload: PyMuPDF extracts page text and detects title, abstract, authors, DOI and arXiv id, each with a source and confidence, and processing status is tracked per file (`uploaded` → `processing` → `completed` | `failed`), with retry (§4.6, §6.7). The **Research Library interface** (Session 2.6) is the second module built end to end: upload PDFs with byte-level progress, watch each one's processing, browse the catalogue (newest first, filter by workspace) and open a paper's record, its detected metadata with provenance, its extraction state, its PDF and its extracted text (§4.7, §5.7). **Organization and search** (Session 2.7): metadata search, status filter and sort on the paper list, editing a paper's details (edited fields become the user's), adding existing papers to workspaces and removing them, and deleting papers with their extracted text and stored file (§4.8, §5.8). The **Intelligent Reader** (Session 3.1, the first Phase 3 session) opens a Library paper's stored PDF in place: PDF.js renders the pages (with selectable text) in a scrolling desk with page navigation, zoom and the paper's details in a side panel, using the same paper records and file endpoint (§5.9). **Document chunking** (Session 3.2) prepares the extracted text for retrieval: every completed extraction is split into overlapping, section-aware passages of a configurable token size, each stored in `paper_chunks` with its pages and character offsets, and served by `GET /api/v1/papers/{id}/chunks` (§4.9, §6.8). **Embeddings** (Session 3.3): after chunking, a second background task embeds every chunk with a local Sentence Transformers model (BAAI/bge-small-en-v1.5, 384 dimensions, CPU) and stores the vectors in `paper_chunks.embedding vector(384)` (pgvector), with status, retries and no duplicate work (§4.10, §6.9). **Semantic retrieval** (Session 3.4): `POST /api/v1/search` embeds a question with the same model and ranks the user's chunks by cosine similarity in one pgvector query, within one paper, selected papers, a workspace or the whole Library, with top-k, a calibrated relevance cut-off, and a list of the papers that couldn't be searched yet (§4.11, §6.10). **LLM inference** (Session 3.5): a reusable, provider-isolated LLM service (`services/llm.py`) calls Google's Gemini API (free tier, `gemini-3.5-flash-lite` by default) with a system instruction, a prompt and context blocks, with retries, rate-limit and quota handling and typed errors; `GET /api/v1/health/llm` reports its configuration (§4.12, §6.11). **Paper Q&A** (Session 3.6): `POST /api/v1/papers/{id}/questions` answers a question from that paper's own passages (RAG): retrieval within the paper, its abstract and conclusion as anchors, numbered and located passages, a grounding prompt, one LLM request, and citation checks; it says when the paper doesn't contain the answer (§4.13, §6.12). **Citations and evidence attribution** (Session 3.7): each answer is split into claims, each tied to the passages *it* cites, with unsupported statements and numbers or quotations missing from their cited passage flagged (§6.13); the Reader's panel has an **Ask** tab where answers show citation markers that open the cited PDF page, and the cited passages' real text (§5.9). **Structured paper analysis** (Session 3.8, the first piece of **Research Intelligence**): `POST /api/v1/papers/{id}/analysis` extracts ten aspects (problem, contributions, objectives, methodology, models and techniques, datasets, metrics, findings, limitations, future directions) in one structured-output LLM request validated with Pydantic, each item stated / inferred / unsupported with its cited passages, stored in `paper_analyses` with a passage snapshot (§4.14, §6.14); `/intelligence/:paperId` shows it with an evidence ledger and evidence that opens the Reader at the cited page (§5.10). **Multi-paper comparison** (Session 3.9): `POST /api/v1/comparisons` compares 2–5 analyzed papers on eight dimensions (objectives, methodology, models and architectures, datasets, metrics, results, limitations, contributions) from their stored analyses, in one structured LLM request; each similarity, difference or conflict must cite passages of every paper it involves, a paper whose analysis found nothing for a dimension is never compared on it, and failing statements are kept apart; stored in `paper_comparisons` (§4.15, §6.15). `/intelligence` selects papers to compare; `/intelligence/compare/:id` shows each dimension's statements with the papers' passages side by side, and each paper's analysis items in a matrix (§5.11). No conversation memory, research-gap detection, passage highlighting on the page, OCR, LLM metadata extraction or multi-paper answers yet. Everything marked *planned* or **Open decision** is not built.
 
 ---
 
@@ -75,7 +75,7 @@ axiom/
 │   │   ├── api/routes/workspaces.py # Workspace CRUD (§4.4)
 │   │   ├── api/routes/papers.py    # PDF upload + paper metadata + controlled file retrieval (§4.5)
 │   │   ├── api/routes/search.py    # POST /api/v1/search: semantic retrieval (§4.11)
-│   │   ├── schemas/{common,health,workspaces,papers,search,paper_qa,paper_analysis}.py  # Pydantic request/response models (the API contract)
+│   │   ├── schemas/{common,health,workspaces,papers,search,paper_qa,paper_analysis,paper_comparison}.py  # Pydantic request/response models (the API contract)
 │   │   ├── services/health.py      # Logic (database status); knows nothing about HTTP
 │   │   ├── services/{users,workspaces,papers}.py  # Domain logic + queries, scoped by owner
 │   │   ├── services/pdf_extraction.py  # Pure PyMuPDF parsing: page text + detected metadata (§6.7)
@@ -88,6 +88,7 @@ axiom/
 │   │   ├── services/paper_qa.py    # Paper RAG: retrieve → context → prompt → LLM → citation checks (§6.12)
 │   │   ├── services/citations.py   # Evidence attribution: answer → claims → their citations + evidence checks (§6.13)
 │   │   ├── services/paper_analysis.py  # Structured analysis: per-aspect retrieval → one JSON-schema LLM call → Pydantic → evidence (§6.14)
+│   │   ├── services/paper_comparison.py  # Comparison of stored analyses: one JSON-schema LLM call → statements checked per paper (§6.15)
 │   │   ├── services/errors.py      # Domain errors (NotFound, Conflict, InvalidFile, UnsupportedFileType, FileTooLarge, Storage, ModelUnavailable, LLM)
 │   │   ├── storage/local.py        # LocalFileStorage: private files under STORAGE_DIR (§6.6)
 │   │   ├── models/__init__.py      # Imports every model so Base.metadata (and Alembic) sees it
@@ -404,6 +405,25 @@ There is deliberately **no public "send a prompt" endpoint**: without authentica
 - `coverage` is `{passages_analyzed, passages_omitted, paper_chunks, pages}`.
 - Synchronous: one LLM request, ≈ 5–8 s measured (5–7k tokens in, ≈ 1.7k out). A failure stores nothing; the previous analysis stays.
 
+### 4.15 Paper comparison (Session 3.9)
+
+| Method & path | Success | Errors |
+|---|---|---|
+| `GET /api/v1/comparisons` | 200 `{items: [{id, papers, generated_at, model, stale, counts: {similarity, difference, conflict}}]}`, newest first | |
+| `POST /api/v1/comparisons` `{paper_ids: [2–5 distinct ids]}` | 200 the comparison, stored; the same set again replaces it (same id) | 422 (count, duplicates), 404 (a paper isn't the user's), 409 (a paper isn't analyzed: "Analyze this paper first: …"), 429 + `Retry-After`, 502 `bad_response`, 503 |
+| `GET /api/v1/comparisons/{id}` | 200 the stored comparison (no model call) | 404 |
+| `DELETE /api/v1/comparisons/{id}` | 204 (the papers and analyses stay) | 404 |
+
+- **Body:** `{id, papers, dimensions, passages, coverage, model, comparator_version, generated_at, stale, checked, usage}`.
+  - `papers`: `[{letter (A–E, in the order given), paper_id, title, publication_year, analysis_generated_at, analysis_stale}]`.
+  - `dimensions`: eight, in a fixed order, each `{key, title, aspect, comparable, cells, statements, note}`.
+    - `cells`: per paper, `{letter, status: found|not_found, items}` (its supported analysis items);
+    - `statements`: `[{kind: similarity|difference|conflict, text, basis, status: stated|inferred|unsupported, papers, sources: [{letter, number}], invalid_sources, problems, uncited_papers, absent_papers, unmatched_numbers, unmatched_quotes}]`;
+    - `note`: the model's own note, **uncited**: the UI doesn't show it as a finding.
+  - `passages`: per letter, the passages shown (`supplied`: sent to the model).
+- `stale`: `analysis_changed` (a paper was analyzed again) / `paper_removed` / `comparator_changed`, or null.
+- One request, ≈ 3–8 s measured (9–13k tokens in, 0.4–1.3k out).
+
 ## 5. Frontend architecture
 
 ### 5.1 Folders and their rules
@@ -569,6 +589,8 @@ The Reader opens a paper from the Library: the same `papers` record and the same
 
 **Verified** in headless Edge over CDP with real papers (dev server and production build, 39 checks each): opens at fit width with no sideways scroll; text layer contains the title; only nearby pages drawn; zoom buttons, Ctrl +/0, fit page; typing a page number, Prev/Next (also two quick clicks), clamping 99 → 15, Next disabled on the last page; scrolling updates the page and `?page`; history doesn't grow; zoom keeps the page; `?page=10` opens at 10; panel toggle keeps the page; scanned PDF renders; password-protected, damaged, unknown and malformed-id states; `/reader` list; Read from the Library; text selection; Tab order with visible focus; Page Down scrolls the desk; 390 px phone; non-embedded Symbol / ZapfDingbats fonts load from the bundle; Range requests (206) seen.
 
+**Deferred:** links and citations inside PDFs, find in the document, thumbnails and outline, password entry, remembering zoom, pinch-zoom on phones (below 640 px the zoom controls are hidden; the browser's page zoom applies), notes, highlights, questions and the AI assistant (the panel is the place for them; no AI is shown until it exists).
+
 ### 5.10 Research Intelligence: paper analysis (Session 3.8)
 
 ```
@@ -599,7 +621,39 @@ The Reader opens a paper from the Library: the same `papers` record and the same
 - not analyzed → Analyze → generating status → result → toast, using a replay of a saved real response (no model call);
 - light theme; no overflow at 390px.
 
-**Deferred:** links and citations inside PDFs, find in the document, thumbnails and outline, password entry, remembering zoom, pinch-zoom on phones (below 640 px the zoom controls are hidden; the browser's page zoom applies), notes, highlights, questions and the AI assistant (the panel is the place for them; no AI is shown until it exists).
+### 5.11 Research Intelligence: comparing papers (Session 3.9)
+
+```
+/intelligence                       Papers: a checkbox per analyzed paper (2–5), lettered A, B, … in the order chosen
+                                    → Compare: /intelligence/compare?papers=<id>,<id>
+                                    Comparisons: earlier ones, "Compared <date>: N differences, M similarities"
+/intelligence/compare?papers=…      NewComparisonPage: the papers lettered; any not analyzed → Analyze
+                                    a set already compared → opens it (replace), no model request
+                                    Compare N papers → comparePapers (180 s) → /intelligence/compare/:id, toast
+/intelligence/compare/:id           ComparisonPage: Legend (papers, date, model, passages, what is checked) + stale notice
+                                    Compare again (dialog: replaces, quota) · Delete (dialog)
+                                    ComparisonView
+                                      Ledger     eight dimensions: ● comparable ○ not, supported-statement counts, ⚡ conflict
+                                      Dimension  Conflicting findings (rule) / Differences / Similarities:
+                                                   [A][B][C] paper strip (filled = involved) + text + Interpretation
+                                                   "Evidence: A p. 7; C p. 4" → each paper's cited passages side by side → Reader
+                                                 none: a message from code ("Only Paper C's analysis found limitations…")
+                                                 failed checks: "N comparisons failed the evidence checks" + reasons in words
+                                                 Each paper's analysis: one column per paper (stacked on phones), not found cells
+```
+
+- `PaperMark` (the letter tile) is its own file, so the index doesn't load the comparison view for it.
+- The model's `note` is never rendered: it can hold uncited comparisons (measured, §6.15).
+
+**Verified** in headless Edge over CDP, 24 + 4 checks:
+- selection: disabled under two, lettered in the order chosen, re-lettered on deselect, the link carries that order;
+- an already-compared set redirects to its comparison;
+- every supported statement shown (9); no conflicts; "Only Paper C's analysis found limitations"; a column per paper;
+- evidence side by side with the right Reader pages, and the Reader opens there;
+- unrelated papers: eight "no cited comparison" messages, the model's notes not shown;
+- a rejected statement (the real one from a live run) behind its disclosure, with reasons; a number flag (replayed copy);
+- generate via a replayed POST: generating status, the papers posted in order, toast;
+- delete; light theme; no overflow at 390px on the index and the comparison (evidence chips wrap).
 
 ## 6. Database
 
@@ -678,6 +732,8 @@ users ──1:N──▶ workspaces ──┐
 | `paper_chunks.embedding` (Session 3.3) | `vector(384)`, nullable, deferred-loaded | the type rejects any other dimension; unit length (normalized by the embedder). No vector index: search is exact (§6.10). Migration `4c27429b1601` |
 | `paper_files` (Session 3.3 columns) | `embedding_status`, `embedding_error_code`, `embedding_error`, `embedding_attempts` (the lease), `embedding_started_at` (refreshed per batch), `embedded_at`, `embedding_model` (`name@revision`) | status is NULL or one of four values; `coalesce(status = 'failed', false) = (error_code IS NOT NULL)`. Both checks added by hand (autogenerate misses checks on existing tables) |
 | `paper_analyses` (Session 3.8) | `paper_id → papers` (unique, CASCADE), `owner_id → users` (CASCADE, indexed), `paper_file_id → paper_files` (SET NULL), `analyzer_version`, `model`, `embedding_model`, `result` jsonb, `passages` jsonb, tokens, `latency_ms`, `generated_at` | one current analysis per paper; the passage snapshot keeps it readable if the paper is re-chunked. Migration `fe27007b6410` |
+| `paper_comparisons` (Session 3.9) | `owner_id → users` (CASCADE), `paper_set` (sorted ids, comma-joined), unique `(owner_id, paper_set)`, `comparator_version`, `model`, `result` jsonb, `passages` jsonb (per letter), tokens, `latency_ms`, `generated_at` | one comparison per set of papers; the unique index also serves owner queries. Migration `8f07f119a8b4` |
+| `paper_comparison_papers` (Session 3.9) | PK `(comparison_id, paper_id)`, `comparison_id → paper_comparisons` (CASCADE), `paper_id → papers` (CASCADE, indexed), `position` (0 = A) | deleting a paper removes only the link: the comparison stays, reporting `paper_removed` |
 | `paper_files.chunking` (Session 3.2) | `jsonb`: `{version, tokenizer, chunk_size, overlap, min_tokens, chunk_count}` (+ `error` if chunking failed); NULL = not chunked | compared with the current settings to find stale files |
 | `papers.metadata_sources` | `jsonb`, default `{}`: `{"title": "user" \| "filename" \| "pdf_layout" …}` | provenance per field; extraction only overwrites automatic sources |
 | `workspace_papers` | composite PK `(workspace_id, paper_id)`, `added_at` | PK prevents duplicate links; `ix_workspace_papers_paper_id` for the reverse lookup and cascades |
@@ -1180,6 +1236,65 @@ The cost is honest coverage: a section with nothing found says "*not found in th
 - keeping earlier analyses (history);
 - a background job with progress, if analyses get slower.
 
+### 6.15 Multi-paper comparison (Session 3.9)
+
+```
+POST /comparisons {paper_ids}
+ └─ services/paper_comparison.compare_papers
+     1. each paper: get_paper (404) + its stored analysis (none → 409); letters A, B, … in the order given
+     2. the matrix, in code: per dimension, each paper's supported analysis items, or not_found
+     3. the passages those items cite (the analysis's own numbers: A3, B12), most-cited first,
+        taken in turns across papers within COMPARISON_MAX_CONTEXT_CHARS (60k)
+     4. llm.generate(system=SYSTEM_RULES, context=[each paper's analysis, its passages],
+                     response_schema=ModelComparison)                                   ONE request
+     5. truncated / not the schema → 502 bad_response, nothing stored
+     6. per statement, in code (status unsupported if any fails, with `problems`):
+          sources: "A3" / "[A3]" read; must be a passage supplied for that paper
+          one_paper_cited                   a comparison needs evidence from ≥ 2 papers
+          named_paper_not_cited             "Paper C" in the text but no C passage cited
+          paper_has_nothing_for_this_aspect a paper missing the dimension is involved:
+                                            missing information is never a difference
+          + unmatched numbers / quotes against all its cited passages (flags, still shown)
+     7. upsert paper_comparisons by (owner, sorted paper set) + its links, commit
+```
+
+**No second analysis pipeline.** The analyses (Session 3.8) are the input: their items are already validated and cited, and their passage snapshots are the evidence. A comparison runs no retrieval, embeds nothing, and re-reads nothing. The schema conversion is shared (`paper_analysis.plain_schema`), and so are `check_evidence` and `page_label`.
+
+**Missing vs different** is decided in code, from the analyses: a cell is `not_found` when the paper's analysis has no supported item for that aspect. The prompt says not to compare such a paper on that aspect, and validation enforces it.
+
+**Live verification** (gemini-3.5-flash-lite, the four papers of §6.14 with their real stored analyses, every statement read against the papers):
+
+| Papers | Result |
+|---|---|
+| Attention vs BERT (run 1) | datasets with sizes, baselines (ByteNet/ConvS2S vs GPT/ELMo), metrics, contributions correct; limitations "not comparable" (neither analysis found any: true). **Error:** "*both* build on the Transformer introduced in Vaswani et al. (2017)", but Paper A *is* Vaswani et al. The model couldn't tell that one compared paper is another's cited work |
+| Attention vs BERT (run 2) | each paper's authors and year added to its header, plus rule 9 (say when one paper builds on another): "**Paper B builds on the Transformer architecture introduced in Paper A**". (Attention's authors weren't detected from its PDF; they were entered through the Library's edit endpoint, as a user would) |
+| Attention, BERT, ResNet (run 1) | only 403 output tokens: notes such as "fewer than two papers share any datasets" while all three have datasets. Rule 4 ("if fewer than two papers have anything…") was read as "share". Also caught: "Paper A compares against OpenAI GPT" (false: GPT came later), rejected by `named_paper_not_cited` |
+| Attention, BERT, ResNet (run 2) | rules 3–5 rewritten (compare whenever two papers have entries; differences across fields count): datasets (WMT/PTB vs BooksCorpus/GLUE/SQuAD/SWAG vs ImageNet/CIFAR-10/COCO/VOC), metrics (BLEU/F1 vs GLUE/accuracy vs top-1/top-5 error/mAP) correct; "B builds on A" kept; no conflicts invented. **Error:** "Paper A and Paper C both train from scratch using SGD": A's cited passage is about training data, and the Transformer used Adam. C's detail leaked onto A. Every check passes (both papers cited, no numbers), so it shows as stated; the side-by-side evidence shows it at once |
+| PLOS (population genetics) vs ResNet | nothing forced: no statements, but its **notes** held true, uncited comparisons ("Paper A uses phenotypic complexity… Paper B uses error rates"). So notes are never shown as findings; the page shows code-written messages and the matrix |
+
+- **Conflicts:** none of the test papers contradict each other (the arXiv and ACL BERT PDFs are the same version), and none were reported, including for results on different datasets (rule 3: those are differences). Conflict handling is tested with fixtures. Detecting a real conflict live is still to be shown.
+- About 6 Gemini requests (one 503). The analyses were reused from §6.14 after checking all 79 passages were identical to the re-uploaded papers' chunks.
+
+**What a stated comparison promises:** the model attributes it to passages of every paper it involves; those passages exist, and its numbers and quotations are in them. It does **not** promise that each paper's passage supports *its* part: cross-paper attribution leaks (the SGD case) pass every check here. The evidence is shown per paper, side by side, so a reader can check.
+
+**Tests:**
+- `tests/services/test_paper_comparison.py` (12):
+  - one request built from the analyses (lettering, NOT FOUND in the context, unsupported items left out, only cited passages);
+  - statement rules (valid, inferred, one paper, invalid ids, named but uncited, absent paper, conflict, number flag);
+  - the note; the budget taken in turns;
+  - refusals (unanalyzed, foreign, duplicates, one paper) with no model call;
+  - four invalid outputs, nothing stored;
+  - same set replaces; staleness (analysis_changed, comparator_changed, paper_removed); foreign 404 and delete.
+- `tests/api/test_paper_comparison_api.py` (2): the contract, list counts, replace, delete; 422s, 404s, 409, 502, 429.
+- Mutation checks: 9 mutations (accept unsupplied passages, one-paper comparisons, named-but-uncited, absent papers, unsupported items as evidence, cut-off output, no evidence check, no budget, missed deletion); each fails a test.
+
+**Deferred:**
+- an entailment check per paper: does A's passage support A's part? It would catch the SGD leak, at one more model call;
+- comparison tables as an export (CSV / Markdown);
+- research-gap detection (Research Gap Intelligence, a later session);
+- conflicts across more than the stored analyses (a targeted retrieval for a claim);
+- more than five papers.
+
 ## 7. Security baseline (applies from the first line of code)
 
 - Secrets are never committed; they live in `.env` files (git-ignored), with a committed `.env.example`.
@@ -1203,7 +1318,7 @@ These are intentionally **not** decided yet. Each will be decided, with its trad
 | Topic | Needed by |
 |---|---|
 | A second LLM provider or a local fallback (e.g. Ollama) for when the free tier is exhausted or overloaded; paid-tier billing (changes Google's data terms) | When free-tier limits or data terms become a problem (needs approval). *Decided: Gemini free tier via `services/llm.py` (Session 3.5, §6.11); embeddings: bge-small-en-v1.5 (§6.9)* |
-| Q&A and analysis quality: table-aware extraction (flattened tables cause wrong column readings; font-encoded dashes), an entailment check, a stronger model (full Flash was overloaded on the free tier) | When answers or analyses about tables or synthesis need it (§6.12, §6.14) |
+| Q&A, analysis and comparison quality: per-paper entailment (cross-paper attribution leaks, §6.15), table-aware extraction (flattened tables cause wrong column readings; font-encoded dashes), an entailment check, a stronger model (full Flash was overloaded on the free tier) | When answers or analyses about tables or synthesis need it (§6.12, §6.14) |
 | Vector index (HNSW, with pgvector 0.8 iterative scans for filtered queries); sizing chunks with the embedding model's own tokenizer; re-ranking and hybrid (keyword + vector) search | When a Library reaches ~100k chunks (exact search ≈ 0.3 s there) or answer quality needs it. *Retrieval is exact since Session 3.4, §6.10* |
 | Authentication approach | Workspace / multi-user features |
 | Background job processing (PDF parsing, embeddings, agents): durable queue, worker process isolation, automatic retries | Library ingestion / embeddings. *Interim (Sessions 2.5, 3.3): FastAPI `BackgroundTasks` + claim/lease on `paper_files`, §6.7, §6.9. Embedding adds ~770 MB and CPU load to the API process: a stronger reason to move work into a worker* |

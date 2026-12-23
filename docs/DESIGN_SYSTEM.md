@@ -303,3 +303,24 @@ Sentence case. Plain verbs that say what happens ("Upload a paper", not "Submit"
   - re-analyzing: the old analysis dims under `aria-busy`;
   - failures: `ErrorNotice` ("The previous one is still shown");
   - success: a toast ("Paper analyzed" / "Analysis updated").
+
+### Research Intelligence: comparing papers (Session 3.9)
+
+- **Selection** on `/intelligence`:
+  - a native checkbox (`accent-primary`) in a 44px column on each analyzed row; unanalyzed rows have none;
+  - the row's letter tile shows the order chosen (A, B, …);
+  - Compare (primary, small) is disabled under two; boxes disable at five;
+  - below the papers, **Comparisons** list each one's papers with their letters, then "Compared <date>: N differences, M similarities".
+- **The paper letter (`PaperMark`)** is the comparison's one bold device:
+  - a 20px tile in Mona Sans, filled (`bg-foreground`) when a paper is involved, hollow (border) when not;
+  - each statement opens with a strip of all the compared papers' tiles, so *which papers a claim is about* reads before the claim;
+  - the legend, matrix headers and evidence columns repeat the tiles.
+- **Statements**, grouped per dimension in the order Conflicting findings, Differences, Similarities, each under a small `type-subheading` with a Lucide icon (`Zap`, `EqualNot`, `Equal`):
+  - conflicts sit behind a `destructive/50` left rule and are counted in the ledger ("No conflicting findings" or "N conflicting findings");
+  - the evidence chip reads "Evidence: A p. 7; C p. 4" and wraps on narrow screens;
+  - opened, it shows **each paper's cited passages side by side** (two columns from md), each with "Open page N in the Reader". This is where cross-paper attribution errors are visible.
+- **Missing information is drawn as missing:**
+  - matrix cells with nothing found have a hollow tile and "Not found in the passages analyzed.";
+  - a dimension with no supported statement shows a dashed `CircleDashed` line written by code, never the model's note: "Only Paper C's analysis found limitations, so there's nothing to compare. Missing information isn't counted as a difference."
+- **Failed statements** sit behind a warning disclosure ("N comparisons failed the evidence checks…"), each with its reasons in words ("cites only Paper B; names Paper A without citing it.").
+- **Matrix:** "Each paper's analysis", one column per paper (`md:grid-cols-[repeat(var(--papers),…)]` with an inline `--papers`, never a class built from a string), with hairline gaps on a raised card; on phones the columns stack.
