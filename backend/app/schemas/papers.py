@@ -207,3 +207,31 @@ class PaperTextRead(BaseModel):
     page_count: int
     char_count: int
     pages: list[PageRead]
+
+
+class ChunkRead(BaseModel):
+    """A passage of the extracted text (Session 3.2). Where it is: from (start_page,
+    start_offset) to (end_page, end_offset) in the pages' text; offsets are characters,
+    the end exclusive. `text` is whitespace-normalized, without running headers."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    chunk_index: int
+    text: str
+    token_count: int
+    start_page: int
+    start_offset: int
+    end_page: int
+    end_offset: int
+    section: str | None
+
+
+class PaperChunksRead(BaseModel):
+    paper_id: uuid.UUID
+    # How the chunks were made (chunker version, tokenizer, sizes), or null if the
+    # paper was extracted before chunking existed and hasn't been re-chunked yet.
+    chunking: dict[str, Any] | None
+    total: int
+    limit: int
+    offset: int
+    chunks: list[ChunkRead]

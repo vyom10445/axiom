@@ -185,3 +185,11 @@ New dependencies are added only with a stated reason, recorded here.
 **Bundle.** pdf.js gets its own chunk (`pdfjs`, 570 kB / 183 kB gzipped) loaded only by the Reader route, plus the worker (1.3 MB, fetched when a PDF is opened). Without the dedicated group it landed in the shared `vendor` chunk that every page loads (vendor grew from 147 kB to 718 kB). Vite's 500 kB warning remains for the `pdfjs` chunk: it is one library, lazily loaded.
 
 **Backend:** no dependencies. CORS now allows the `Range` request header and exposes `Accept-Ranges` / `Content-Range` (`app/main.py`), so pdf.js can load PDFs in pieces across origins.
+
+## Session 3.2: Document chunking
+
+**No dependencies added.** The chunker (`backend/app/services/chunking.py`) uses only the standard library (`re`, `bisect`, `collections`, `dataclasses`), and storage is a new table through the existing SQLAlchemy + Alembic. Not added, and why:
+- **A tokenizer library** (`tiktoken`, Hugging Face `tokenizers`): token counts only matter relative to the embedding model, which isn't chosen yet (ARCHITECTURE §8). Another model's tokenizer would be false precision; a regex word/punctuation count is honest about being approximate and is replaced when the model is chosen.
+- **A text-splitting framework** (LangChain / LlamaIndex text splitters): they split by characters or separators, so they don't keep exact page offsets, mask running headers or know paper sections, and they bring large dependency trees for about 300 lines of code.
+- **NLP sentence splitters** (NLTK punkt, spaCy): they need model downloads or large packages, and a regex with a scientific abbreviation list handles papers well enough. Checked on five real papers.
+- **An LLM:** chunking must be deterministic, free and local.

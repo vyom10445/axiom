@@ -351,6 +351,51 @@ def test_extraction_endpoints_are_owner_only(api: TestClient) -> None:
     assert api.get(f"{URL}/{uuid.uuid7()}/text").status_code == 404
 
 
+@pytest.mark.db
+def test_chunks_endpoint_returns_passages_with_pages_and_settings(api: TestClient) -> None:
+    paper_id = post_pdf(api, make_research_pdf(body_pages=3)).json()["id"]
+
+    response = api.get(f"{URL}/{paper_id}/chunks")
+
+    assert response.status_code == 200, response.text
+    body = response.json()
+    assert body["chunking"]["chunk_size"] == get_settings().chunk_size_tokens
+    assert body["chunking"]["chunk_count"] == body["total"] == len(body["chunks"]) > 0
+    first = body["chunks"][0]
+    assert set(first) == {
+        "chunk_index", "text", "token_count", "start_page", "start_offset", "end_page", "end_offset", "section"
+    }  # fmt: skip
+    assert first["chunk_index"] == 0 and first["start_page"] == 1
+    assert body["chunks"][-1]["end_page"] == 3
+
+    page = api.get(f"{URL}/{paper_id}/chunks", params={"limit": 1, "offset": 1}).json()
+    assert page["total"] == body["total"] and [c["chunk_index"] for c in page["chunks"]] == [1]
+    assert api.get(f"{URL}/{paper_id}/chunks", params={"limit": 0}).status_code == 422
+    assert api.get(f"{URL}/{paper_id}/chunks", params={"limit": 501}).status_code == 422
+
+
+@pytest.mark.db
+def test_chunks_follow_the_chunking_settings(api: TestClient) -> None:
+    settings = get_settings().model_copy(update={"chunk_size_tokens": 60, "chunk_overlap_tokens": 10})
+    app.dependency_overrides[get_settings] = lambda: settings
+    paper_id = post_pdf(api, make_research_pdf(body_pages=3)).json()["id"]
+
+    body = api.get(f"{URL}/{paper_id}/chunks").json()
+
+    assert body["chunking"]["chunk_size"] == 60 and body["chunking"]["overlap"] == 10
+    assert all(c["token_count"] <= 60 for c in body["chunks"])
+
+
+@pytest.mark.db
+def test_chunks_are_409_until_extraction_completes_and_owner_only(api: TestClient) -> None:
+    scanned = post_pdf(api, make_scanned_pdf()).json()["id"]
+    assert api.get(f"{URL}/{scanned}/chunks").status_code == 409
+
+    paper_id = post_pdf(api).json()["id"]
+    assert api.get(f"{URL}/{paper_id}/chunks", headers=ALAN).status_code == 404
+    assert api.get(f"{URL}/{uuid.uuid7()}/chunks").status_code == 404
+
+
 # --- list ---------------------------------------------------------------------------
 
 

@@ -3,6 +3,8 @@
     run_extraction       claim → parse (pdf_extraction, no transaction open) → save
     request_extraction   queue a (re-)run for the retry endpoint
     get_paper_text       the extracted pages of a completed file
+    rechunk_file         rebuild one file's chunks from its stored pages (Session 3.2)
+    get_paper_chunks     the chunks of a completed file
 
 Why "claim" and "lease". Extraction runs in the background (routes/papers.py), and
 may be requested again while it runs (a retry, a double click, two server
@@ -25,7 +27,11 @@ The parse itself happens with no transaction open: holding a database connection
 
 Retrying never duplicates anything: the file's pages are deleted and re-inserted in
 the same transaction that marks it completed (and the (paper_file_id, page_number)
-primary key forbids duplicates anyway). Detected metadata replaces only values that
+primary key forbids duplicates anyway). Chunks (services/chunking.py) are made from
+the new pages in that same transaction, so pages and chunks always match: deleting
+the pages cascades to their chunks (foreign keys), and the new chunks reference the
+new pages. A bug in chunking is logged and leaves the file without chunks
+(`paper_files.chunking = {"error": ...}`); it never fails the extraction. Detected metadata replaces only values that
 were produced automatically, never a user's (`apply_detected_metadata`).
 
 Known limit of BackgroundTasks (docs/ARCHITECTURE.md §6.7): work queued in a process
@@ -42,7 +48,9 @@ from datetime import UTC, datetime, timedelta
 from sqlalchemy import delete, func, insert, or_, select, update
 from sqlalchemy.orm import Session
 
-from app.models import Paper, PaperFile, PaperPage
+from app.core.config import Settings
+from app.models import Paper, PaperChunk, PaperFile, PaperPage
+from app.services.chunking import ChunkingConfig, chunk_pages
 from app.services.errors import ConflictError, NotFoundError
 from app.services.papers import get_paper
 from app.services.pdf_extraction import ExtractionFailure, ExtractionResult, extract_pdf
@@ -65,8 +73,23 @@ INTERNAL_ERROR = "Text extraction failed unexpectedly. Try again later."
 # --- running ------------------------------------------------------------------------
 
 
-def run_extraction(session_scope: SessionScope, storage: LocalFileStorage, paper_file_id: uuid.UUID) -> str | None:
-    """Extract one file. Returns the final status, or None if another run holds the claim.
+def chunking_config(settings: Settings) -> ChunkingConfig:
+    """The chunking settings (CHUNK_SIZE_TOKENS, ...) as the chunker's config."""
+    return ChunkingConfig(
+        chunk_size=settings.chunk_size_tokens,
+        overlap=settings.chunk_overlap_tokens,
+        min_tokens=settings.chunk_min_tokens,
+    )
+
+
+def run_extraction(
+    session_scope: SessionScope,
+    storage: LocalFileStorage,
+    paper_file_id: uuid.UUID,
+    chunking: ChunkingConfig | None = None,
+) -> str | None:
+    """Extract one file, then chunk its text. Returns the final status, or None if
+    another run holds the claim.
 
     Never raises for a bad PDF: every outcome is recorded on the row, because a
     background task has no caller to report to.
@@ -93,7 +116,7 @@ def run_extraction(session_scope: SessionScope, storage: LocalFileStorage, paper
             return "failed"
 
         try:
-            saved = _save_result(db, paper_file_id, attempt, result)
+            saved = _save_result(db, paper_file_id, attempt, result, chunking or ChunkingConfig())
         except Exception:
             db.rollback()
             logger.exception("Saving the extraction of %s failed", paper_file_id)
@@ -142,7 +165,9 @@ def _leased_file(db: Session, paper_file_id: uuid.UUID, attempt: int) -> PaperFi
     ).one_or_none()
 
 
-def _save_result(db: Session, paper_file_id: uuid.UUID, attempt: int, result: ExtractionResult) -> bool:
+def _save_result(
+    db: Session, paper_file_id: uuid.UUID, attempt: int, result: ExtractionResult, chunking: ChunkingConfig
+) -> bool:
     paper_file = _leased_file(db, paper_file_id, attempt)
     if paper_file is None:
         db.rollback()
@@ -161,7 +186,8 @@ def _save_result(db: Session, paper_file_id: uuid.UUID, attempt: int, result: Ex
     paper_file.processed_at = func.now()
     paper_file.page_count = len(result.pages)
     paper_file.extracted_metadata = result.metadata_document()
-    db.commit()  # pages, metadata, paper fields and status: all or nothing
+    paper_file.chunking = _replace_chunks(db, paper_file_id, result.pages, chunking)
+    db.commit()  # pages, chunks, metadata, paper fields and status: all or nothing
     return True
 
 
@@ -170,7 +196,8 @@ def _record_failure(db: Session, paper_file_id: uuid.UUID, attempt: int, code: s
     if paper_file is None:
         db.rollback()
         return
-    # The row describes the latest attempt only: results of an earlier success go.
+    # The row describes the latest attempt only: results of an earlier success go
+    # (deleting the pages also deletes their chunks: ON DELETE CASCADE).
     db.execute(delete(PaperPage).where(PaperPage.paper_file_id == paper_file_id))
     paper_file.processing_status = "failed"
     paper_file.processing_error_code = code
@@ -178,7 +205,81 @@ def _record_failure(db: Session, paper_file_id: uuid.UUID, attempt: int, code: s
     paper_file.processed_at = func.now()
     paper_file.page_count = None
     paper_file.extracted_metadata = None
+    paper_file.chunking = None
     db.commit()
+
+
+# --- chunking ------------------------------------------------------------------------------
+
+
+def _replace_chunks(db: Session, paper_file_id: uuid.UUID, pages: list[str], config: ChunkingConfig) -> dict:
+    """Replace the file's chunks with new ones made from `pages` (the caller commits).
+
+    Returns what to store in paper_files.chunking. Chunking is pure CPU work on text
+    already in memory (milliseconds), so it runs inside the transaction.
+    """
+    db.execute(delete(PaperChunk).where(PaperChunk.paper_file_id == paper_file_id))
+    try:
+        chunks = chunk_pages(pages, config)
+    except Exception:
+        logger.exception("Chunking %s failed", paper_file_id)
+        return {**config.describe(), "error": "Chunking failed unexpectedly", "chunk_count": 0}
+    if chunks:
+        db.execute(
+            insert(PaperChunk),
+            [
+                {
+                    "paper_file_id": paper_file_id,
+                    "chunk_index": c.index,
+                    "text": c.text,
+                    "token_count": c.token_count,
+                    "start_page": c.start_page,
+                    "start_offset": c.start_offset,
+                    "end_page": c.end_page,
+                    "end_offset": c.end_offset,
+                    "section": c.section[:300] if c.section else None,
+                }
+                for c in chunks
+            ],
+        )
+    return {**config.describe(), "chunk_count": len(chunks)}
+
+
+def rechunk_file(db: Session, paper_file_id: uuid.UUID, config: ChunkingConfig) -> int | None:
+    """Rebuild one file's chunks from its stored pages. Returns the chunk count, or
+    None if the file isn't 'completed' (nothing to chunk, or extraction is running).
+
+    Takes the same row lock as saving an extraction result, so the two can't
+    interleave: whichever commits second sees the other's pages.
+    """
+    paper_file = db.scalars(
+        select(PaperFile)
+        .where(PaperFile.id == paper_file_id, PaperFile.processing_status == "completed")
+        .with_for_update()
+        .execution_options(populate_existing=True)
+    ).one_or_none()
+    if paper_file is None:
+        db.rollback()
+        return None
+    pages = db.scalars(
+        select(PaperPage.text).where(PaperPage.paper_file_id == paper_file_id).order_by(PaperPage.page_number)
+    ).all()
+    paper_file.chunking = _replace_chunks(db, paper_file_id, list(pages), config)
+    db.commit()
+    return paper_file.chunking["chunk_count"]
+
+
+def files_to_rechunk(db: Session, config: ChunkingConfig, *, everything: bool = False) -> list[uuid.UUID]:
+    """Completed files whose chunks are missing, failed, or made with other settings."""
+    wanted = config.describe()
+    rows = db.execute(
+        select(PaperFile.id, PaperFile.chunking).where(PaperFile.processing_status == "completed").order_by(PaperFile.id)
+    ).all()
+    return [
+        row.id
+        for row in rows
+        if everything or not row.chunking or "error" in row.chunking or any(row.chunking.get(k) != v for k, v in wanted.items())
+    ]
 
 
 # --- applying detected metadata ----------------------------------------------------------
@@ -260,8 +361,8 @@ NOT_READY = {
 }
 
 
-def get_paper_text(db: Session, owner_id: uuid.UUID, paper_id: uuid.UUID) -> tuple[PaperFile, list[PaperPage]]:
-    """The extracted pages, in order. ConflictError (409) until extraction has completed."""
+def _completed_file(db: Session, owner_id: uuid.UUID, paper_id: uuid.UUID) -> PaperFile:
+    """The paper's file, if extraction has completed. ConflictError (409) until then."""
     paper = get_paper(db, owner_id, paper_id)
     paper_file = paper.file
     if paper_file is None:
@@ -269,7 +370,29 @@ def get_paper_text(db: Session, owner_id: uuid.UUID, paper_id: uuid.UUID) -> tup
     if paper_file.processing_status != "completed":
         message = NOT_READY.get(paper_file.processing_status) or f"Text extraction failed: {paper_file.processing_error}"
         raise ConflictError(message)
+    return paper_file
+
+
+def get_paper_text(db: Session, owner_id: uuid.UUID, paper_id: uuid.UUID) -> tuple[PaperFile, list[PaperPage]]:
+    """The extracted pages, in order. ConflictError (409) until extraction has completed."""
+    paper_file = _completed_file(db, owner_id, paper_id)
     pages = db.scalars(
         select(PaperPage).where(PaperPage.paper_file_id == paper_file.id).order_by(PaperPage.page_number)
     ).all()
     return paper_file, list(pages)
+
+
+def get_paper_chunks(
+    db: Session, owner_id: uuid.UUID, paper_id: uuid.UUID, *, limit: int, offset: int
+) -> tuple[PaperFile, list[PaperChunk], int]:
+    """A page of the paper's chunks in reading order, and the total. 409 until extraction has completed."""
+    paper_file = _completed_file(db, owner_id, paper_id)
+    total = db.scalar(select(func.count()).select_from(PaperChunk).where(PaperChunk.paper_file_id == paper_file.id))
+    chunks = db.scalars(
+        select(PaperChunk)
+        .where(PaperChunk.paper_file_id == paper_file.id)
+        .order_by(PaperChunk.chunk_index)
+        .limit(limit)
+        .offset(offset)
+    ).all()
+    return paper_file, list(chunks), total or 0

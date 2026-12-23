@@ -10,10 +10,12 @@
     GET  /papers/{id}/file        the PDF itself → 200 application/pdf | 206 (Range) | 404 | 503
     POST /papers/{id}/extraction  (re-)run text extraction → 202 | 404 | 409 (already running)
     GET  /papers/{id}/text        extracted text, page by page → 200 | 404 | 409 (not completed)
+    GET  /papers/{id}/chunks      passages for retrieval, with pages and offsets → 200 | 404 | 409
 
 Text extraction runs as a background task: the upload (or retry) responds first,
 with processing_status "uploaded"; the task then claims the file and moves it to
-"processing", then "completed" or "failed". Clients poll GET /papers/{id}.
+"processing", then "completed" or "failed"; on completion the text is also chunked
+(services/chunking.py). Clients poll GET /papers/{id}.
 
 How multipart/form-data reaches the route: the browser sends one body split into
 "parts" by a boundary string; each part has its own headers (name, filename,
@@ -42,7 +44,9 @@ from app.api.deps import CurrentUser, DbSession, SessionScopeDep, SettingsDep, S
 from app.core.config import get_settings
 from app.schemas.common import ErrorResponse
 from app.schemas.papers import (
+    ChunkRead,
     PageRead,
+    PaperChunksRead,
     PaperList,
     PaperRead,
     PaperSort,
@@ -130,7 +134,9 @@ def upload_paper(
     )
     response.headers["Location"] = str(request.url_for("get_paper", paper_id=str(paper.id)))
     # Runs after the response is sent, in the worker thread pool, with its own session.
-    background_tasks.add_task(paper_processing.run_extraction, session_scope, storage, paper.file.id)
+    background_tasks.add_task(
+        paper_processing.run_extraction, session_scope, storage, paper.file.id, paper_processing.chunking_config(settings)
+    )
     return PaperRead.model_validate(paper)
 
 
@@ -204,6 +210,7 @@ def retry_extraction(
     paper_id: uuid.UUID,
     db: DbSession,
     user: CurrentUser,
+    settings: SettingsDep,
     storage: StorageDep,
     session_scope: SessionScopeDep,
     background_tasks: BackgroundTasks,
@@ -214,7 +221,9 @@ def retry_extraction(
     never duplicated, and a second concurrent run gives up at its claim.
     """
     paper = paper_processing.request_extraction(db, user.id, paper_id)
-    background_tasks.add_task(paper_processing.run_extraction, session_scope, storage, paper.file.id)
+    background_tasks.add_task(
+        paper_processing.run_extraction, session_scope, storage, paper.file.id, paper_processing.chunking_config(settings)
+    )
     return PaperRead.model_validate(paper)
 
 
@@ -230,4 +239,28 @@ def get_paper_text(paper_id: uuid.UUID, db: DbSession, user: CurrentUser) -> Pap
         page_count=len(pages),
         char_count=sum(len(page.text) for page in pages),
         pages=[PageRead.model_validate(page) for page in pages],
+    )
+
+
+@router.get(
+    "/{paper_id}/chunks",
+    response_model=PaperChunksRead,
+    responses={**NOT_FOUND, status.HTTP_409_CONFLICT: _error("Extraction hasn't completed")},
+)
+def get_paper_chunks(
+    paper_id: uuid.UUID,
+    db: DbSession,
+    user: CurrentUser,
+    limit: Annotated[int, Query(ge=1, le=500)] = 200,
+    offset: Annotated[int, Query(ge=0)] = 0,
+) -> PaperChunksRead:
+    """The paper's text split into passages for retrieval, in reading order."""
+    paper_file, chunks, total = paper_processing.get_paper_chunks(db, user.id, paper_id, limit=limit, offset=offset)
+    return PaperChunksRead(
+        paper_id=paper_id,
+        chunking=paper_file.chunking,
+        total=total,
+        limit=limit,
+        offset=offset,
+        chunks=[ChunkRead.model_validate(c) for c in chunks],
     )

@@ -1,6 +1,6 @@
 # Axiom — Architecture
 
-> **Status (Session 3.1):** the frontend, backend and database foundation are **built and verified**, and both apps are organized for the ten modules: a layered backend under `/api/v1`, and a routed frontend with the application shell, the dashboard and a page for every module (empty states until each module is built). The browser calls the API through CORS; the API connects to PostgreSQL 16 + pgvector through SQLAlchemy; Alembic manages the schema. The **first domain tables** exist (Session 2.1): `users`, `workspaces`, `papers` and the `workspace_papers` link (§6.4), and the first domain API: workspace CRUD under `/api/v1/workspaces` (§4.4), acting as a **development-only identity** because authentication doesn't exist yet. The **Research Workspace module is the first one built end to end** (Session 2.3): list, create, view, edit and delete in the browser (§5.6), and the dashboard's Workspaces slot shows real data. **PDF upload and private file storage** exist on the backend (Session 2.4): `POST /api/v1/papers/upload` validates and stores a PDF as a new Library paper (optionally linked to a workspace), and `GET /api/v1/papers/{id}/file` serves it back to its owner only (§4.5, §6.6). **Text extraction** (Session 2.5) runs in the background after each upload: PyMuPDF extracts page text and detects title, abstract, authors, DOI and arXiv id, each with a source and confidence, and processing status is tracked per file (`uploaded` → `processing` → `completed` | `failed`), with retry (§4.6, §6.7). The **Research Library interface** (Session 2.6) is the second module built end to end: upload PDFs with byte-level progress, watch each one's processing, browse the catalogue (newest first, filter by workspace) and open a paper's record, its detected metadata with provenance, its extraction state, its PDF and its extracted text (§4.7, §5.7). **Organization and search** (Session 2.7): metadata search, status filter and sort on the paper list, editing a paper's details (edited fields become the user's), adding existing papers to workspaces and removing them, and deleting papers with their extracted text and stored file (§4.8, §5.8). The **Intelligent Reader** (Session 3.1, the first Phase 3 session) opens a Library paper's stored PDF in place: PDF.js renders the pages (with selectable text) in a scrolling desk with page navigation, zoom and the paper's details in a side panel, using the same paper records and file endpoint (§5.9). No embeddings, semantic search, OCR, LLM metadata extraction or AI assistant yet. Everything marked *planned* or **Open decision** is not built.
+> **Status (Session 3.2):** the frontend, backend and database foundation are **built and verified**, and both apps are organized for the ten modules: a layered backend under `/api/v1`, and a routed frontend with the application shell, the dashboard and a page for every module (empty states until each module is built). The browser calls the API through CORS; the API connects to PostgreSQL 16 + pgvector through SQLAlchemy; Alembic manages the schema. The **first domain tables** exist (Session 2.1): `users`, `workspaces`, `papers` and the `workspace_papers` link (§6.4), and the first domain API: workspace CRUD under `/api/v1/workspaces` (§4.4), acting as a **development-only identity** because authentication doesn't exist yet. The **Research Workspace module is the first one built end to end** (Session 2.3): list, create, view, edit and delete in the browser (§5.6), and the dashboard's Workspaces slot shows real data. **PDF upload and private file storage** exist on the backend (Session 2.4): `POST /api/v1/papers/upload` validates and stores a PDF as a new Library paper (optionally linked to a workspace), and `GET /api/v1/papers/{id}/file` serves it back to its owner only (§4.5, §6.6). **Text extraction** (Session 2.5) runs in the background after each upload: PyMuPDF extracts page text and detects title, abstract, authors, DOI and arXiv id, each with a source and confidence, and processing status is tracked per file (`uploaded` → `processing` → `completed` | `failed`), with retry (§4.6, §6.7). The **Research Library interface** (Session 2.6) is the second module built end to end: upload PDFs with byte-level progress, watch each one's processing, browse the catalogue (newest first, filter by workspace) and open a paper's record, its detected metadata with provenance, its extraction state, its PDF and its extracted text (§4.7, §5.7). **Organization and search** (Session 2.7): metadata search, status filter and sort on the paper list, editing a paper's details (edited fields become the user's), adding existing papers to workspaces and removing them, and deleting papers with their extracted text and stored file (§4.8, §5.8). The **Intelligent Reader** (Session 3.1, the first Phase 3 session) opens a Library paper's stored PDF in place: PDF.js renders the pages (with selectable text) in a scrolling desk with page navigation, zoom and the paper's details in a side panel, using the same paper records and file endpoint (§5.9). **Document chunking** (Session 3.2) prepares the extracted text for retrieval: every completed extraction is split into overlapping, section-aware passages of a configurable token size, each stored in `paper_chunks` with its pages and character offsets, and served by `GET /api/v1/papers/{id}/chunks` (§4.9, §6.8). No embeddings, semantic search, OCR, LLM metadata extraction or AI assistant yet. Everything marked *planned* or **Open decision** is not built.
 
 ---
 
@@ -78,12 +78,14 @@ axiom/
 │   │   ├── services/health.py      # Logic (database status); knows nothing about HTTP
 │   │   ├── services/{users,workspaces,papers}.py  # Domain logic + queries, scoped by owner
 │   │   ├── services/pdf_extraction.py  # Pure PyMuPDF parsing: page text + detected metadata (§6.7)
-│   │   ├── services/paper_processing.py # Extraction lifecycle: claim/lease, save, retry, read text (§6.7)
+│   │   ├── services/paper_processing.py # Extraction lifecycle: claim/lease, save, retry, read text; chunks with it (§6.7–6.8)
+│   │   ├── services/chunking.py    # Pure chunker: pages in, passages with page/offset/section out (§6.8)
 │   │   ├── services/errors.py      # Domain errors (NotFound, Conflict, InvalidFile, UnsupportedFileType, FileTooLarge, Storage)
 │   │   ├── storage/local.py        # LocalFileStorage: private files under STORAGE_DIR (§6.6)
 │   │   ├── models/__init__.py      # Imports every model so Base.metadata (and Alembic) sees it
 │   │   ├── models/mixins.py        # UUIDv7 primary key, created_at/updated_at
-│   │   └── models/{user,workspace,paper,paper_file,paper_page}.py  # Domain tables (§6.4)
+│   │   ├── models/{user,workspace,paper,paper_file,paper_page,paper_chunk}.py  # Domain tables (§6.4)
+│   │   └── commands/rechunk.py     # Maintenance: `uv run python -m app.commands.rechunk` (§6.8)
 │   ├── migrations/                 # Alembic: env.py + versions/ (one file per schema change)
 │   ├── storage/                    # STORAGE_DIR: uploaded PDFs (git-ignored, never served directly)
 │   └── tests/                      # Mirrors app/: api/, services/, models/, storage/, test_config.py, test_db_session.py
@@ -309,6 +311,14 @@ Each item is the same `PaperRead` as `GET /papers/{id}` (file and processing sta
 - **Deleting** removes the row; `ON DELETE CASCADE` (and, for rows already loaded, the ORM cascade on `Paper.file` and `PaperFile.pages`) removes the file record, the extracted pages and the workspace links. Then the stored PDF is deleted. Database first: a failed commit loses nothing; a file that can't be deleted afterwards (e.g. Windows refusing to delete a file extraction has open) is logged as orphaned, and the paper is still gone (tested by making the delete fail). An extraction still running for it saves nothing (its lease is gone).
 - **Workspace links** use the existing `workspace_papers` table (no second organization system): `INSERT … ON CONFLICT DO NOTHING` and `DELETE`, so both are idempotent and safe under concurrent requests. Both the paper and the workspace must be the user's.
 
+### 4.9 Chunks endpoint (Session 3.2)
+
+| Method & path | Success | Errors |
+|---|---|---|
+| `GET /api/v1/papers/{id}/chunks?limit=&offset=` | 200 `{paper_id, chunking, total, limit, offset, chunks: [{chunk_index, text, token_count, start_page, start_offset, end_page, end_offset, section}]}` in reading order; `limit` 1–500 (default 200) | 404 (other user, no PDF), 409 until extraction is `completed`, 422 (bad limit/offset) |
+
+Read-only: chunks are made by the extraction run (and by the re-chunk command), never on request. `chunking` says how they were made (chunker version, tokenizer, sizes, count), or is `null` for a paper extracted before chunking existed and not re-chunked yet. Offsets are characters into the page texts of `GET /papers/{id}/text`, the end exclusive, so a client can highlight a passage.
+
 ## 5. Frontend architecture
 
 ### 5.1 Folders and their rules
@@ -532,6 +542,7 @@ users ──1:N──▶ workspaces ──┐
   │                         ├── workspace_papers (M:N: workspace_id + paper_id, added_at)
   └───1:N──▶ papers ────────┘
                  └──1:1──▶ paper_files (the stored PDF; Session 2.4) ──1:N──▶ paper_pages (text; 2.5)
+                                                                    └──1:N──▶ paper_chunks (passages; 3.2, FKs to their pages)
 ```
 
 | Table | Key columns | Constraints and indexes |
@@ -542,6 +553,8 @@ users ──1:N──▶ workspaces ──┐
 | `paper_files` | `paper_id → papers` (unique: one PDF per paper), `owner_id → users`, `storage_key` (unique, ≤255), `original_filename`, `content_type`, `size_bytes bigint`, `sha256` | `uq_paper_files_owner_id_sha256` (duplicate detection); size > 0; sha256 is 64 hex chars. Migration `33b2681b31bb` |
 | `paper_files` (Session 2.5 columns) | `processing_status` (default `uploaded`), `processing_error_code`, `processing_error`, `processing_attempts` (the lease), `processing_started_at`, `processed_at`, `page_count`, `extracted_metadata jsonb` | status is one of four values; `(status = 'failed') = (error_code IS NOT NULL)`. Migration `3dc5059d878e` (the two checks were added by hand: autogenerate doesn't detect checks on existing tables) |
 | `paper_pages` | composite PK `(paper_file_id, page_number)`, `text` (`''` for an image-only page) | the PK makes duplicate pages impossible; `page_number >= 1`; cascades with the file |
+| `paper_chunks` (Session 3.2) | composite PK `(paper_file_id, chunk_index)`, `text`, `token_count`, `start_page`, `start_offset`, `end_page`, `end_offset`, `section` (≤300, nullable) | PK forbids duplicate chunks; composite FKs `(paper_file_id, start_page)` and `(paper_file_id, end_page)` → `paper_pages` `ON DELETE CASCADE` (a chunk can't point at a missing page, and goes with its pages); checks: index ≥ 0, tokens > 0, text not blank, offsets valid, end after start. Migration `735561bc0a6e` |
+| `paper_files.chunking` (Session 3.2) | `jsonb`: `{version, tokenizer, chunk_size, overlap, min_tokens, chunk_count}` (+ `error` if chunking failed); NULL = not chunked | compared with the current settings to find stale files |
 | `papers.metadata_sources` | `jsonb`, default `{}`: `{"title": "user" \| "filename" \| "pdf_layout" …}` | provenance per field; extraction only overwrites automatic sources |
 | `workspace_papers` | composite PK `(workspace_id, paper_id)`, `added_at` | PK prevents duplicate links; `ix_workspace_papers_paper_id` for the reverse lookup and cascades |
 
@@ -557,11 +570,11 @@ Every entity table has `id` (UUID), `created_at` and `updated_at` (`timestamptz`
 
 - **The file is a separate table, not columns on `papers`** (Session 2.4). Many papers have no file (DOI/arXiv/BibTeX imports); extraction and embedding state will belong to the file. `owner_id` is repeated on `paper_files` because a UNIQUE constraint can't span tables, and duplicate detection is per user.
 
-**Deferred (each to the session that needs it):** credentials and sessions (authentication is an open decision), reading status, tags, collections, notes, text chunks and embeddings, normalized authors and citations (Research Graph), workspace members and roles (collaboration).
+**Deferred (each to the session that needs it):** credentials and sessions (authentication is an open decision), reading status, tags, collections, notes, embeddings (text chunks exist since Session 3.2, §6.8), normalized authors and citations (Research Graph), workspace members and roles (collaboration).
 
 ### 6.5 pgvector and semantic retrieval (planned)
 
-pgvector adds a `vector(n)` column type, distance operators (`<->` L2, `<=>` cosine, `<#>` negative inner product), and approximate-nearest-neighbour indexes (**HNSW**, IVFFlat). It's enabled and smoke-tested (cosine and L2 distances return correct values); **no embedding columns, generation, or retrieval exist yet.**
+pgvector adds a `vector(n)` column type, distance operators (`<->` L2, `<=>` cosine, `<#>` negative inner product), and approximate-nearest-neighbour indexes (**HNSW**, IVFFlat). It's enabled and smoke-tested (cosine and L2 distances return correct values); **no embedding columns, generation, or retrieval exist yet.** The chunks the vectors will describe exist (Session 3.2, §6.8); an embedding column will be added to `paper_chunks`.
 
 How Axiom will use it:
 
@@ -573,7 +586,7 @@ Query (Discovery, Reader Q&A, Intelligence, Gap, Agents):
                     → top-k chunks → cited answer (grounding principle)
 ```
 
-Keeping vectors in Postgres means one transaction covers both a paper's metadata and its embeddings, filters and similarity combine in one query, and there's one system to back up. The embedding model (and so the dimension `n`), chunking strategy, and index type are decided with the Library and Discovery modules.
+Keeping vectors in Postgres means one transaction covers both a paper's metadata and its embeddings, filters and similarity combine in one query, and there's one system to back up. The embedding model (and so the dimension `n`) and the index type are still open; the chunking strategy is decided (§6.8).
 
 ### 6.6 File storage (Session 2.4)
 
@@ -622,6 +635,60 @@ upload (2.4) ──▶ 201 response ──▶ BackgroundTasks: run_extraction(se
 
 **Testing.** `tests/fakes.py` builds research-shaped PDFs with PyMuPDF (title, authors, abstract, rotated arXiv stamp, Info metadata), scanned, blank and encrypted ones. `db_client` routes background tasks through the test session (`get_session_scope` override), and TestClient runs them before `post()` returns. Real papers (not committed: licences and size) were checked through the API; see the session log.
 
+### 6.8 Document chunking (Session 3.2)
+
+Retrieval compares a question with stored passages, so the extracted text is cut into **chunks**: a few hundred tokens of consecutive text, big enough to carry a point on its own, small enough to be specific (one vector for a whole paper would average every topic into one point) and short enough to quote and cite.
+
+```
+run_extraction ─▶ _save_result (one transaction, the lease checked):
+                    DELETE paper_pages  (cascades to paper_chunks)
+                    INSERT paper_pages
+                    chunk_pages(pages, config) ─▶ INSERT paper_chunks; paper_files.chunking = {config, count}
+                    status = 'completed'; COMMIT
+```
+
+**The chunker (`services/chunking.py`)** is pure, like the extractor: page texts in, `Chunk`s out. It never changes the pages.
+
+1. **Join** the pages with `\n`, remembering where each starts, so any position maps back to *(page, offset)*.
+2. **Mask running headers and footers:** short lines (≤ 12 words) among the first or last 4 lines of a page that repeat, digits ignored, on at least half of the pages (and at least 3). Examples: `PLoS ONE | www.plosone.org`, `February 2007 | Issue 2 | e217`, page numbers. They're replaced by spaces, not deleted, so every offset stays exact. A section number followed by a title line (`1` / `Introduction`) is never masked.
+3. **Find headings:** numbered (`3.2 Attention`, or the number on its own line), with small section numbers that continue the numbering (rejecting table rows like `23.75 Deep-Att` or `7.17 ResNet` after section 4.2), and named ones (`Abstract`, `METHODS`, `References`…). After References, numbered lines are list entries, not headings.
+4. **Split sentences** at `. ! ?` before a capital or digit, except after abbreviations (`et al.`, `Fig.`, `e.g.`, `Eq.`…) and initials (`G. E. Hinton`). Sentences join across line and page breaks.
+5. **Pack** whole sentences greedily up to `chunk_size` tokens. The next chunk starts with the previous one's last whole sentences up to `overlap` tokens. A heading starts a new chunk, without overlap from the previous section, unless what's collected is below `min_tokens`. A sentence longer than a chunk (a table, a run-on reference list) is split into token windows. A small last piece joins the previous chunk if that stays within the size. Chunks with fewer than 3 real words are dropped. Each chunk is labelled with the section most of its text belongs to.
+
+**Tokens are approximate:** words (with inner hyphens or apostrophes) and punctuation marks, counted by a regex. Embedding models count subword tokens (about 1.3 per English word), but the model isn't chosen yet, and counting with some other model's tokenizer would be false precision and a new dependency. The default of 300 tokens stays under the 512-token input of common small embedding models. When the model is chosen, its tokenizer replaces `count_tokens`, `TOKENIZER` changes, and stored chunks are rebuilt.
+
+**Configuration:** `CHUNK_SIZE_TOKENS` (300, 50–2000), `CHUNK_OVERLAP_TOKENS` (50, less than half the size), `CHUNK_MIN_TOKENS` (40), validated at startup. Routes pass them to the background task, like `MAX_UPLOAD_BYTES`.
+
+**Integrity and idempotency.**
+- Chunks are replaced in the same transaction as the pages they come from, so they always match.
+- The `(paper_file_id, chunk_index)` key forbids duplicates.
+- The composite foreign keys to `paper_pages` delete chunks with their pages: on re-extraction, failure, or deleting the paper.
+- A bug in the chunker is logged and recorded (`chunking.error`, no chunks). It never fails an extraction whose text is fine.
+- Verified on the real API: retrying extraction 3 times left exactly 40 chunks for a 40-chunk paper.
+
+**Re-chunking.** `uv run python -m app.commands.rechunk [--all] [--dry-run]` rebuilds chunks from the stored pages (the PDF isn't parsed again). It covers files extracted before Session 3.2, files whose `chunking` doesn't match the current settings or `CHUNKER_VERSION`, and files whose chunking failed. Each file gets its own transaction, under the same row lock as saving an extraction, so the two can't interleave.
+
+**Measured on real papers** (default settings):
+
+| Paper | Pages | Chunks |
+|---|---|---|
+| Attention | 15 | 40 |
+| ResNet | 12 | 59 |
+| PLOS ONE | 8 | 42 |
+| BERT (arXiv) | 16 | 59 |
+| BERT (ACL) | 16 | 60 |
+
+- 15–30 ms per paper; a synthetic 2,000-page document takes 1.3 s.
+- Every chunk is within the size limit, and its offsets recover its text: exactly, or with only running headers removed.
+- Sections were found as the papers number them.
+
+**Known limits:**
+- Footnotes and figure or table captions that aren't repeated stay in the text flow. One example is PLOS's page-1 affiliation note.
+- Tables become token windows of numbers.
+- Two-column reading order is whatever PyMuPDF extracts.
+- Unnumbered, non-standard headings aren't detected; those chunks carry the previous section.
+- No layout-based heading detection: font sizes are available in PyMuPDF, but that would mean re-parsing the PDF. Chunking deliberately reads only the stored text.
+
 ## 7. Security baseline (applies from the first line of code)
 
 - Secrets are never committed; they live in `.env` files (git-ignored), with a committed `.env.example`.
@@ -644,7 +711,7 @@ These are intentionally **not** decided yet. Each will be decided, with its trad
 | Topic | Needed by |
 |---|---|
 | LLM provider(s) and embedding model (sets the vector dimension) | Reader / Intelligence / Agents / Library |
-| Chunking strategy and vector index type (HNSW vs IVFFlat) | Library / Discovery |
+| Vector index type (HNSW vs IVFFlat); the embedding model's own tokenizer for chunk sizes | Embeddings / Discovery. *Chunking strategy is decided (Session 3.2, §6.8)* |
 | Authentication approach | Workspace / multi-user features |
 | Background job processing (PDF parsing, embeddings, agents): durable queue, worker process isolation, automatic retries | Library ingestion / embeddings. *Interim (Session 2.5): FastAPI `BackgroundTasks` + claim/lease on `paper_files`, §6.7* |
 | OCR for scanned PDFs (Tesseract is system software: needs approval) | Library ingestion |

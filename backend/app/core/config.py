@@ -9,7 +9,7 @@ from functools import lru_cache
 from pathlib import Path
 from typing import Literal
 
-from pydantic import Field, SecretStr, field_validator
+from pydantic import Field, SecretStr, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 # Resolve backend/.env relative to this file (backend/app/core/config.py), so it
@@ -40,6 +40,14 @@ class Settings(BaseSettings):
     # streams in (app/api/upload_limit.py), and again when the file is stored.
     max_upload_bytes: int = Field(default=50 * 1024 * 1024, gt=0)
 
+    # Chunking for retrieval (services/chunking.py), in approximate tokens (words and
+    # punctuation). 300 tokens stays under the 512-token input of common small
+    # embedding models even after subword tokenization (~1.3 tokens per word).
+    # Changing these doesn't touch stored chunks: run `python -m app.commands.rechunk`.
+    chunk_size_tokens: int = Field(default=300, ge=50, le=2000)
+    chunk_overlap_tokens: int = Field(default=50, ge=0)
+    chunk_min_tokens: int = Field(default=40, ge=1)
+
     @field_validator("storage_dir")
     @classmethod
     def resolve_storage_dir(cls, value: Path) -> Path:
@@ -61,6 +69,14 @@ class Settings(BaseSettings):
             if origin and not origin.startswith(("http://", "https://")):
                 raise ValueError(f"Invalid CORS origin {origin!r}: must start with http:// or https://")
         return value
+
+    @model_validator(mode="after")
+    def validate_chunking(self) -> "Settings":
+        if self.chunk_overlap_tokens >= self.chunk_size_tokens // 2:
+            raise ValueError("CHUNK_OVERLAP_TOKENS must be less than half of CHUNK_SIZE_TOKENS.")
+        if self.chunk_min_tokens >= self.chunk_size_tokens:
+            raise ValueError("CHUNK_MIN_TOKENS must be less than CHUNK_SIZE_TOKENS.")
+        return self
 
     @property
     def cors_origin_list(self) -> list[str]:

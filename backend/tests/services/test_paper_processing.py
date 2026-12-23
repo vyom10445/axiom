@@ -8,12 +8,13 @@ from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 import pytest
-from sqlalchemy import func, select, update
+from sqlalchemy import delete, func, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from app.models import Paper, PaperFile, PaperPage
+from app.models import Paper, PaperChunk, PaperFile, PaperPage
 from app.services import paper_processing
+from app.services.chunking import ChunkingConfig
 from app.services import papers as paper_service
 from app.services import users as user_service
 from app.services.errors import ConflictError, NotFoundError
@@ -207,7 +208,7 @@ def test_a_run_that_lost_its_lease_cannot_save(db_session: Session, storage, upl
     db_session.commit()
     result = paper_processing.extract_pdf(storage.path_of(paper.file.storage_key))
 
-    assert paper_processing._save_result(db_session, paper.file.id, old_attempt, result) is False
+    assert paper_processing._save_result(db_session, paper.file.id, old_attempt, result, ChunkingConfig()) is False
     assert page_count(db_session, reload(db_session, paper)) == 0
 
 
@@ -308,3 +309,154 @@ def test_other_users_and_paperless_records_are_404(db_session: Session, upload, 
             call(db_session, alan.id, paper.id)
         with pytest.raises(NotFoundError, match="no PDF"):
             call(db_session, owner_id, bare.id)
+
+
+# --- chunking (Session 3.2) -------------------------------------------------------------------
+
+SMALL_CHUNKS = ChunkingConfig(chunk_size=40, overlap=8, min_tokens=5)
+
+
+def chunks_of(db: Session, paper: Paper) -> list[PaperChunk]:
+    db.expire_all()
+    return list(
+        db.scalars(
+            select(PaperChunk).where(PaperChunk.paper_file_id == paper.file.id).order_by(PaperChunk.chunk_index)
+        ).all()
+    )
+
+
+@pytest.mark.db
+def test_extraction_chunks_the_pages_in_the_same_transaction(db_session: Session, scope, storage, upload) -> None:
+    paper = upload(make_research_pdf(body_pages=3))
+
+    assert paper_processing.run_extraction(scope, storage, paper.file.id, SMALL_CHUNKS) == "completed"
+
+    chunks = chunks_of(db_session, paper)
+    assert len(chunks) >= 3
+    assert [c.chunk_index for c in chunks] == list(range(len(chunks)))
+    assert all(c.token_count <= SMALL_CHUNKS.chunk_size and c.text.strip() for c in chunks)
+    assert {c.start_page for c in chunks} >= {1, 2, 3}  # every page is covered
+    assert any(c.section == "Abstract" for c in chunks)
+    paper = reload(db_session, paper)
+    assert paper.file.chunking == {**SMALL_CHUNKS.describe(), "chunk_count": len(chunks)}
+    # Offsets point back into the stored, unchanged page text.
+    pages = {p.page_number: p.text for p in db_session.scalars(select(PaperPage).where(PaperPage.paper_file_id == paper.file.id))}
+    first = chunks[0]
+    if first.start_page == first.end_page:
+        assert " ".join(pages[first.start_page][first.start_offset : first.end_offset].split()) == first.text
+
+
+@pytest.mark.db
+def test_retrying_extraction_replaces_chunks_without_duplicates(db_session: Session, scope, storage, upload) -> None:
+    paper = upload(make_research_pdf(body_pages=2))
+    paper_processing.run_extraction(scope, storage, paper.file.id, SMALL_CHUNKS)
+    before = [(c.chunk_index, c.text, c.start_page) for c in chunks_of(db_session, paper)]
+
+    paper_processing.request_extraction(db_session, paper.owner_id, paper.id)
+    paper_processing.run_extraction(scope, storage, paper.file.id, SMALL_CHUNKS)
+
+    after = [(c.chunk_index, c.text, c.start_page) for c in chunks_of(db_session, paper)]
+    assert after == before  # same pages in, same chunks out, nothing doubled
+
+
+@pytest.mark.db
+def test_a_failed_retry_leaves_no_chunks(db_session: Session, scope, storage, upload) -> None:
+    paper = upload(make_research_pdf())
+    paper_processing.run_extraction(scope, storage, paper.file.id, SMALL_CHUNKS)
+    assert chunks_of(db_session, paper)
+
+    storage.path_of(paper.file.storage_key).write_bytes(b"%PDF-1.7 not really")  # the file goes bad
+    paper_processing.request_extraction(db_session, paper.owner_id, paper.id)
+    assert paper_processing.run_extraction(scope, storage, paper.file.id, SMALL_CHUNKS) == "failed"
+
+    assert chunks_of(db_session, paper) == []  # deleted with the pages (ON DELETE CASCADE)
+    assert reload(db_session, paper).file.chunking is None
+
+
+@pytest.mark.db
+def test_chunks_cannot_point_at_missing_pages(db_session: Session, scope, storage, upload) -> None:
+    paper = upload(make_research_pdf())
+    paper_processing.run_extraction(scope, storage, paper.file.id, SMALL_CHUNKS)
+
+    db_session.add(
+        PaperChunk(
+            paper_file_id=paper.file.id, chunk_index=999, text="orphan", token_count=1,
+            start_page=40, start_offset=0, end_page=40, end_offset=6,
+        )
+    )  # fmt: skip
+    with pytest.raises(IntegrityError):
+        db_session.flush()
+    db_session.rollback()
+
+
+@pytest.mark.db
+def test_deleting_a_paper_deletes_its_chunks(db_session: Session, scope, storage, upload, owner_id) -> None:
+    paper = upload(make_research_pdf())
+    paper_processing.run_extraction(scope, storage, paper.file.id, SMALL_CHUNKS)
+    file_id = paper.file.id
+
+    paper_service.delete_paper(db_session, storage, owner_id, paper.id)
+
+    count = db_session.scalar(select(func.count()).select_from(PaperChunk).where(PaperChunk.paper_file_id == file_id))
+    assert count == 0
+
+
+@pytest.mark.db
+def test_a_chunking_bug_is_recorded_without_failing_extraction(
+    db_session: Session, scope, storage, upload, monkeypatch
+) -> None:
+    def broken(pages, config):
+        raise RuntimeError("bug")
+
+    monkeypatch.setattr(paper_processing, "chunk_pages", broken)
+    paper = upload(make_research_pdf())
+
+    assert paper_processing.run_extraction(scope, storage, paper.file.id, SMALL_CHUNKS) == "completed"
+
+    paper = reload(db_session, paper)
+    assert paper.file.chunking["error"] and paper.file.chunking["chunk_count"] == 0
+    assert page_count(db_session, paper) == 1 and chunks_of(db_session, paper) == []
+
+
+@pytest.mark.db
+def test_rechunk_finds_stale_files_and_rebuilds_them_from_stored_pages(
+    db_session: Session, scope, storage, upload
+) -> None:
+    paper = upload(make_research_pdf(body_pages=3))
+    paper_processing.run_extraction(scope, storage, paper.file.id, SMALL_CHUNKS)
+    small_count = len(chunks_of(db_session, paper))
+    pages_before = db_session.execute(
+        select(PaperPage.page_number, PaperPage.text).where(PaperPage.paper_file_id == paper.file.id)
+    ).all()
+    storage.delete(paper.file.storage_key)  # proves re-chunking never re-reads the PDF
+
+    bigger = ChunkingConfig(chunk_size=400, overlap=0, min_tokens=5)
+    assert paper_processing.files_to_rechunk(db_session, SMALL_CHUNKS) == []  # up to date
+    assert paper_processing.files_to_rechunk(db_session, bigger) == [paper.file.id]  # other settings
+
+    count = paper_processing.rechunk_file(db_session, paper.file.id, bigger)
+
+    chunks = chunks_of(db_session, paper)
+    assert count == len(chunks) and 0 < len(chunks) < small_count  # bigger chunks, fewer of them
+    assert reload(db_session, paper).file.chunking == {**bigger.describe(), "chunk_count": count}
+    assert paper_processing.files_to_rechunk(db_session, bigger) == []
+    pages_after = db_session.execute(
+        select(PaperPage.page_number, PaperPage.text).where(PaperPage.paper_file_id == paper.file.id)
+    ).all()
+    assert pages_after == pages_before  # the extracted source text is untouched
+
+
+@pytest.mark.db
+def test_files_extracted_before_chunking_are_found_and_unfinished_ones_skipped(
+    db_session: Session, scope, storage, upload
+) -> None:
+    done = upload(make_research_pdf())
+    paper_processing.run_extraction(scope, storage, done.file.id, SMALL_CHUNKS)
+    db_session.execute(update(PaperFile).where(PaperFile.id == done.file.id).values(chunking=None))
+    db_session.execute(delete(PaperChunk).where(PaperChunk.paper_file_id == done.file.id))
+    db_session.commit()
+    pending = upload(make_research_pdf(title="Still Waiting for Its Turn Here"))
+
+    assert paper_processing.files_to_rechunk(db_session, SMALL_CHUNKS) == [done.file.id]
+    assert paper_processing.rechunk_file(db_session, pending.file.id, SMALL_CHUNKS) is None
+    assert paper_processing.rechunk_file(db_session, done.file.id, SMALL_CHUNKS) > 0

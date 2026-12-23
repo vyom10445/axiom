@@ -13,7 +13,8 @@ Processing lifecycle (services/paper_processing.py):
         ▲                    │
         └──── retry ─────────┴──────▶ failed      (processing_error_code says why)
 
-The extracted text lives in `paper_pages` (one row per page).
+The extracted text lives in `paper_pages` (one row per page); passages for
+retrieval in `paper_chunks` (Session 3.2), rebuilt whenever the pages are.
 """
 
 import uuid
@@ -82,6 +83,12 @@ class PaperFile(UUIDPrimaryKeyMixin, TimestampMixin, Base):
     # it's a self-describing document read as a whole, whose shape grows with the
     # pipeline; the *accepted* values are copied into `papers` columns.
     extracted_metadata: Mapped[dict[str, Any] | None] = mapped_column(JSONB)
+    # --- chunking (Session 3.2) ---
+    # How the current chunks were made: {"version", "tokenizer", "chunk_size", "overlap",
+    # "min_tokens", "chunk_count"}, or {"error": ...} if chunking failed. NULL: never
+    # chunked (extracted before chunking existed, or not completed). Comparing it with
+    # the current settings finds files to re-chunk (app/commands/rechunk.py).
+    chunking: Mapped[dict[str, Any] | None] = mapped_column(JSONB)
 
     paper: Mapped["Paper"] = relationship(back_populates="file")
     # cascade: same reason as Paper.file (loaded pages are deleted, not orphaned).
