@@ -134,6 +134,21 @@ def test_the_schema_for_the_provider_is_plain_json_schema() -> None:
     assert schema["properties"]["datasets"]["description"].startswith("Datasets")
 
 
+def test_a_field_named_like_a_dropped_keyword_is_kept() -> None:
+    # Found live (Session 4.2): a gap's `title` field was dropped with the "title" keywords
+    # while `required` still listed it, and Gemini refused the schema (400).
+    from pydantic import BaseModel, Field
+
+    class Named(BaseModel):
+        title: str = Field(max_length=10, description="A field called title")
+        default: int | None = None
+
+    schema = paper_analysis.plain_schema(Named)
+    assert set(schema["properties"]) == {"title", "default"} and set(schema["required"]) == {"title"}
+    assert schema["properties"]["title"] == {"description": "A field called title", "type": "string"}
+    assert schema["properties"]["default"] == {"type": ["integer", "null"]}  # its own default keyword is dropped
+
+
 # --- evidence statuses -------------------------------------------------------------------------
 
 

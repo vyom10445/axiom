@@ -1,6 +1,6 @@
 # Axiom — Architecture
 
-> **Status (Session 4.1):** the frontend, backend and database foundation are **built and verified**, and both apps are organized for the ten modules: a layered backend under `/api/v1`, and a routed frontend with the application shell, the dashboard and a page for every module (empty states until each module is built). The browser calls the API through CORS; the API connects to PostgreSQL 16 + pgvector through SQLAlchemy; Alembic manages the schema. The **first domain tables** exist (Session 2.1): `users`, `workspaces`, `papers` and the `workspace_papers` link (§6.4), and the first domain API: workspace CRUD under `/api/v1/workspaces` (§4.4), acting as a **development-only identity** because authentication doesn't exist yet. The **Research Workspace module is the first one built end to end** (Session 2.3): list, create, view, edit and delete in the browser (§5.6), and the dashboard's Workspaces slot shows real data. **PDF upload and private file storage** exist on the backend (Session 2.4): `POST /api/v1/papers/upload` validates and stores a PDF as a new Library paper (optionally linked to a workspace), and `GET /api/v1/papers/{id}/file` serves it back to its owner only (§4.5, §6.6). **Text extraction** (Session 2.5) runs in the background after each upload: PyMuPDF extracts page text and detects title, abstract, authors, DOI and arXiv id, each with a source and confidence, and processing status is tracked per file (`uploaded` → `processing` → `completed` | `failed`), with retry (§4.6, §6.7). The **Research Library interface** (Session 2.6) is the second module built end to end: upload PDFs with byte-level progress, watch each one's processing, browse the catalogue (newest first, filter by workspace) and open a paper's record, its detected metadata with provenance, its extraction state, its PDF and its extracted text (§4.7, §5.7). **Organization and search** (Session 2.7): metadata search, status filter and sort on the paper list, editing a paper's details (edited fields become the user's), adding existing papers to workspaces and removing them, and deleting papers with their extracted text and stored file (§4.8, §5.8). The **Intelligent Reader** (Session 3.1, the first Phase 3 session) opens a Library paper's stored PDF in place: PDF.js renders the pages (with selectable text) in a scrolling desk with page navigation, zoom and the paper's details in a side panel, using the same paper records and file endpoint (§5.9). **Document chunking** (Session 3.2) prepares the extracted text for retrieval: every completed extraction is split into overlapping, section-aware passages of a configurable token size, each stored in `paper_chunks` with its pages and character offsets, and served by `GET /api/v1/papers/{id}/chunks` (§4.9, §6.8). **Embeddings** (Session 3.3): after chunking, a second background task embeds every chunk with a local Sentence Transformers model (BAAI/bge-small-en-v1.5, 384 dimensions, CPU) and stores the vectors in `paper_chunks.embedding vector(384)` (pgvector), with status, retries and no duplicate work (§4.10, §6.9). **Semantic retrieval** (Session 3.4): `POST /api/v1/search` embeds a question with the same model and ranks the user's chunks by cosine similarity in one pgvector query, within one paper, selected papers, a workspace or the whole Library, with top-k, a calibrated relevance cut-off, and a list of the papers that couldn't be searched yet (§4.11, §6.10). **LLM inference** (Session 3.5): a reusable, provider-isolated LLM service (`services/llm.py`) calls Google's Gemini API (free tier, `gemini-3.5-flash-lite` by default) with a system instruction, a prompt and context blocks, with retries, rate-limit and quota handling and typed errors; `GET /api/v1/health/llm` reports its configuration (§4.12, §6.11). **Paper Q&A** (Session 3.6): `POST /api/v1/papers/{id}/questions` answers a question from that paper's own passages (RAG): retrieval within the paper, its abstract and conclusion as anchors, numbered and located passages, a grounding prompt, one LLM request, and citation checks; it says when the paper doesn't contain the answer (§4.13, §6.12). **Citations and evidence attribution** (Session 3.7): each answer is split into claims, each tied to the passages *it* cites, with unsupported statements and numbers or quotations missing from their cited passage flagged (§6.13); the Reader's panel has an **Ask** tab where answers show citation markers that open the cited PDF page, and the cited passages' real text (§5.9). **Structured paper analysis** (Session 3.8, the first piece of **Research Intelligence**): `POST /api/v1/papers/{id}/analysis` extracts ten aspects (problem, contributions, objectives, methodology, models and techniques, datasets, metrics, findings, limitations, future directions) in one structured-output LLM request validated with Pydantic, each item stated / inferred / unsupported with its cited passages, stored in `paper_analyses` with a passage snapshot (§4.14, §6.14); `/intelligence/:paperId` shows it with an evidence ledger and evidence that opens the Reader at the cited page (§5.10). **Multi-paper comparison** (Session 3.9): `POST /api/v1/comparisons` compares 2–5 analyzed papers on eight dimensions (objectives, methodology, models and architectures, datasets, metrics, results, limitations, contributions) from their stored analyses, in one structured LLM request; each similarity, difference or conflict must cite passages of every paper it involves, a paper whose analysis found nothing for a dimension is never compared on it, and failing statements are kept apart; stored in `paper_comparisons` (§4.15, §6.15). `/intelligence` selects papers to compare; `/intelligence/compare/:id` shows each dimension's statements with the papers' passages side by side, and each paper's analysis items in a matrix (§5.11). **Research Discovery** (Session 4.1, the first Phase 4 session): `GET /api/v1/discovery/search` searches **OpenAlex** or **arXiv** by topic, title, author or keywords, with sort, paging (the first 1000 results), a short cache and rate-limit handling, and marks results already in the Library by DOI, arXiv id or OpenAlex id; `POST /api/v1/discovery/papers` saves one to the Library from the server's own copy of the record, with its PDF only when asked (a guarded download, then the upload pipeline) (§4.16, §6.16); `/discovery` is the search page (§5.12). No conversation memory, research-gap detection, passage highlighting on the page, OCR, LLM metadata extraction or multi-paper answers yet. Everything marked *planned* or **Open decision** is not built.
+> **Status (Session 4.2):** the frontend, backend and database foundation are **built and verified**, and both apps are organized for the ten modules: a layered backend under `/api/v1`, and a routed frontend with the application shell, the dashboard and a page for every module (empty states until each module is built). The browser calls the API through CORS; the API connects to PostgreSQL 16 + pgvector through SQLAlchemy; Alembic manages the schema. The **first domain tables** exist (Session 2.1): `users`, `workspaces`, `papers` and the `workspace_papers` link (§6.4), and the first domain API: workspace CRUD under `/api/v1/workspaces` (§4.4), acting as a **development-only identity** because authentication doesn't exist yet. The **Research Workspace module is the first one built end to end** (Session 2.3): list, create, view, edit and delete in the browser (§5.6), and the dashboard's Workspaces slot shows real data. **PDF upload and private file storage** exist on the backend (Session 2.4): `POST /api/v1/papers/upload` validates and stores a PDF as a new Library paper (optionally linked to a workspace), and `GET /api/v1/papers/{id}/file` serves it back to its owner only (§4.5, §6.6). **Text extraction** (Session 2.5) runs in the background after each upload: PyMuPDF extracts page text and detects title, abstract, authors, DOI and arXiv id, each with a source and confidence, and processing status is tracked per file (`uploaded` → `processing` → `completed` | `failed`), with retry (§4.6, §6.7). The **Research Library interface** (Session 2.6) is the second module built end to end: upload PDFs with byte-level progress, watch each one's processing, browse the catalogue (newest first, filter by workspace) and open a paper's record, its detected metadata with provenance, its extraction state, its PDF and its extracted text (§4.7, §5.7). **Organization and search** (Session 2.7): metadata search, status filter and sort on the paper list, editing a paper's details (edited fields become the user's), adding existing papers to workspaces and removing them, and deleting papers with their extracted text and stored file (§4.8, §5.8). The **Intelligent Reader** (Session 3.1, the first Phase 3 session) opens a Library paper's stored PDF in place: PDF.js renders the pages (with selectable text) in a scrolling desk with page navigation, zoom and the paper's details in a side panel, using the same paper records and file endpoint (§5.9). **Document chunking** (Session 3.2) prepares the extracted text for retrieval: every completed extraction is split into overlapping, section-aware passages of a configurable token size, each stored in `paper_chunks` with its pages and character offsets, and served by `GET /api/v1/papers/{id}/chunks` (§4.9, §6.8). **Embeddings** (Session 3.3): after chunking, a second background task embeds every chunk with a local Sentence Transformers model (BAAI/bge-small-en-v1.5, 384 dimensions, CPU) and stores the vectors in `paper_chunks.embedding vector(384)` (pgvector), with status, retries and no duplicate work (§4.10, §6.9). **Semantic retrieval** (Session 3.4): `POST /api/v1/search` embeds a question with the same model and ranks the user's chunks by cosine similarity in one pgvector query, within one paper, selected papers, a workspace or the whole Library, with top-k, a calibrated relevance cut-off, and a list of the papers that couldn't be searched yet (§4.11, §6.10). **LLM inference** (Session 3.5): a reusable, provider-isolated LLM service (`services/llm.py`) calls Google's Gemini API (free tier, `gemini-3.5-flash-lite` by default) with a system instruction, a prompt and context blocks, with retries, rate-limit and quota handling and typed errors; `GET /api/v1/health/llm` reports its configuration (§4.12, §6.11). **Paper Q&A** (Session 3.6): `POST /api/v1/papers/{id}/questions` answers a question from that paper's own passages (RAG): retrieval within the paper, its abstract and conclusion as anchors, numbered and located passages, a grounding prompt, one LLM request, and citation checks; it says when the paper doesn't contain the answer (§4.13, §6.12). **Citations and evidence attribution** (Session 3.7): each answer is split into claims, each tied to the passages *it* cites, with unsupported statements and numbers or quotations missing from their cited passage flagged (§6.13); the Reader's panel has an **Ask** tab where answers show citation markers that open the cited PDF page, and the cited passages' real text (§5.9). **Structured paper analysis** (Session 3.8, the first piece of **Research Intelligence**): `POST /api/v1/papers/{id}/analysis` extracts ten aspects (problem, contributions, objectives, methodology, models and techniques, datasets, metrics, findings, limitations, future directions) in one structured-output LLM request validated with Pydantic, each item stated / inferred / unsupported with its cited passages, stored in `paper_analyses` with a passage snapshot (§4.14, §6.14); `/intelligence/:paperId` shows it with an evidence ledger and evidence that opens the Reader at the cited page (§5.10). **Multi-paper comparison** (Session 3.9): `POST /api/v1/comparisons` compares 2–5 analyzed papers on eight dimensions (objectives, methodology, models and architectures, datasets, metrics, results, limitations, contributions) from their stored analyses, in one structured LLM request; each similarity, difference or conflict must cite passages of every paper it involves, a paper whose analysis found nothing for a dimension is never compared on it, and failing statements are kept apart; stored in `paper_comparisons` (§4.15, §6.15). `/intelligence` selects papers to compare; `/intelligence/compare/:id` shows each dimension's statements with the papers' passages side by side, and each paper's analysis items in a matrix (§5.11). **Research Discovery** (Session 4.1, the first Phase 4 session): `GET /api/v1/discovery/search` searches **OpenAlex** or **arXiv** by topic, title, author or keywords, with sort, paging (the first 1000 results), a short cache and rate-limit handling, and marks results already in the Library by DOI, arXiv id or OpenAlex id; `POST /api/v1/discovery/papers` saves one to the Library from the server's own copy of the record, with its PDF only when asked (a guarded download, then the upload pipeline) (§4.16, §6.16); `/discovery` is the search page (§5.12). **Research Gap Intelligence** (Session 4.2): `POST /api/v1/gap-analyses` looks for possible gaps across 2–10 analyzed papers, chosen by hand or taken from a workspace: repeated limitations, underexplored directions, methodological weaknesses, conflicting findings and research opportunities. It is built from the stored analyses (no new pipeline), in one structured LLM request. Each gap cites passages, carries an evidence level checked in code (*stated by the papers*, *pattern across papers*, *hypothesis*; only ever lowered), says why it was identified, and is flagged when its wording overclaims or speaks for papers it doesn't cite. Stored in `gap_analyses` (§4.17, §6.17); `/gaps` chooses the corpus and `/gaps/:id` shows the scope, the gaps with their evidence, and each paper's own stated limitations (§5.13). No conversation memory, passage highlighting on the page, OCR, LLM metadata extraction or multi-paper answers yet. Everything marked *planned* or **Open decision** is not built.
 
 ---
 
@@ -76,7 +76,8 @@ axiom/
 │   │   ├── api/routes/papers.py    # PDF upload + paper metadata + controlled file retrieval (§4.5)
 │   │   ├── api/routes/search.py    # POST /api/v1/search: semantic retrieval (§4.11)
 │   │   ├── api/routes/discovery.py # GET /discovery/search, POST /discovery/papers: external sources (§4.16)
-│   │   ├── schemas/{common,health,workspaces,papers,search,paper_qa,paper_analysis,paper_comparison,discovery}.py  # Pydantic request/response models (the API contract)
+│   │   ├── api/routes/gap_analysis.py  # /gap-analyses: find, read, list, delete (§4.17)
+│   │   ├── schemas/{common,health,workspaces,papers,search,paper_qa,paper_analysis,paper_comparison,discovery,gap_analysis}.py  # Pydantic request/response models (the API contract)
 │   │   ├── services/health.py      # Logic (database status); knows nothing about HTTP
 │   │   ├── services/{users,workspaces,papers}.py  # Domain logic + queries, scoped by owner
 │   │   ├── services/pdf_extraction.py  # Pure PyMuPDF parsing: page text + detected metadata (§6.7)
@@ -89,7 +90,8 @@ axiom/
 │   │   ├── services/paper_qa.py    # Paper RAG: retrieve → context → prompt → LLM → citation checks (§6.12)
 │   │   ├── services/citations.py   # Evidence attribution: answer → claims → their citations + evidence checks (§6.13)
 │   │   ├── services/paper_analysis.py  # Structured analysis: per-aspect retrieval → one JSON-schema LLM call → Pydantic → evidence (§6.14)
-│   │   ├── services/paper_comparison.py  # Comparison of stored analyses: one JSON-schema LLM call → statements checked per paper (§6.15)
+│   │   ├── services/paper_comparison.py  # Comparison of stored analyses: one JSON-schema LLM call → statements checked per paper (§6.15); its building blocks are shared
+│   │   ├── services/research_gaps.py     # Gap synthesis from stored analyses: one JSON-schema LLM call → gaps with checked evidence levels (§6.17)
 │   │   ├── services/discovery.py   # Research discovery: sources interface, cache + single flight, Library matches, saving (§6.16)
 │   │   ├── services/{openalex,arxiv}.py  # The two sources' clients: query building, parsing, limits (§6.16)
 │   │   ├── services/pdf_download.py  # The guarded download of a source's PDF link (SSRF checks, size, signature; §6.16)
@@ -98,13 +100,14 @@ axiom/
 │   │   ├── storage/local.py        # LocalFileStorage: private files under STORAGE_DIR (§6.6)
 │   │   ├── models/__init__.py      # Imports every model so Base.metadata (and Alembic) sees it
 │   │   ├── models/mixins.py        # UUIDv7 primary key, created_at/updated_at
-│   │   ├── models/{user,workspace,paper,paper_file,paper_page,paper_chunk}.py  # Domain tables (§6.4)
+│   │   ├── models/{user,workspace,paper,paper_file,paper_page,paper_chunk,paper_analysis,paper_comparison,gap_analysis}.py  # Domain tables (§6.4)
 │   │   └── commands/{rechunk,embed,llm}.py  # Maintenance: `uv run python -m app.commands.<name>` (§6.8, §6.9, §6.11)
 │   ├── migrations/                 # Alembic: env.py + versions/ (one file per schema change)
 │   ├── storage/                    # STORAGE_DIR: uploaded PDFs (git-ignored, never served directly)
 │   └── tests/                      # Mirrors app/: api/, services/, models/, storage/, test_config.py, test_db_session.py
 │       ├── conftest.py             #   `client`, `db_session` (rolled back), `db_client` + @pytest.mark.db (auto-skip if no DB)
-│       └── fakes.py                #   test doubles (BrokenSession, make_pdf, make_research_pdf, make_scanned_pdf, …)
+│       ├── services/conftest.py    #   shared service fixtures: `storage`, `scope`, `owner_id`, `embedder`, `analyzed` (an analyzed paper)
+│       └── fakes.py                #   test doubles (BrokenSession, make_pdf, make_research_pdf, make_scanned_pdf, …) and analysis builders (`analysis_json`, `found`, `item`)
 ├── scripts/
 │   └── db.ps1                      # Local PostgreSQL: init / start / stop / status / psql
 ├── docs/                           # Product overview, architecture, tech stack (+ local-only notes)
@@ -446,6 +449,24 @@ There is deliberately **no public "send a prompt" endpoint**: without authentica
 - Error bodies are `{detail, code}`, like the LLM's (`api/errors.source_error_response`).
 - Measured: OpenAlex searches 1.3–3.6 s, a repeat 0.25 s (cached); arXiv 0.6–3.6 s (including its 3 s spacing); saving with an arXiv PDF ≈ 1 s, with an ACL Anthology PDF ≈ 8 s.
 
+### 4.17 Research gaps (Session 4.2)
+
+| Method & path | Success | Errors |
+|---|---|---|
+| `GET /api/v1/gap-analyses` | 200 `{items: [{id, papers, workspace, generated_at, model, stale, counts: {stated, pattern, hypothesis}}]}`, newest first | |
+| `POST /api/v1/gap-analyses` `{paper_ids: [2–10 distinct ids]}` or `{workspace_id}` (exactly one) | 200 the gap analysis, stored; the same set of papers again replaces it (same id) | 422 (both or neither, count, duplicates), 404 (a paper or workspace isn't the user's), 409 (a paper isn't analyzed: "Analyze this paper first: …"; a workspace with fewer than 2 analyzed papers: "… 1 of 3 is analyzed", or more than 10), 429 + `Retry-After`, 502 `bad_response`, 503 |
+| `GET /api/v1/gap-analyses/{id}` | 200 the stored analysis (no model call) | 404 |
+| `DELETE /api/v1/gap-analyses/{id}` | 204 (the papers and their analyses stay) | 404 |
+
+- **Body:** `{id, papers, corpus, gaps, stated, passages, model, finder_version, generated_at, stale, checked, usage}`.
+  - `papers`: `[{letter (A–J), paper_id, title, publication_year, analysis_generated_at, analysis_stale}]`: in the order given, or, for a workspace, oldest first.
+  - `corpus`: `{size, workspace: {id, name} | null, not_analyzed: [{paper_id, title}], years, aspects: [{key, title, found: [letters]}], passages_supplied, passages_omitted}`: what the gaps are based on.
+  - `gaps`: `[{kind, title, description, rationale, research_question, search_query, basis (the model's), level (checked), adjustment: {from, reason, papers} | null, status: level | unsupported, papers, sources: [{letter, number}], invalid_sources, problems, uncited_papers, overclaims, speaks_for_all, miscounts, unmatched_numbers, unmatched_quotes}]`.
+  - `stated`: per paper, `{letter, limitations, future_directions}`: its analysis's *stated* items, no synthesis.
+  - `passages`: per letter, the supplied passages plus those the stated items cite (`supplied` says which the model read).
+- `checked` lists the checks run (8, §6.17). `stale`: `finder_changed` / `paper_removed` / `analysis_changed` / `workspace_changed`, or null.
+- One request, ≈ 10–20 s measured over 4 papers (20.7k tokens in, 1.1–1.6k out).
+
 ## 5. Frontend architecture
 
 ### 5.1 Folders and their rules
@@ -457,7 +478,7 @@ There is deliberately **no public "send a prompt" endpoint**: without authentica
 | `pages/` | One component per route | Composes features and components; little logic of its own |
 | `features/<name>/` | A capability's UI, hooks and **typed API calls** | Self-contained; may use `components/`, `hooks/`, `lib/`, `types/` |
 | `components/ui/` | Design-system primitives (Button, Input, Label, Badge, Card, Kbd, Tooltip, DropdownMenu), source from shadcn/ui or its pattern over Radix, owned and restyled | Styled only with tokens; no app knowledge |
-| `components/` | Shared UI: `PageHeader`, `EmptyState`, `ModuleGlyph`, `ArchetypeBlueprint`, `LoadingScreen`, `brand/`, `navigation/` (SideNav, Toolbar, ProfileMenu), `command/` (palette), `feedback/` (toasts) | No data fetching, no feature knowledge |
+| `components/` | Shared UI: `PageHeader`, `EmptyState`, `ModuleGlyph`, `PaperMark` (the paper letter tile), `ui/segmented` (radio group drawn as a segmented control), `ArchetypeBlueprint`, `LoadingScreen`, `brand/`, `navigation/` (SideNav, Toolbar, ProfileMenu), `command/` (palette), `feedback/` (toasts) | No data fetching, no feature knowledge |
 | `hooks/` | Shared hooks (`useApiQuery`, `useDocumentTitle`, `useTheme`) | Generic; not tied to one feature |
 | `lib/` | `api-client.ts`, `utils.ts` (`cn`) | Framework-agnostic infrastructure |
 | `types/` | Shared types (`ModuleDefinition`) | Types used across features |
@@ -711,6 +732,51 @@ The Reader opens a paper from the Library: the same `papers` record and the same
 - the saved paper's Library record: "From OpenAlex's record", the OpenAlex link, "No PDF attached";
 - light theme; no overflow at 390px (rows stack, actions below).
 
+### 5.13 Research Gap Intelligence (Session 4.2)
+
+```
+/gaps                 GapsIndexPage (document archetype)
+  CorpusPicker        Read: A workspace | Papers I choose  (Segmented, native radios)
+                        workspace: NativeSelect "Name (4 of 5 analyzed)" · its papers oldest first; unanalyzed ones
+                                   "Not analyzed: left out" + Analyze
+                        papers:    a checkbox per analyzed paper (2–10), lettered in the order chosen
+                      the reason it can't run yet, in words · an existing analysis of this exact set → Open them
+                      Find gaps in N papers / Find gaps again → findGaps (180 s) → /gaps/:id, toast · the quota note
+  Earlier             "Gaps in <workspace>" / "Gaps across N papers", the lettered papers,
+                      "Found <date>: 2 stated by the papers, 2 patterns, 1 hypothesis"
+  fewer than 2 analyzed: EmptyState → /intelligence
+/gaps/:id             GapAnalysisPage: header (Find gaps again: dialog, quota · Delete: dialog)
+  Scope               "What these gaps are based on": "4 papers from the workspace X, published 2020. A gap here means
+                      these papers don't address it. It says nothing about research outside them." · stale notice
+                      the lettered papers → /intelligence/:id · left out (not analyzed) · what was read
+                      Coverage: aspects × papers, filled = the analysis found it, hollow = not in the passages analyzed
+                      Levels: the three evidence levels defined (LevelMark: three rising bars)
+  GapView
+    Ledger            sticky: the five kinds with counts, "What each paper states"
+    Kind sections     Repeated limitations · Underexplored directions · Methodological weaknesses ·
+                      Conflicting findings · Research opportunities (none: a sentence saying what would count)
+      GapItem         left rule: solid stage colour (stated) / solid neutral (pattern) / dashed (hypothesis)
+                      LevelMark + level · paper strip · title · description · "Why it was identified:" ·
+                      "A question to investigate" · flags (warning tone, in words) ·
+                      Evidence: A p. 4; D p. 10 → each paper's passages side by side → /reader/:id?page=N ·
+                      Search the wider literature → /discovery?q=<search_query>
+    Unsupported       "N suggestions failed the evidence checks, so they aren't shown as gaps": a disclosure with reasons
+    StatedLayer       "What each paper states": a panel per paper, its limitations and future work, page chips
+```
+
+- `features/gaps/api.ts` mirrors `schemas/gap_analysis.py` and declares its own slices of papers, analyses and workspaces (features don't import each other). Words and labels shared by the two pages are in `features/gaps/presentation.ts` (component files only export components, for fast refresh).
+- `PaperMark` moved to `components/` (now used by Research Intelligence and Research Gaps), and Discovery's segmented control became `components/ui/segmented.tsx`.
+- The level is never colour alone: each has a label, a mark with 3 / 2 / 1 bars, and a rule style.
+
+**Verified** in headless Edge over CDP, 46 checks, with real responses replayed (`Fetch.fulfillRequest`, no quota) and the stored analysis read live:
+- the index: the workspace chosen by default, "4 of 5 analyzed", the unanalyzed paper left out with Analyze, the existing analysis offered, no model request;
+- choosing papers: disabled under two with the reason, lettered in the order chosen, the button counts them, the ids posted in that order, the toast;
+- the analysis: the title from the workspace; the scope sentence; coverage (9 × 4, the hollow marks where an analysis found nothing); the levels defined; the ledger and the five kinds;
+- the levels: stated, pattern (citing all four), the hypothesis with a dashed rule and the opportunity adjustment in words, the research question;
+- the flags: a whole-set claim citing two papers, "these five papers" when 4 were read; the demotion of a claimed *stated* gap to a pattern (live run 4);
+- the evidence side by side, each passage linking to its Reader page; the Discovery link with the search query; the rejected suggestion and its reason; each paper's statements;
+- delete (asks first, the papers stay); light theme; no overflow at 1440 px with evidence open (a long title had overflowed: fixed with `min-w-0`) and at 390 px.
+
 ## 6. Database
 
 ### 6.1 Local PostgreSQL
@@ -789,6 +855,8 @@ users ──1:N──▶ workspaces ──┐
 | `paper_files` (Session 3.3 columns) | `embedding_status`, `embedding_error_code`, `embedding_error`, `embedding_attempts` (the lease), `embedding_started_at` (refreshed per batch), `embedded_at`, `embedding_model` (`name@revision`) | status is NULL or one of four values; `coalesce(status = 'failed', false) = (error_code IS NOT NULL)`. Both checks added by hand (autogenerate misses checks on existing tables) |
 | `paper_analyses` (Session 3.8) | `paper_id → papers` (unique, CASCADE), `owner_id → users` (CASCADE, indexed), `paper_file_id → paper_files` (SET NULL), `analyzer_version`, `model`, `embedding_model`, `result` jsonb, `passages` jsonb, tokens, `latency_ms`, `generated_at` | one current analysis per paper; the passage snapshot keeps it readable if the paper is re-chunked. Migration `fe27007b6410` |
 | `paper_comparisons` (Session 3.9) | `owner_id → users` (CASCADE), `paper_set` (sorted ids, comma-joined), unique `(owner_id, paper_set)`, `comparator_version`, `model`, `result` jsonb, `passages` jsonb (per letter), tokens, `latency_ms`, `generated_at` | one comparison per set of papers; the unique index also serves owner queries. Migration `8f07f119a8b4` |
+| `gap_analyses` (Session 4.2) | `owner_id → users` (CASCADE), `workspace_id → workspaces` (SET NULL, indexed; the corpus came from it), `paper_set`, unique `(owner_id, paper_set)`, `finder_version`, `model`, `result` jsonb, `passages` jsonb, tokens, `latency_ms`, `generated_at` | one gap analysis per set of papers. Migration `bc339c2e134d` |
+| `gap_analysis_papers` (Session 4.2) | PK `(gap_analysis_id, paper_id)`, both CASCADE, `paper_id` indexed, `position` (0 = A) | as for comparisons: deleting a paper removes the link and the analysis reports `paper_removed` |
 | `paper_comparison_papers` (Session 3.9) | PK `(comparison_id, paper_id)`, `comparison_id → paper_comparisons` (CASCADE), `paper_id → papers` (CASCADE, indexed), `position` (0 = A) | deleting a paper removes only the link: the comparison stays, reporting `paper_removed` |
 | `paper_files.chunking` (Session 3.2) | `jsonb`: `{version, tokenizer, chunk_size, overlap, min_tokens, chunk_count}` (+ `error` if chunking failed); NULL = not chunked | compared with the current settings to find stale files |
 | `papers.metadata_sources` | `jsonb`, default `{}`: `{"title": "user" \| "filename" \| "pdf_layout" …}` | provenance per field; extraction only overwrites automatic sources |
@@ -1448,6 +1516,78 @@ OpenAlex is the default (breadth, DOIs, venues); arXiv is for recent preprints a
 - DNS-rebinding-proof downloads (connect to the checked address);
 - a persistent cache shared between processes.
 
+### 6.17 Research gap synthesis (Session 4.2)
+
+```
+POST /gap-analyses {paper_ids} | {workspace_id}
+ └─ services/research_gaps.find_gaps
+     1. the corpus: the papers in the order given, or the workspace's *analyzed* papers oldest first
+        (year, title, id); its unanalyzed papers → corpus.not_analyzed. 2–10, else 409
+     2. paper_comparison.load_analyzed per paper (lettered A–J): the stored analysis, its passages, its items
+        per aspect. Not analyzed → 409 before any request
+     3. headers: each paper's analysis items with their passage ids (format_paper, nine aspects)
+     4. choose_passages(priority=_priority) within GAP_MAX_CONTEXT_CHARS (100k): passages cited by
+        limitations / future work first, then by findings, then the rest, taken in turns across papers
+     5. ONE llm.generate(system=SYSTEM_RULES, response_schema=ModelGaps) → Pydantic validation
+        (cut off or invalid → LLMError("bad_response"), nothing stored)
+     6. each gap checked in code (_gap): sources, problems, the evidence level, flags
+     7. the stated layer: each paper's stated limitations and future work, from its analysis, no model
+     8. upsert gap_analyses by (owner, sorted paper set) + links + passage snapshot, commit
+```
+
+**Reuse, not a second pipeline.** The gap finder reads the per-paper analyses (§6.14) the way comparison does (§6.15), and it uses comparison's building blocks, made public for it: `AnalyzedPaper` / `load_analyzed`, `choose_passages` (with a `priority`), `format_paper` / `format_passage`, `parse_sources`, `named_papers`, and `LETTERS` (widened to A–J). The schema conversion is `paper_analysis.plain_schema`, and the evidence check is `citations.check_evidence`. There is no retrieval and no re-analysis: the analyses already hold each paper's limitations, future work, methods, datasets and results, each tied to its passages.
+
+**Three evidence levels, checked in code and only ever lowered:**
+
+| Level | The model may claim it when | The code keeps it only if | Otherwise |
+|---|---|---|---|
+| *stated by the papers* | the papers say it themselves | every cited paper's cited passages include one that its analysis records as a **stated** item in the aspects that kind rests on (limitations / future work for limitations and directions, key findings for conflicts) | *pattern* (2 + papers cited) or *hypothesis* |
+| *pattern across papers* | it's inferred from what 2 + papers do or report | 2 or more papers are cited | *hypothesis* |
+| *hypothesis* | it's a suggestion | always | |
+
+A research **opportunity is always a hypothesis**, whatever the model says. Each lowering is recorded in `adjustment` (`{from, reason, papers}`), and the UI says it in words.
+
+**Rejected (status `unsupported`, kept apart, never shown as a gap):** `no_valid_sources`; `needs_two_papers` (a repeated limitation or a conflict citing one paper); `named_paper_not_cited`.
+
+**Flagged (shown, with a warning):**
+- `overclaims`: "has never been studied", "no prior work", "unexplored"… in a sentence not scoped to these papers ("these papers", "Paper B", "in this set"). The corpus is a small sample: the scope frame says a gap means *these papers* don't address it.
+- `speaks_for_all`: a whole-set claim ("none of these papers…", "all four systems…") that cites fewer than all the papers. What the uncited papers lack comes from their analyses only, which are not their full text.
+- `miscounts`: "these five papers" when 4 were read.
+- `unmatched_numbers` / `unmatched_quotes` against the cited passages.
+
+**The prompt (15 rules)** forbids outside knowledge and absolute claims, defines kind and basis, asks for a rationale naming what each passage shows, and says NOT FOUND isn't absence. It asks the model to tell a shared limitation from a shared word, to check whether another paper addresses a gap, to look for what the papers share, to keep conflicts to the same question and data, to cite every paper in whole-set claims, and to give a `search_query` for checking the wider literature. Rules are requests; the table above is what is enforced.
+
+**Live verification** (gemini-3.5-flash-lite, 4 arXiv papers saved through Discovery with their PDFs, analyzed, in a workspace: RAG, DPR, REALM, FiD; 48 passages, 0 omitted, ≈ 20.7k tokens in):
+
+| Run | Result |
+|---|---|
+| 0 | 400 `invalid_request`: `plain_schema` dropped the gap's `title` **property** (it's also a JSON Schema keyword) while `required` still listed it. Fixed in `paper_analysis.plain_schema`; regression tests |
+| 1 (4.2 s, 950 out) | 5 gaps. A false *repeated limitation*: DPR's SQuAD dataset bias paired with RAG's Wikipedia factuality bias (a shared word). A whole-set claim citing one paper. Led to rules 7–11 |
+| 2 (12.3 s, 1.1k out) | A good **pattern**: all four use the December 2018 English Wikipedia dump, each paper cited. Still the bias pairing; "none of these five papers" about 4 (the prompt's own example said "five": fixed); FiD's end-to-end future work reported as missing, though REALM and RAG train end to end. Led to `speaks_for_all` and `miscounts`; rechecked offline, they flag exactly those |
+| 3 (4.1 s, 722 out) | The bias gap cites only RAG → `needs_two_papers`, kept apart; 3 single-paper stated directions; the Wikipedia pattern gone (run-to-run variance) |
+| 4 (10.0 s, 1.1k out) | 5 gaps: the bias gap claimed *stated* across DPR, REALM, RAG → lowered to a **pattern** (DPR's and REALM's cited passages aren't stated limitations); the Wikipedia pattern back; joint pre-training from scratch (stated, FiD + RAG); an MIPS-staleness opportunity (a hypothesis, flagged `speaks_for_all`) |
+
+**Tests** (22 new; 607 pass in all):
+- `test_research_gaps.py` (18): one request built from the analyses (no retrieval); the stated layer; a stated repeated limitation; stated → pattern when a cited passage isn't a stated item; one paper → hypothesis; opportunity → hypothesis; the three rejections; number and overclaim flags (scoped sentences pass); `speaks_for_all`; the schema keeps fields named like keywords; the whole-set and miscount patterns; the budget priority; a workspace corpus (oldest first, `workspace_changed`, a hand-picked set replacing it); too few analyzed, a foreign workspace; unanalyzed or foreign papers refused before any request; unusable output stores nothing; replace, staleness, delete.
+- `test_gap_analysis_api.py` (3): the contract (find, read, list counts, delete); the workspace corpus; errors (422s, 404, 409, 502, 429 + `Retry-After`).
+- `test_paper_analysis.py` (+1): a property named `title` survives `plain_schema`.
+- Shared fixtures moved to `tests/services/conftest.py`, and analysis builders to `tests/fakes.py`; the comparison tests use them too (14 pass).
+- Mutation checks: 10 (no stated check, no opportunity rule, no two-paper rule, no named-paper check, no pattern check, no scope exemption, no priority, inferred items counted as stated, no `speaks_for_all`, the `plain_schema` fix reverted); each fails a test.
+
+**Known limitations:**
+- **Synthesis errors can pass every check.** The bias pairing (two different limitations sharing a word) is cited correctly in each paper; only its level shows it isn't stated by both. The UI shows each paper's passages side by side so the reader can judge. An entailment check is deferred (§8).
+- The model often ignores rule 8: it reports one paper's future work as a gap while another paper in the set does it.
+- **Results vary between runs** (run 2's pattern disappeared in run 3). Finding gaps again replaces the stored analysis.
+- Absence ("none of these papers…") rests on the analyses, which read selected passages, not the full text; coverage shows what each analysis found.
+- A gap describes **this corpus only**. Nothing here says a problem hasn't been studied: the page says so, and links each gap's `search_query` to Discovery.
+
+**Deferred:**
+- an entailment check per cited passage, or a stronger model (§8);
+- sending a gap to the Experiment Lab or a workspace note (those modules don't exist yet);
+- a matrix of under-explored combinations (methods × datasets × settings) built from the analyses;
+- corpora larger than 10 papers (map-reduce over groups);
+- checking a gap against the wider literature automatically (a Discovery search per gap: quota).
+
 ## 7. Security baseline (applies from the first line of code)
 
 - Secrets are never committed; they live in `.env` files (git-ignored), with a committed `.env.example`.
@@ -1463,6 +1603,7 @@ OpenAlex is the default (breadth, DOIs, venues); arXiv is for recent preprints a
 - Request bodies are capped app-wide at 1 MiB (`max_body_size` in `main.py`); routes that need more set their own limit.
 - The LLM API key (`GEMINI_API_KEY`) is a `SecretStr` read only by the backend; it's sent in a header (never a URL), never logged, never returned by any endpoint. Frontend code never calls the LLM provider directly. Text from documents passed as LLM context is data: callers wrap it in delimited blocks and tell the model not to follow instructions inside it (prompt injection; paper Q&A does, §6.12, tested once live). Q&A answers are generated text, never HTML: a client must render them as text/markdown, never as raw HTML. The Reader renders claims as React text nodes, with only `**bold**` turned into `<strong>` (§6.13).
 - External research sources (Session 4.1, §6.16): saving takes only ids from the client and re-reads the record itself; a source's PDF link is downloaded through an SSRF guard (public addresses only, checked on every redirect, size and signature checks), then the upload checks again; source XML is parsed by expat (no external entities, entity bombs refused); a user's text never becomes query syntax; `OPENALEX_API_KEY` is a `SecretStr`, sent only to OpenAlex, never logged or echoed. DNS rebinding remains (deferred).
+- Gap synthesis (Session 4.2, §6.17): the analyses and passages go to the model as delimited data with a no-instructions rule; the corpus is only the user's own papers and workspace (foreign ids are a 404); the client sends ids only; gap text is rendered as React text nodes, and `search_query` reaches Discovery only as a URL-encoded query parameter.
 - Experiment Lab code execution must be **sandboxed** (designed when that module is built).
 
 ## 8. Open decisions
@@ -1472,7 +1613,7 @@ These are intentionally **not** decided yet. Each will be decided, with its trad
 | Topic | Needed by |
 |---|---|
 | A second LLM provider or a local fallback (e.g. Ollama) for when the free tier is exhausted or overloaded; paid-tier billing (changes Google's data terms) | When free-tier limits or data terms become a problem (needs approval). *Decided: Gemini free tier via `services/llm.py` (Session 3.5, §6.11); embeddings: bge-small-en-v1.5 (§6.9)* |
-| Q&A, analysis and comparison quality: per-paper entailment (cross-paper attribution leaks, §6.15), table-aware extraction (flattened tables cause wrong column readings; font-encoded dashes), an entailment check, a stronger model (full Flash was overloaded on the free tier) | When answers or analyses about tables or synthesis need it (§6.12, §6.14) |
+| Q&A, analysis, comparison and gap quality: per-paper entailment (cross-paper attribution leaks, §6.15; gaps pairing different limitations that share a word, §6.17), table-aware extraction (flattened tables cause wrong column readings; font-encoded dashes), an entailment check, a stronger model (full Flash was overloaded on the free tier) | When answers or analyses about tables or synthesis need it (§6.12, §6.14) |
 | Vector index (HNSW, with pgvector 0.8 iterative scans for filtered queries); sizing chunks with the embedding model's own tokenizer; re-ranking and hybrid (keyword + vector) search | When a Library reaches ~100k chunks (exact search ≈ 0.3 s there) or answer quality needs it. *Retrieval is exact since Session 3.4, §6.10* |
 | Authentication approach | Workspace / multi-user features |
 | Background job processing (PDF parsing, embeddings, agents): durable queue, worker process isolation, automatic retries | Library ingestion / embeddings. *Interim (Sessions 2.5, 3.3): FastAPI `BackgroundTasks` + claim/lease on `paper_files`, §6.7, §6.9. Embedding adds ~770 MB and CPU load to the API process: a stronger reason to move work into a worker* |

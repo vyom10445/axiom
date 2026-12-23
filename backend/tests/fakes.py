@@ -1,6 +1,7 @@
 """Test doubles shared across test modules."""
 
 import hashlib
+import json
 import math
 
 from sqlalchemy.exc import SQLAlchemyError
@@ -265,3 +266,24 @@ def discovered(source: str = "openalex", source_id: str = "W100", title: str = "
 
     ids = {"openalex_id": source_id} if source == "openalex" else {"arxiv_id": source_id}
     return DiscoveredPaper(source=source, source_id=source_id, title=title, **(ids | fields))
+
+
+# --- stored analyses: FakeLLM replies for paper_analysis (comparison and gap tests) ---------
+
+ANALYSIS = {"top_k_per_aspect": 3, "min_similarity": -1.0, "max_context_chars": 40_000}  # analyze_paper's settings in tests
+
+
+def analysis_json(**sections) -> str:
+    """A ModelAnalysis reply: the given sections, every other one empty."""
+    from app.services.paper_analysis import ASPECTS
+
+    return json.dumps({a.key: sections.get(a.key, {"items": [], "not_found": None}) for a in ASPECTS})
+
+
+def found(*items) -> dict:
+    return {"items": list(items), "not_found": None}
+
+
+def item(text, sources=(1, 2), basis="stated", label=None) -> dict:
+    """Cites passages 1–2: the title chunk and the abstract (where it falls depends on the title's length)."""
+    return {"text": text, "label": label, "sources": list(sources), "basis": basis}

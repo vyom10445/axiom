@@ -353,3 +353,19 @@ Sentence case. Plain verbs that say what happens ("Upload a paper", not "Submit"
   - an impossible search (422) explains itself;
   - anything else is an `ErrorNotice` with retry.
 - **Counts:** "1–20 of 285,980 in OpenAlex", plus ", from a search moments ago" when the server answered from its cache. Past the first 1000 results the pager says to refine the search.
+
+### Research Gap Intelligence (Session 4.2)
+
+- **The scope frame comes first.** Above every gap, "What these gaps are based on" says how many papers, from which workspace, published when. It also says what a gap means here: "these papers don't address it. It says nothing about research outside them." It lists the lettered papers, those left out (not analyzed), how many passages were read, and a **coverage table** (aspects × papers: a filled `stage-create` dot where the analysis found the aspect, a hollow ring where it didn't, captioned "a hollow mark means the passages analyzed don't mention it, not that the paper lacks it").
+- **The evidence level is the page's one bold device:** a `LevelMark` of three rising bars (3 = stated by the papers, 2 = pattern across papers, 1 = hypothesis, lit bars in `STAGE_STYLES.create.bg`), always with its label, and the gap's left rule:
+  - stated: solid, `border-stage-create`;
+  - pattern: solid, `border-subtle-foreground`;
+  - hypothesis: **dashed**, `border-subtle-foreground`.
+
+  The level is never colour alone. The three levels are defined in words under the scope.
+- **A gap** reads in order: the level, the `PaperMark` strip (filled = cited), the title (`type-subheading`), the description, "Why it was identified:" (bold lead-in, muted text), "A question to investigate" on a `bg-muted` inset, then flags in `text-warning` with a `TriangleAlert`, each a full sentence ("It says “these five papers”, but 4 papers were read."). A lowered level says why ("The model marked this as stated; a research opportunity is always shown as a hypothesis.").
+- **Evidence** opens each cited paper's passages side by side (as in comparisons), each with "Open page N in the Reader". **Search the wider literature** (Lucide `Telescope`) opens Discovery with the gap's keywords: the page's answer to "has anyone done this?".
+- **Kinds** are sections in a fixed order with a sticky ledger (counts, `tabular-nums`): Repeated limitations, Underexplored directions, Methodological weaknesses, Conflicting findings, Research opportunities. An empty kind says what would count ("Results on different data or settings aren't conflicts.").
+- **Failed suggestions** sit behind a warning disclosure, as in comparisons. **"What each paper states"** is a hairline grid of panels (1 / 2 / 3 columns), each paper's own stated limitations and future work with page chips: the layer with no synthesis.
+- **Choosing the corpus** (`/gaps`): a `Segmented` control (A workspace | Papers I choose). A workspace shows its papers oldest first, with unanalyzed ones dimmed, "Not analyzed: left out" and an Analyze link. By hand, checkboxes are lettered in the order chosen, as in comparisons. The reason it can't run is said in `text-warning`, and an existing analysis of the same set is offered before spending quota.
+- **Shared now:** `PaperMark` moved to `components/PaperMark.tsx`, and the segmented control to `components/ui/segmented.tsx` (`Segmented`: native radios in labels on a `bg-muted` track, the chosen one lifted to `bg-card shadow-raised`).

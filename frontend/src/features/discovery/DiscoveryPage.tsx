@@ -10,6 +10,7 @@ import { PageHeader } from '@/components/PageHeader'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { NativeSelect } from '@/components/ui/native-select'
+import { Segmented } from '@/components/ui/segmented'
 import { useApiQuery } from '@/hooks/useApiQuery'
 import { useDocumentTitle } from '@/hooks/useDocumentTitle'
 import { DocumentLayout } from '@/layouts/DocumentLayout'
@@ -161,40 +162,6 @@ function SearchComposer({ params, onSearch }: { params: SearchParams; onSearch: 
         {sourceInfo.coverage} {modeInfo.hint}.
       </p>
     </form>
-  )
-}
-
-type Option = { value: string; label: string; title?: string }
-
-/** A labelled row of radio buttons drawn as one segmented control. Native radios: keyboard and screen readers work as usual. */
-function Segmented({ legend, name, value, options, onChange }: { legend: string; name: string; value: string; options: Option[]; onChange: (value: string) => void }) {
-  return (
-    <fieldset className="m-0 grid min-w-0 gap-1.5 border-0 p-0">
-      <legend className="mb-1.5 p-0 type-meta text-subtle-foreground">{legend}</legend>
-      <div className="flex flex-wrap gap-0.5 rounded-sm bg-muted p-0.5">
-        {options.map((option) => (
-          <label
-            key={option.value}
-            title={option.title}
-            className={cn(
-              'relative cursor-pointer rounded-xs px-2.5 py-1 type-body transition-colors duration-150',
-              'has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-1 has-[:focus-visible]:outline-ring',
-              value === option.value ? 'bg-card font-semibold text-foreground shadow-raised' : 'text-muted-foreground hover:bg-accent hover:text-foreground',
-            )}
-          >
-            <input
-              type="radio"
-              name={name}
-              value={option.value}
-              checked={value === option.value}
-              onChange={() => onChange(option.value)}
-              className="sr-only"
-            />
-            {option.label}
-          </label>
-        ))}
-      </div>
-    </fieldset>
   )
 }
 

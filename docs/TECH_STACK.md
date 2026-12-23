@@ -289,3 +289,13 @@ New dependencies are added only with a stated reason, recorded here.
   - Google Scholar: no API, and its terms forbid scraping.
   - Paid sources (Scopus, Web of Science, Dimensions): not without approval.
 - One column (`papers.openalex_id` with its unique constraint; Alembic `d02e7e71f34f`).
+
+## Session 4.2: Research gap intelligence
+
+**No new dependencies, no new services.**
+- The gap finder reuses Gemini (`gemini-3.5-flash-lite`, one structured-output request per gap analysis), Pydantic validation, `paper_analysis.plain_schema` and comparison's building blocks.
+- Two tables (`gap_analyses`, `gap_analysis_papers`; Alembic `bc339c2e134d`) and one setting, `GAP_MAX_CONTEXT_CHARS` (100k: about 20.7k tokens for four papers, well inside Flash-Lite's input window).
+- Considered and not used:
+  - a separate retrieval pass per gap kind: the stored analyses already hold each paper's limitations, future work, methods and results with their passages;
+  - an NLI / entailment model to check each cited passage (deferred, §8);
+  - topic modelling or clustering libraries (BERTopic, scikit-learn) for the "patterns": with 2–10 papers, the papers' own analyses are the evidence, and a cluster isn't a reason a reader can check.

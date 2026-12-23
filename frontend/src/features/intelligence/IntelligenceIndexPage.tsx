@@ -23,7 +23,7 @@ import {
   listPapers,
   PAPER_LIMIT,
 } from './api'
-import { PaperMark } from './PaperMark'
+import { PaperMark } from '@/components/PaperMark'
 
 const module = getModule('intelligence')
 const tone = STAGE_STYLES[module.stage].text

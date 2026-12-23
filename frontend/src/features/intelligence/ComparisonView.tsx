@@ -5,7 +5,7 @@ import { STAGE_STYLES } from '@/app/modules'
 import { Badge } from '@/components/ui/badge'
 import { cn } from '@/lib/utils'
 import type { ComparedPaper, ComparisonDimension, ComparisonPassage, ComparisonStatement, PaperComparison, StatementKind, StatementProblem } from './api'
-import { PaperMark } from './PaperMark'
+import { PaperMark } from '@/components/PaperMark'
 
 const stage = STAGE_STYLES.understand
 

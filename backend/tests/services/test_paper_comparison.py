@@ -6,41 +6,20 @@ behaviour was checked live (docs/ARCHITECTURE.md §6.15)."""
 import io
 import json
 import uuid
-from collections.abc import Iterator
-from contextlib import contextmanager
-from pathlib import Path
 
 import pytest
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.models import Paper, PaperComparison, paper_comparison_papers
-from app.services import paper_analysis, paper_comparison, paper_embedding, paper_processing
+from app.services import paper_analysis, paper_comparison
 from app.services import papers as paper_service
 from app.services import users as user_service
-from app.services.chunking import ChunkingConfig
 from app.services.errors import ConflictError, LLMError, NotFoundError
-from app.services.paper_analysis import ASPECTS
 from app.services.paper_comparison import DIMENSIONS
-from app.storage import LocalFileStorage
-from tests.fakes import FakeEmbedder, FakeLLM, make_research_pdf
+from tests.fakes import ANALYSIS, FakeLLM, analysis_json, found, item, make_research_pdf
 
-SMALL_CHUNKS = ChunkingConfig(chunk_size=40, overlap=8, min_tokens=5)
-ANALYSIS = {"top_k_per_aspect": 3, "min_similarity": -1.0, "max_context_chars": 40_000}
 BUDGET = 60_000
-
-
-def analysis_json(**sections) -> str:
-    return json.dumps({a.key: sections.get(a.key, {"items": [], "not_found": None}) for a in ASPECTS})
-
-
-def found(*items) -> dict:
-    return {"items": list(items), "not_found": None}
-
-
-def item(text, sources=(1, 2), basis="stated", label=None) -> dict:
-    """Cites passages 1–2: the title chunk and the abstract (where it falls depends on the title's length)."""
-    return {"text": text, "label": label, "sources": list(sources), "basis": basis}
 
 
 def comparison_json(**dimensions) -> str:
@@ -49,50 +28,6 @@ def comparison_json(**dimensions) -> str:
 
 def statement(text, sources, kind="similarity", basis="stated") -> dict:
     return {"kind": kind, "text": text, "sources": list(sources), "basis": basis}
-
-
-@pytest.fixture
-def storage(tmp_path: Path) -> LocalFileStorage:
-    return LocalFileStorage(tmp_path / "storage")
-
-
-@pytest.fixture
-def scope(db_session: Session):
-    @contextmanager
-    def session_scope() -> Iterator[Session]:
-        yield db_session
-
-    return session_scope
-
-
-@pytest.fixture
-def owner_id(db_session: Session) -> uuid.UUID:
-    return user_service.ensure_user(db_session, "ada@example.org", "ada").id
-
-
-@pytest.fixture
-def embedder() -> FakeEmbedder:
-    return FakeEmbedder()
-
-
-@pytest.fixture
-def analyzed(db_session: Session, scope, storage, owner_id, embedder):
-    """A paper whose abstract (passage 1) is `abstract`, analyzed with the given sections."""
-
-    def _add(title: str, abstract: str, *, owner: uuid.UUID | None = None, **sections) -> Paper:
-        owner = owner or owner_id
-        paper = paper_service.upload_pdf(
-            db_session, storage, owner,
-            source=io.BytesIO(make_research_pdf(title=title, abstract=abstract, body_pages=2)),
-            filename=f"{title}.pdf", content_type="application/pdf", max_bytes=10 * 1024 * 1024,
-        )  # fmt: skip
-        paper_processing.run_extraction(scope, storage, paper.file.id, SMALL_CHUNKS)
-        paper_embedding.run_embedding(scope, embedder, paper.file.id)
-        db_session.expire_all()
-        paper_analysis.analyze_paper(db_session, embedder, FakeLLM(analysis_json(**sections)), owner, paper.id, **ANALYSIS)
-        return db_session.get(Paper, paper.id)
-
-    return _add
 
 
 @pytest.fixture

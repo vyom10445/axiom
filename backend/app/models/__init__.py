@@ -12,8 +12,10 @@ like relationship("Paper").
                                                        └─1:N─▶ paper_chunks (passages; FKs to their pages)
                  └─1:1─▶ paper_analyses (the structured analysis, with its passage snapshot)
                  └─M:N─▶ paper_comparisons (via paper_comparison_papers: 2–5 papers compared)
+                 └─M:N─▶ gap_analyses (via gap_analysis_papers: research gaps across 2–10 papers)
 """
 
+from app.models.gap_analysis import GapAnalysis, gap_analysis_papers
 from app.models.paper import Paper
 from app.models.paper_analysis import PaperAnalysis
 from app.models.paper_chunk import PaperChunk
@@ -24,6 +26,7 @@ from app.models.user import User
 from app.models.workspace import Workspace, workspace_papers
 
 __all__ = [
+    "GapAnalysis",
     "Paper",
     "PaperAnalysis",
     "PaperChunk",
@@ -32,6 +35,7 @@ __all__ = [
     "PaperPage",
     "User",
     "Workspace",
+    "gap_analysis_papers",
     "paper_comparison_papers",
     "workspace_papers",
 ]

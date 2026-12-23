@@ -178,7 +178,13 @@ def plain_schema(model: type[BaseModel]) -> dict[str, Any]:
         if options and len(options) == 2 and {"type": "null"} in options:
             other = next(o for o in options if o != {"type": "null"})
             node = {k: v for k, v in node.items() if k != "anyOf"} | other | {"type": [other["type"], "null"]}
-        return {k: simplify(v) for k, v in node.items() if k not in PROVIDER_DROPS}
+        # The keys of `properties` are field names, not schema keywords: a field may be
+        # called "title" or "default" (a gap has a title). Only keywords are dropped.
+        return {
+            k: {name: simplify(field) for name, field in v.items()} if k == "properties" else simplify(v)
+            for k, v in node.items()
+            if k == "properties" or k not in PROVIDER_DROPS
+        }
 
     return simplify(schema)
 

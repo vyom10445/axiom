@@ -1,6 +1,6 @@
 import { cn } from '@/lib/utils'
 
-/** A compared paper's letter (A–E): filled when it's involved, hollow otherwise. */
+/** A paper's letter in a comparison or a gap analysis (A, B, …): filled when it's involved, hollow otherwise. */
 export function PaperMark({ letter, active = true, className }: { letter: string; active?: boolean; className?: string }) {
   return (
     <span

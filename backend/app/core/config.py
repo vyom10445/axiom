@@ -98,6 +98,12 @@ class Settings(BaseSettings):
     # characters each): 60k ≈ 15k tokens is enough for five papers.
     comparison_max_context_chars: int = Field(default=60_000, ge=10_000, le=150_000)
 
+    # Research gaps (docs/ARCHITECTURE.md §6.17): built from stored analyses, one LLM request
+    # over 2–10 papers. The papers' analysis items take ≈ 2–4k characters each; the rest of
+    # the budget holds the passages they cite, limitations and future work first.
+    # 100k ≈ 25k tokens, well inside the free tier's per-minute token limit.
+    gap_max_context_chars: int = Field(default=100_000, ge=10_000, le=200_000)
+
     # Research discovery (docs/ARCHITECTURE.md §6.16): OpenAlex and arXiv, both free.
     # OpenAlex works without a key on a small daily budget shared by everyone on this IP
     # (≈ 100 searches); a free key from openalex.org/settings/api gives its own, 10× larger.

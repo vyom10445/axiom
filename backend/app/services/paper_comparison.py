@@ -24,6 +24,10 @@ validated, each item with its cited passages) is the input.
        anything failing those is "unsupported": kept apart, never shown as a finding
     ─▶ upsert paper_comparisons + its links to the papers
 
+The building blocks (loading analyzed papers, choosing passages in turns, formatting,
+reading "A3" citations) are public: research-gap synthesis (services/research_gaps.py)
+uses them on its own aspects.
+
 Missing information comes from the analyses, not the model: a paper's cell is
 "not_found" when its analysis has no supported item for the dimension.
 
@@ -35,6 +39,7 @@ passages side by side), not something verified here.
 
 import re
 import uuid
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from typing import Any, Literal
@@ -53,7 +58,8 @@ from app.services.llm import LLMClient
 # Bump when the prompt, schema or dimensions change: stored comparisons become stale.
 COMPARATOR_VERSION = 1
 MIN_PAPERS, MAX_PAPERS = 2, 5
-LETTERS = "ABCDE"
+# Shared with research gaps (up to ten papers); a comparison uses the first five.
+LETTERS = "ABCDEFGHIJ"
 MAX_OUTPUT_TOKENS = 8192
 TEMPERATURE = 0.1
 
@@ -154,13 +160,15 @@ def response_schema() -> dict[str, Any]:
 
 # --- the workflow -----------------------------------------------------------------------------
 
-SOURCE_ID = re.compile(r"^\s*\[?([A-E])\s*(\d{1,3})\]?\s*$")
+SOURCE_ID = re.compile(r"^\s*\[?([A-J])\s*(\d{1,3})\]?\s*$")
 # "Paper A", "Papers A and B", "Papers A, B and C"
-NAMED_PAPERS = re.compile(r"\bPapers?\s+([A-E](?:\s*(?:,|and|&|or|vs\.?|versus)\s*[A-E])*)\b")
+NAMED_PAPERS = re.compile(r"\bPapers?\s+([A-J](?:\s*(?:,|and|&|or|vs\.?|versus)\s*[A-J])*)\b")
 
 
 @dataclass
-class _Compared:
+class AnalyzedPaper:
+    """A paper with its stored analysis, lettered, as comparison and gap synthesis read it."""
+
     letter: str
     paper_id: uuid.UUID
     title: str
@@ -169,7 +177,29 @@ class _Compared:
     analysis: PaperAnalysis
     analysis_stale: str | None
     passages: dict[int, dict[str, Any]]  # the analysis's snapshot, by number
-    cells: dict[str, list[dict[str, Any]]]  # dimension key → supported items
+    cells: dict[str, list[dict[str, Any]]]  # cell key → supported items
+
+
+def load_analyzed(db: Session, owner_id: uuid.UUID, paper_id: uuid.UUID, letter: str, aspects: Mapping[str, str]) -> AnalyzedPaper | None:
+    """The paper (NotFoundError if it isn't the user's) with its analysis, or None if it was
+    never analyzed. `aspects` maps each cell key to the analysis section it's built from;
+    a cell holds that section's supported items (stated or inferred)."""
+    paper = paper_service.get_paper(db, owner_id, paper_id)
+    analysis, stale = paper_analysis.get_analysis(db, owner_id, paper_id)
+    if analysis is None:
+        return None
+    sections = {s["key"]: s for s in analysis.result["sections"]}
+    return AnalyzedPaper(
+        letter=letter,
+        paper_id=paper_id,
+        title=paper.title,
+        authors=list(paper.authors or []),
+        year=paper.publication_year,
+        analysis=analysis,
+        analysis_stale=stale,
+        passages={p["number"]: p for p in analysis.passages},
+        cells={key: [i for i in sections[aspect]["items"] if i["status"] != "unsupported"] for key, aspect in aspects.items()},
+    )
 
 
 def compare_papers(
@@ -189,36 +219,23 @@ def compare_papers(
     """
     if len(set(paper_ids)) != len(paper_ids) or not MIN_PAPERS <= len(paper_ids) <= MAX_PAPERS:
         raise ValueError(f"Compare {MIN_PAPERS} to {MAX_PAPERS} different papers.")
-    compared: list[_Compared] = []
+    compared: list[AnalyzedPaper] = []
     missing: list[str] = []
     for letter, paper_id in zip(LETTERS, paper_ids, strict=False):
-        paper = paper_service.get_paper(db, owner_id, paper_id)
-        analysis, stale = paper_analysis.get_analysis(db, owner_id, paper_id)
-        if analysis is None:
-            missing.append(paper.title)
-            continue
-        sections = {s["key"]: s for s in analysis.result["sections"]}
-        compared.append(
-            _Compared(
-                letter=letter,
-                paper_id=paper_id,
-                title=paper.title,
-                authors=list(paper.authors or []),
-                year=paper.publication_year,
-                analysis=analysis,
-                analysis_stale=stale,
-                passages={p["number"]: p for p in analysis.passages},
-                cells={d.key: [i for i in sections[d.aspect]["items"] if i["status"] != "unsupported"] for d in DIMENSIONS},
-            )
-        )
+        loaded = load_analyzed(db, owner_id, paper_id, letter, {d.key: d.aspect for d in DIMENSIONS})
+        if loaded is None:
+            missing.append(paper_service.get_paper(db, owner_id, paper_id).title)
+        else:
+            compared.append(loaded)
     if missing:
         raise ConflictError(f"Analyze {'this paper' if len(missing) == 1 else 'these papers'} first: {'; '.join(missing)}.")
 
-    supplied, omitted = _choose_passages(compared, max_context_chars)
+    headers = [format_paper(c, SECTIONS) for c in compared]
+    supplied, omitted = choose_passages(compared, max_context_chars, used=sum(len(h) for h in headers))
     response = llm.generate(
         "Compare these papers on every aspect of the schema, from their analyses and passages.",
         system=SYSTEM_RULES,
-        context=[_format_paper(c) for c in compared] + [_format_passage(c, n) for c in compared for n in supplied[c.letter]],
+        context=headers + [format_passage(c, n) for c in compared for n in supplied[c.letter]],
         temperature=TEMPERATURE,
         max_output_tokens=MAX_OUTPUT_TOKENS,
         response_schema=response_schema(),
@@ -347,10 +364,20 @@ def _stale_reasons(db: Session, comparisons: list[PaperComparison]) -> dict[uuid
     return reasons
 
 
-def _choose_passages(compared: list[_Compared], max_chars: int) -> tuple[dict[str, list[int]], int]:
-    """The passages to send per paper: those its supported items cite, most-cited first,
-    taken in turns across papers so every paper keeps evidence within the budget.
-    Returns ({letter: [numbers, in document order]}, how many were left out)."""
+SECTIONS = [(d.key, d.title) for d in DIMENSIONS]
+
+
+def choose_passages(
+    compared: Sequence[AnalyzedPaper],
+    max_chars: int,
+    *,
+    used: int,
+    priority: Callable[[AnalyzedPaper, int], int] | None = None,
+) -> tuple[dict[str, list[int]], int]:
+    """The passages to send per paper: those its supported items cite, taken in turns
+    across papers so every paper keeps evidence within the budget (`used`: characters
+    already spent on the papers' headers). Within a paper: lowest `priority` first, then
+    most-cited. Returns ({letter: [numbers, in document order]}, how many were left out)."""
     queues: dict[str, list[int]] = {}
     for c in compared:
         counts: dict[int, int] = {}
@@ -359,8 +386,7 @@ def _choose_passages(compared: list[_Compared], max_chars: int) -> tuple[dict[st
                 for n in item["sources"]:
                     if n in c.passages:
                         counts[n] = counts.get(n, 0) + 1
-        queues[c.letter] = sorted(counts, key=lambda n: (-counts[n], n))
-    used = sum(len(_format_paper(c)) for c in compared)
+        queues[c.letter] = sorted(counts, key=lambda n, c=c, counts=counts: (priority(c, n) if priority else 0, -counts[n], n))
     chosen: dict[str, list[int]] = {c.letter: [] for c in compared}
     total = sum(len(q) for q in queues.values())
     while any(queues.values()):
@@ -368,7 +394,7 @@ def _choose_passages(compared: list[_Compared], max_chars: int) -> tuple[dict[st
             queue = queues[c.letter]
             if not queue:
                 continue
-            size = len(_format_passage(c, queue[0]))
+            size = len(format_passage(c, queue[0]))
             if used + size > max_chars:
                 queue.clear()  # this paper's remaining passages don't fit
                 continue
@@ -378,19 +404,19 @@ def _choose_passages(compared: list[_Compared], max_chars: int) -> tuple[dict[st
     return {k: sorted(v) for k, v in chosen.items()}, total - picked
 
 
-def _format_paper(c: _Compared) -> str:
-    """One paper's analysis as the model sees it: per dimension, its items with their
-    passage ids, or NOT FOUND."""
+def format_paper(c: AnalyzedPaper, sections: Sequence[tuple[str, str]]) -> str:
+    """One paper's analysis as the model sees it: per section (cell key, title), its items
+    with their passage ids, or NOT FOUND."""
     year = f" ({c.year})" if c.year else ""
     # Authors let the model see that one paper is another's cited work ("Vaswani et al.").
     by = f", by {', '.join(c.authors[:3])}{' et al.' if len(c.authors) > 3 else ''}" if c.authors else ""
     lines = [f'Paper {c.letter}: "{c.title}"{year}{by}. Its analysis, per aspect:']
-    for d in DIMENSIONS:
-        items = c.cells[d.key]
+    for key, title in sections:
+        items = c.cells[key]
         if not items:
-            lines.append(f"{d.title}: NOT FOUND in the passages analyzed.")
+            lines.append(f"{title}: NOT FOUND in the passages analyzed.")
             continue
-        lines.append(f"{d.title}:")
+        lines.append(f"{title}:")
         for item in items:
             label = f"{item['label']}: " if item.get("label") else ""
             marker = " (an interpretation, not stated)" if item["status"] == "inferred" else ""
@@ -399,14 +425,14 @@ def _format_paper(c: _Compared) -> str:
     return "\n".join(lines)
 
 
-def _format_passage(c: _Compared, number: int) -> str:
+def format_passage(c: AnalyzedPaper, number: int) -> str:
     p = c.passages[number]
     pages = f"page {p['start_page']}" if p["start_page"] == p["end_page"] else f"pages {p['start_page']}–{p['end_page']}"
     section = f', section "{p["section"]}"' if p.get("section") else ""
     return f"Passage {c.letter}{number} (Paper {c.letter}, {pages}{section}):\n{p['text']}"
 
 
-def _dimension(d: Dimension, extracted: DimensionComparison, compared: list[_Compared], supplied: dict[str, list[int]]) -> dict[str, Any]:
+def _dimension(d: Dimension, extracted: DimensionComparison, compared: list[AnalyzedPaper], supplied: dict[str, list[int]]) -> dict[str, Any]:
     present = {c.letter for c in compared if c.cells[d.key]}
     statements = [_statement(s, compared, supplied, present) for s in extracted.statements]
     note = (extracted.note or "").strip() or None
@@ -429,20 +455,32 @@ def _cell_item(item: dict[str, Any]) -> dict[str, Any]:
     return {k: item[k] for k in keep}
 
 
-def _statement(s: ComparisonStatement, compared: list[_Compared], supplied: dict[str, list[int]], present: set[str]) -> dict[str, Any]:
-    by_letter = {c.letter: c for c in compared}
+def parse_sources(raw_sources: Sequence[str], supplied: Mapping[str, Sequence[int]]) -> tuple[list[dict[str, Any]], list[str]]:
+    """The model's "A3" / "[A3]" citations: ([{letter, number}] of supplied passages, in
+    order, without repeats), [everything else, as written]."""
     valid: list[dict[str, Any]] = []
     invalid: list[str] = []
-    for raw in s.sources:
+    for raw in raw_sources:
         match = SOURCE_ID.match(raw)
-        if match and match[1] in by_letter and int(match[2]) in supplied[match[1]]:
+        if match and match[1] in supplied and int(match[2]) in supplied[match[1]]:
             ref = {"letter": match[1], "number": int(match[2])}
             if ref not in valid:
                 valid.append(ref)
         elif raw.strip() not in invalid:
             invalid.append(raw.strip())
+    return valid, invalid
+
+
+def named_papers(text: str, letters: Sequence[str]) -> list[str]:
+    """The papers a text names ("Paper A", "Papers B and C"), among `letters`, sorted."""
+    return sorted({letter for group in NAMED_PAPERS.findall(text) for letter in re.findall(r"[A-J]", group) if letter in letters})
+
+
+def _statement(s: ComparisonStatement, compared: list[AnalyzedPaper], supplied: dict[str, list[int]], present: set[str]) -> dict[str, Any]:
+    by_letter = {c.letter: c for c in compared}
+    valid, invalid = parse_sources(s.sources, supplied)
     cited = sorted({r["letter"] for r in valid})
-    named = sorted({letter for group in NAMED_PAPERS.findall(s.text) for letter in re.findall(r"[A-E]", group) if letter in by_letter})
+    named = named_papers(s.text, list(by_letter))
     involved = sorted(set(cited) | set(named))
 
     problems: list[str] = []

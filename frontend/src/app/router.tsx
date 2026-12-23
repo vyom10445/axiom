@@ -17,6 +17,10 @@ const BUILT_MODULES: Record<string, RouteObject[]> = {
       lazy: async () => ({ Component: (await import('@/features/library/PaperDetailPage')).PaperDetailPage }),
     },
   ],
+  gaps: [
+    { index: true, lazy: async () => ({ Component: (await import('@/features/gaps/GapsIndexPage')).GapsIndexPage }) },
+    { path: ':gapAnalysisId', lazy: async () => ({ Component: (await import('@/features/gaps/GapAnalysisPage')).GapAnalysisPage }) },
+  ],
   intelligence: [
     { index: true, lazy: async () => ({ Component: (await import('@/features/intelligence/IntelligenceIndexPage')).IntelligenceIndexPage }) },
     {

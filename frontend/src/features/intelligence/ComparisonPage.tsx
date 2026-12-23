@@ -36,7 +36,7 @@ import {
   type PaperComparison,
 } from './api'
 import { ComparisonView } from './ComparisonView'
-import { PaperMark } from './PaperMark'
+import { PaperMark } from '@/components/PaperMark'
 
 const module = getModule('intelligence')
 const tone = STAGE_STYLES[module.stage].text

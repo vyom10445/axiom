@@ -65,6 +65,8 @@ Axiom is an **AI-powered research and experimentation platform**. It covers the 
 - Produce candidate research questions, each backed by supporting evidence and citations.
 - Send a promising gap to the Experiment Lab or the Workspace.
 
+*Built so far (Session 4.2):* possible gaps across 2–10 analyzed papers, chosen by hand or from a workspace: repeated limitations, underexplored directions, methodological weaknesses, conflicting findings and research opportunities. Each cites its passages and says how it is known (stated by the papers, a pattern across them, or a hypothesis), and each paper's own stated limitations and future work are shown alongside. A gap describes the selected papers only, never the literature, and links to Discovery to check further. *Deferred:* under-explored combination matrices, gaps in trends, corpora beyond 10 papers, and sending a gap to the Experiment Lab or the Workspace.
+
 ### 7. Visual Lab
 *Think and communicate visually.*
 - Charts from extracted results (for example, benchmark comparisons across papers).
