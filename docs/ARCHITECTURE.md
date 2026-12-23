@@ -1,6 +1,6 @@
 # Axiom — Architecture
 
-> **Status (Session 3.2):** the frontend, backend and database foundation are **built and verified**, and both apps are organized for the ten modules: a layered backend under `/api/v1`, and a routed frontend with the application shell, the dashboard and a page for every module (empty states until each module is built). The browser calls the API through CORS; the API connects to PostgreSQL 16 + pgvector through SQLAlchemy; Alembic manages the schema. The **first domain tables** exist (Session 2.1): `users`, `workspaces`, `papers` and the `workspace_papers` link (§6.4), and the first domain API: workspace CRUD under `/api/v1/workspaces` (§4.4), acting as a **development-only identity** because authentication doesn't exist yet. The **Research Workspace module is the first one built end to end** (Session 2.3): list, create, view, edit and delete in the browser (§5.6), and the dashboard's Workspaces slot shows real data. **PDF upload and private file storage** exist on the backend (Session 2.4): `POST /api/v1/papers/upload` validates and stores a PDF as a new Library paper (optionally linked to a workspace), and `GET /api/v1/papers/{id}/file` serves it back to its owner only (§4.5, §6.6). **Text extraction** (Session 2.5) runs in the background after each upload: PyMuPDF extracts page text and detects title, abstract, authors, DOI and arXiv id, each with a source and confidence, and processing status is tracked per file (`uploaded` → `processing` → `completed` | `failed`), with retry (§4.6, §6.7). The **Research Library interface** (Session 2.6) is the second module built end to end: upload PDFs with byte-level progress, watch each one's processing, browse the catalogue (newest first, filter by workspace) and open a paper's record, its detected metadata with provenance, its extraction state, its PDF and its extracted text (§4.7, §5.7). **Organization and search** (Session 2.7): metadata search, status filter and sort on the paper list, editing a paper's details (edited fields become the user's), adding existing papers to workspaces and removing them, and deleting papers with their extracted text and stored file (§4.8, §5.8). The **Intelligent Reader** (Session 3.1, the first Phase 3 session) opens a Library paper's stored PDF in place: PDF.js renders the pages (with selectable text) in a scrolling desk with page navigation, zoom and the paper's details in a side panel, using the same paper records and file endpoint (§5.9). **Document chunking** (Session 3.2) prepares the extracted text for retrieval: every completed extraction is split into overlapping, section-aware passages of a configurable token size, each stored in `paper_chunks` with its pages and character offsets, and served by `GET /api/v1/papers/{id}/chunks` (§4.9, §6.8). No embeddings, semantic search, OCR, LLM metadata extraction or AI assistant yet. Everything marked *planned* or **Open decision** is not built.
+> **Status (Session 3.3):** the frontend, backend and database foundation are **built and verified**, and both apps are organized for the ten modules: a layered backend under `/api/v1`, and a routed frontend with the application shell, the dashboard and a page for every module (empty states until each module is built). The browser calls the API through CORS; the API connects to PostgreSQL 16 + pgvector through SQLAlchemy; Alembic manages the schema. The **first domain tables** exist (Session 2.1): `users`, `workspaces`, `papers` and the `workspace_papers` link (§6.4), and the first domain API: workspace CRUD under `/api/v1/workspaces` (§4.4), acting as a **development-only identity** because authentication doesn't exist yet. The **Research Workspace module is the first one built end to end** (Session 2.3): list, create, view, edit and delete in the browser (§5.6), and the dashboard's Workspaces slot shows real data. **PDF upload and private file storage** exist on the backend (Session 2.4): `POST /api/v1/papers/upload` validates and stores a PDF as a new Library paper (optionally linked to a workspace), and `GET /api/v1/papers/{id}/file` serves it back to its owner only (§4.5, §6.6). **Text extraction** (Session 2.5) runs in the background after each upload: PyMuPDF extracts page text and detects title, abstract, authors, DOI and arXiv id, each with a source and confidence, and processing status is tracked per file (`uploaded` → `processing` → `completed` | `failed`), with retry (§4.6, §6.7). The **Research Library interface** (Session 2.6) is the second module built end to end: upload PDFs with byte-level progress, watch each one's processing, browse the catalogue (newest first, filter by workspace) and open a paper's record, its detected metadata with provenance, its extraction state, its PDF and its extracted text (§4.7, §5.7). **Organization and search** (Session 2.7): metadata search, status filter and sort on the paper list, editing a paper's details (edited fields become the user's), adding existing papers to workspaces and removing them, and deleting papers with their extracted text and stored file (§4.8, §5.8). The **Intelligent Reader** (Session 3.1, the first Phase 3 session) opens a Library paper's stored PDF in place: PDF.js renders the pages (with selectable text) in a scrolling desk with page navigation, zoom and the paper's details in a side panel, using the same paper records and file endpoint (§5.9). **Document chunking** (Session 3.2) prepares the extracted text for retrieval: every completed extraction is split into overlapping, section-aware passages of a configurable token size, each stored in `paper_chunks` with its pages and character offsets, and served by `GET /api/v1/papers/{id}/chunks` (§4.9, §6.8). **Embeddings** (Session 3.3): after chunking, a second background task embeds every chunk with a local Sentence Transformers model (BAAI/bge-small-en-v1.5, 384 dimensions, CPU) and stores the vectors in `paper_chunks.embedding vector(384)` (pgvector), with status, retries and no duplicate work (§4.10, §6.9). No semantic search, OCR, LLM metadata extraction or AI assistant yet. Everything marked *planned* or **Open decision** is not built.
 
 ---
 
@@ -80,12 +80,14 @@ axiom/
 │   │   ├── services/pdf_extraction.py  # Pure PyMuPDF parsing: page text + detected metadata (§6.7)
 │   │   ├── services/paper_processing.py # Extraction lifecycle: claim/lease, save, retry, read text; chunks with it (§6.7–6.8)
 │   │   ├── services/chunking.py    # Pure chunker: pages in, passages with page/offset/section out (§6.8)
+│   │   ├── services/embeddings.py  # The embedding model (bge-small, local): texts → unit vectors (§6.9)
+│   │   ├── services/paper_embedding.py # Embedding lifecycle: claim/lease, batches, retries, backfill (§6.9)
 │   │   ├── services/errors.py      # Domain errors (NotFound, Conflict, InvalidFile, UnsupportedFileType, FileTooLarge, Storage)
 │   │   ├── storage/local.py        # LocalFileStorage: private files under STORAGE_DIR (§6.6)
 │   │   ├── models/__init__.py      # Imports every model so Base.metadata (and Alembic) sees it
 │   │   ├── models/mixins.py        # UUIDv7 primary key, created_at/updated_at
 │   │   ├── models/{user,workspace,paper,paper_file,paper_page,paper_chunk}.py  # Domain tables (§6.4)
-│   │   └── commands/rechunk.py     # Maintenance: `uv run python -m app.commands.rechunk` (§6.8)
+│   │   └── commands/{rechunk,embed}.py  # Maintenance: `uv run python -m app.commands.<name>` (§6.8, §6.9)
 │   ├── migrations/                 # Alembic: env.py + versions/ (one file per schema change)
 │   ├── storage/                    # STORAGE_DIR: uploaded PDFs (git-ignored, never served directly)
 │   └── tests/                      # Mirrors app/: api/, services/, models/, storage/, test_config.py, test_db_session.py
@@ -319,6 +321,17 @@ Each item is the same `PaperRead` as `GET /papers/{id}` (file and processing sta
 
 Read-only: chunks are made by the extraction run (and by the re-chunk command), never on request. `chunking` says how they were made (chunker version, tokenizer, sizes, count), or is `null` for a paper extracted before chunking existed and not re-chunked yet. Offsets are characters into the page texts of `GET /papers/{id}/text`, the end exclusive, so a client can highlight a passage.
 
+### 4.10 Embedding endpoints (Session 3.3)
+
+| Method & path | Success | Errors |
+|---|---|---|
+| `POST /api/v1/papers/upload`, `POST /api/v1/papers/{id}/extraction` (unchanged contracts) | a second background task embeds the new chunks after extraction | as before |
+| `GET /api/v1/papers/{id}` | `file` now carries `embedding_status` (`null` = nothing to embed yet, `pending`, `processing`, `completed`, `failed`), `embedding_error_code`, `embedding_error`, `embedding_attempts`, `embedded_at`, `embedding_model` | 404 |
+| `POST /api/v1/papers/{id}/embeddings` | **202**: missing vectors queued. Idempotent: a paper embedded by the current model stays as it is | 404, 409 (text not extracted, no chunks, or a run holds a fresh claim) |
+| `GET /api/v1/papers/{id}/chunks?include_embeddings=true` | adds `embedded_count`; each chunk has `embedded`, and with the flag its `embedding` (384 numbers) | as §4.9 |
+
+Error codes: `model_unavailable` (the model couldn't be loaded, e.g. no network on first download), `model_mismatch` (a model of another dimension), `internal_error`. An embedding failure never affects the extracted text or chunks.
+
 ## 5. Frontend architecture
 
 ### 5.1 Folders and their rules
@@ -542,7 +555,7 @@ users ──1:N──▶ workspaces ──┐
   │                         ├── workspace_papers (M:N: workspace_id + paper_id, added_at)
   └───1:N──▶ papers ────────┘
                  └──1:1──▶ paper_files (the stored PDF; Session 2.4) ──1:N──▶ paper_pages (text; 2.5)
-                                                                    └──1:N──▶ paper_chunks (passages; 3.2, FKs to their pages)
+                                                                    └──1:N──▶ paper_chunks (passages; 3.2, FKs to their pages; embedding vector(384); 3.3)
 ```
 
 | Table | Key columns | Constraints and indexes |
@@ -554,6 +567,8 @@ users ──1:N──▶ workspaces ──┐
 | `paper_files` (Session 2.5 columns) | `processing_status` (default `uploaded`), `processing_error_code`, `processing_error`, `processing_attempts` (the lease), `processing_started_at`, `processed_at`, `page_count`, `extracted_metadata jsonb` | status is one of four values; `(status = 'failed') = (error_code IS NOT NULL)`. Migration `3dc5059d878e` (the two checks were added by hand: autogenerate doesn't detect checks on existing tables) |
 | `paper_pages` | composite PK `(paper_file_id, page_number)`, `text` (`''` for an image-only page) | the PK makes duplicate pages impossible; `page_number >= 1`; cascades with the file |
 | `paper_chunks` (Session 3.2) | composite PK `(paper_file_id, chunk_index)`, `text`, `token_count`, `start_page`, `start_offset`, `end_page`, `end_offset`, `section` (≤300, nullable) | PK forbids duplicate chunks; composite FKs `(paper_file_id, start_page)` and `(paper_file_id, end_page)` → `paper_pages` `ON DELETE CASCADE` (a chunk can't point at a missing page, and goes with its pages); checks: index ≥ 0, tokens > 0, text not blank, offsets valid, end after start. Migration `735561bc0a6e` |
+| `paper_chunks.embedding` (Session 3.3) | `vector(384)`, nullable, deferred-loaded | the type rejects any other dimension; unit length (normalized by the embedder). No index yet (search is the next session). Migration `4c27429b1601` |
+| `paper_files` (Session 3.3 columns) | `embedding_status`, `embedding_error_code`, `embedding_error`, `embedding_attempts` (the lease), `embedding_started_at` (refreshed per batch), `embedded_at`, `embedding_model` (`name@revision`) | status is NULL or one of four values; `coalesce(status = 'failed', false) = (error_code IS NOT NULL)`. Both checks added by hand (autogenerate misses checks on existing tables) |
 | `paper_files.chunking` (Session 3.2) | `jsonb`: `{version, tokenizer, chunk_size, overlap, min_tokens, chunk_count}` (+ `error` if chunking failed); NULL = not chunked | compared with the current settings to find stale files |
 | `papers.metadata_sources` | `jsonb`, default `{}`: `{"title": "user" \| "filename" \| "pdf_layout" …}` | provenance per field; extraction only overwrites automatic sources |
 | `workspace_papers` | composite PK `(workspace_id, paper_id)`, `added_at` | PK prevents duplicate links; `ix_workspace_papers_paper_id` for the reverse lookup and cascades |
@@ -570,11 +585,11 @@ Every entity table has `id` (UUID), `created_at` and `updated_at` (`timestamptz`
 
 - **The file is a separate table, not columns on `papers`** (Session 2.4). Many papers have no file (DOI/arXiv/BibTeX imports); extraction and embedding state will belong to the file. `owner_id` is repeated on `paper_files` because a UNIQUE constraint can't span tables, and duplicate detection is per user.
 
-**Deferred (each to the session that needs it):** credentials and sessions (authentication is an open decision), reading status, tags, collections, notes, embeddings (text chunks exist since Session 3.2, §6.8), normalized authors and citations (Research Graph), workspace members and roles (collaboration).
+**Deferred (each to the session that needs it):** credentials and sessions (authentication is an open decision), reading status, tags, collections, notes, normalized authors and citations (Research Graph), workspace members and roles (collaboration).
 
 ### 6.5 pgvector and semantic retrieval (planned)
 
-pgvector adds a `vector(n)` column type, distance operators (`<->` L2, `<=>` cosine, `<#>` negative inner product), and approximate-nearest-neighbour indexes (**HNSW**, IVFFlat). It's enabled and smoke-tested (cosine and L2 distances return correct values); **no embedding columns, generation, or retrieval exist yet.** The chunks the vectors will describe exist (Session 3.2, §6.8); an embedding column will be added to `paper_chunks`.
+pgvector adds a `vector(n)` column type, distance operators (`<->` L2, `<=>` cosine, `<#>` negative inner product), and approximate-nearest-neighbour indexes (**HNSW**, IVFFlat). Chunks have been embedded and stored in `paper_chunks.embedding vector(384)` since Session 3.3 (§6.9); **retrieval doesn't exist yet**: no similarity queries, no vector index.
 
 How Axiom will use it:
 
@@ -586,7 +601,7 @@ Query (Discovery, Reader Q&A, Intelligence, Gap, Agents):
                     → top-k chunks → cited answer (grounding principle)
 ```
 
-Keeping vectors in Postgres means one transaction covers both a paper's metadata and its embeddings, filters and similarity combine in one query, and there's one system to back up. The embedding model (and so the dimension `n`) and the index type are still open; the chunking strategy is decided (§6.8).
+Keeping vectors in Postgres means one transaction covers both a paper's metadata and its embeddings, filters and similarity combine in one query, and there's one system to back up. The chunking strategy (§6.8) and the embedding model (bge-small-en-v1.5, n = 384, §6.9) are decided; the index type is decided with search.
 
 ### 6.6 File storage (Session 2.4)
 
@@ -689,6 +704,81 @@ run_extraction ─▶ _save_result (one transaction, the lease checked):
 - Unnumbered, non-standard headings aren't detected; those chunks carry the previous section.
 - No layout-based heading detection: font sizes are available in PyMuPDF, but that would mean re-parsing the PDF. Chunking deliberately reads only the stored text.
 
+### 6.9 Embeddings (Session 3.3)
+
+An **embedding** maps a text to a point in a 384-dimensional space, placed so that texts with similar meaning lie close together. Similarity is the **cosine** of the angle between two vectors. Our vectors are normalized to length 1, so cosine similarity is just their dot product, and pgvector's `<=>` gives the cosine *distance*, 1 − similarity.
+
+**Decision: BAAI/bge-small-en-v1.5, local, CPU,** pinned to revision `5c38ec7c405e`. Approved by the user over these alternatives (all free and local):
+
+| Model | Dims | Input limit | Size | Verdict |
+|---|---|---|---|---|
+| **bge-small-en-v1.5** | 384 | 512 tokens | 130 MB | chosen: strong retrieval for its size, MIT, fits our chunks |
+| bge-base-en-v1.5 | 768 | 512 | 440 MB | a little better, about 3× slower, 2× storage |
+| all-MiniLM-L6-v2 | 384 | 256 | 90 MB | would truncate our chunks (300 of our tokens ≈ 260–480 model tokens) |
+
+Not considered further:
+- models that need `trust_remote_code`, which runs code from the model repository;
+- 0.6B+ parameter models, too slow on a CPU;
+- SPECTER, which embeds whole papers (title + abstract), not passages;
+- paid APIs, which are not allowed without approval.
+
+**Hardware.** i5-13450HX, 16 GB RAM and an RTX 3050 (6 GB). The CPU build of torch was chosen over CUDA because CUDA for Python 3.14 is a 2.8 GB download pinned to torch 2.11, and with 26 GB free the speed-up wasn't worth it.
+
+Measured on real papers:
+- no chunk exceeded 512 model tokens (maximum 474, average about 290);
+- 6–20 chunks/s, which is 3–11 s per typical paper; laptop clock speeds make it vary 3× between runs;
+- batch size 8 was never slower than 32, because there's less padding;
+- 4 threads came close to all 10.
+
+So `EMBEDDING_BATCH_SIZE=8` and `EMBEDDING_THREADS=4` (the latter leaves cores for the API).
+
+Costs:
+- the API process grows to about **770 MB** once the model is loaded (mostly the PyTorch runtime);
+- loading takes 0.5 s from the cache, and the first use downloads the weights (48 s here);
+- a vector takes about 1.5 KB in the database.
+
+**Changing the model is never silent.** The model name and revision are constants in `services/embeddings.py`, not settings. The dimension is `EMBEDDING_DIMENSION` in `models/paper_chunk.py` and the column type `vector(384)`. The embedder refuses a model of any other dimension (`model_mismatch`), and each file records `embedding_model`.
+
+Moving to another model takes a recorded decision, then:
+1. a migration for a new dimension, if it changes;
+2. updating the constants;
+3. running `python -m app.commands.embed`, which clears and re-embeds every file whose `embedding_model` differs. A file never mixes vectors from two models.
+
+**Pipeline (`services/paper_embedding.py`).** It has the same claim/lease as extraction (§6.7), on its own columns:
+
+```
+upload / retry ─▶ BackgroundTasks: run_extraction ─▶ (chunks saved, embedding_status = 'pending')
+                                 run_embedding:
+                                   claim: UPDATE … SET status='processing', attempts+1 WHERE status='pending' (or stale)
+                                   loop:  SELECT chunks WHERE embedding IS NULL LIMIT 64   (then end the transaction)
+                                          embed (no transaction open)
+                                          lock row, check lease; UPDATE … SET embedding WHERE … AND embedding IS NULL;
+                                          refresh embedding_started_at; COMMIT
+                                   done:  check lease; status='completed', model, embedded_at; COMMIT
+```
+
+- **No duplicate work.** Only chunks without a vector are embedded, so a failed or interrupted run resumes after its last saved batch. A completed file by the current model is never claimed again; the retry endpoint and backfill are no-ops for it. The run also stops with `internal_error` if a saved batch reappears, so it can never loop on the same chunks.
+- **Consistency with chunks.** Vectors live on the chunk rows. Re-extraction and re-chunking delete the chunks, taking their vectors with them, and set the status back to `pending`. That breaks a running embedding's lease, so the run's in-flight vectors are discarded, never written onto new text.
+- **Failures.** `model_unavailable`, `model_mismatch`, `internal_error`. Saved batches stay. Retry with `POST /papers/{id}/embeddings` or the backfill command.
+- **Concurrency.** One model per process (`EmbedderDep`, `functools.cache`), loaded on first use. A lock lets one batch run at a time. Lock order is always the `paper_files` row first, then chunks, the same as extraction, so the two can't deadlock.
+
+**Verified with real papers** (Attention, PLOS, BERT, ResNet), through the API:
+- 201 of 201 chunks embedded on the first attempt: 384 dimensions, norm 1.00000, column type `vector(384)`.
+- Average similarity is highest within a paper (0.735–0.782). Attention ↔ BERT is the closest pair (0.727), and the biology paper is furthest from the others (about 0.59).
+- The nearest chunks to "Scaled Dot-Product Attention" are the neighbouring attention subsections.
+- The backfill embedded a simulated pre-3.3 paper (40 of 40 chunks, 7.9 s), and a rerun found nothing to do.
+- A retry on a completed paper changed nothing. Re-extraction re-embedded the paper.
+
+bge similarities cluster between 0.6 and 0.9: rank by them, and don't treat them as probabilities.
+
+**Tests** use `FakeEmbedder` (`tests/fakes.py`): deterministic unit vectors from a hash, with no torch and no download. `db_client` overrides `get_embedder` with it. The real model has an opt-in test: `AXIOM_TEST_MODEL=1 uv run pytest tests/services/test_embeddings.py` checks unit length, determinism, and that related sentences score higher than unrelated ones.
+
+**Deferred:**
+- semantic search, the query instruction (`QUERY_INSTRUCTION`, defined but unused) and the vector index (HNSW vs IVFFlat): next session;
+- running embedding in a separate worker process (§6.7: it shares the API process, its memory and CPU);
+- GPU support;
+- showing embedding status in the Library UI.
+
 ## 7. Security baseline (applies from the first line of code)
 
 - Secrets are never committed; they live in `.env` files (git-ignored), with a committed `.env.example`.
@@ -710,10 +800,10 @@ These are intentionally **not** decided yet. Each will be decided, with its trad
 
 | Topic | Needed by |
 |---|---|
-| LLM provider(s) and embedding model (sets the vector dimension) | Reader / Intelligence / Agents / Library |
-| Vector index type (HNSW vs IVFFlat); the embedding model's own tokenizer for chunk sizes | Embeddings / Discovery. *Chunking strategy is decided (Session 3.2, §6.8)* |
+| LLM provider(s) | Reader / Intelligence / Agents. *The embedding model is decided: bge-small-en-v1.5, 384 dimensions, local CPU (Session 3.3, §6.9)* |
+| Vector index type (HNSW vs IVFFlat); sizing chunks with the embedding model's own tokenizer | Semantic search (next session). *Chunking (§6.8) and the embedding model (§6.9) are decided* |
 | Authentication approach | Workspace / multi-user features |
-| Background job processing (PDF parsing, embeddings, agents): durable queue, worker process isolation, automatic retries | Library ingestion / embeddings. *Interim (Session 2.5): FastAPI `BackgroundTasks` + claim/lease on `paper_files`, §6.7* |
+| Background job processing (PDF parsing, embeddings, agents): durable queue, worker process isolation, automatic retries | Library ingestion / embeddings. *Interim (Sessions 2.5, 3.3): FastAPI `BackgroundTasks` + claim/lease on `paper_files`, §6.7, §6.9. Embedding adds ~770 MB and CPU load to the API process: a stronger reason to move work into a worker* |
 | OCR for scanned PDFs (Tesseract is system software: needs approval) | Library ingestion |
 | Processing updates: polling (Session 2.6) vs. Server-Sent Events / WebSockets | Embeddings or agents (longer-running work) |
 | Search at scale: `pg_trgm` trigram index or PostgreSQL full-text search instead of `ILIKE` scans | When libraries reach tens of thousands of papers |

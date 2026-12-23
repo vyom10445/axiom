@@ -193,3 +193,20 @@ New dependencies are added only with a stated reason, recorded here.
 - **A text-splitting framework** (LangChain / LlamaIndex text splitters): they split by characters or separators, so they don't keep exact page offsets, mask running headers or know paper sections, and they bring large dependency trees for about 300 lines of code.
 - **NLP sentence splitters** (NLTK punkt, spaCy): they need model downloads or large packages, and a regex with a scientific abbreviation list handles papers well enough. Checked on five real papers.
 - **An LLM:** chunking must be deterministic, free and local.
+
+## Session 3.3: Embeddings
+
+| Package | Version | Kind | Purpose / why |
+|---|---|---|---|
+| `sentence-transformers` | 6.3.0 | runtime | Runs the local embedding model (BAAI/bge-small-en-v1.5) with the correct pooling and normalization from the model's own config. Apache-2.0. Pulls in **PyTorch 2.16 (CPU build)**, `transformers` 5.27, `tokenizers`, `huggingface-hub` (downloads the weights once into `~/.cache/huggingface`), plus numpy, scipy and scikit-learn. About 1 GB installed (`.venv` went to 1.2 GB) |
+| `pgvector` | 0.5.1 | runtime | The `Vector` column type for SQLAlchemy, which converts Python lists to and from PostgreSQL `vector`. MIT. The database extension itself (pgvector 0.8) was already installed |
+
+**Why local Sentence Transformers.** The session's brief preferred a free, local model, and paid embedding APIs need approval. A local model also keeps paper text on the machine, works offline after the first download, and gives the same vector for the same text forever, because the revision is pinned. The model was chosen by the user after comparing bge-small, bge-base and all-MiniLM (ARCHITECTURE §6.9).
+
+**Why the CPU build of PyTorch.** On Windows, PyPI's `torch` is the CPU build (132 MB wheel). A CUDA build for Python 3.14 exists only at torch 2.11 and is a 2.8 GB download, about 5 GB installed. The machine has 26 GB free, and the CPU embeds a paper in seconds. **Note for deployment:** on Linux, PyPI's default `torch` is the large CUDA build. A CPU-only server should install from PyTorch's CPU index (part of the deployment decision, ARCHITECTURE §8).
+
+**Not added:**
+- **ONNX Runtime / optimum** (faster CPU inference): an optimization to measure only if speed becomes a problem.
+- **A separate vector database** (Qdrant, Chroma, FAISS): pgvector keeps vectors next to chunk text and metadata in one transaction (ARCHITECTURE §6.5).
+- **The `kernels` package**, which the resolver listed: it's an optional extra of transformers and not installed.
+- **Paid APIs** (OpenAI, Cohere, Voyage embeddings): not without approval.
