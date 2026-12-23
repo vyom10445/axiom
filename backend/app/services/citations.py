@@ -158,14 +158,24 @@ def _claim(sentence: str, block_type: BlockType, passages: list[str]) -> Claim |
 
     if status != "cited":
         return Claim(text=text, citations=[], status=status, invalid_citations=invalid)
-    evidence = _normalize(" ".join(passages[n - 1] for n in valid))
+    numbers, quotes = check_evidence(text, [passages[n - 1] for n in valid])
     return Claim(
         text=text,
         citations=valid,
         status=status,
-        unmatched_numbers=[n for n in _numbers(text) if not _number_in(n, evidence)],
-        unmatched_quotes=[q for q in _quotes(text) if _normalize(q) not in evidence],
+        unmatched_numbers=numbers,
+        unmatched_quotes=quotes,
         invalid_citations=invalid,
+    )
+
+
+def check_evidence(text: str, cited_passages: list[str]) -> tuple[list[str], list[str]]:
+    """(numbers, quotations) in `text` that appear in none of `cited_passages`.
+    Used for answer claims here and for analysis items (services/paper_analysis.py)."""
+    evidence = _normalize(" ".join(cited_passages))
+    return (
+        [n for n in _numbers(text) if not _number_in(n, evidence)],
+        [q for q in _quotes(text) if _normalize(q) not in evidence],
     )
 
 

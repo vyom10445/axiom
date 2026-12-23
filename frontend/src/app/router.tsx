@@ -16,6 +16,13 @@ const BUILT_MODULES: Record<string, RouteObject[]> = {
       lazy: async () => ({ Component: (await import('@/features/library/PaperDetailPage')).PaperDetailPage }),
     },
   ],
+  intelligence: [
+    { index: true, lazy: async () => ({ Component: (await import('@/features/intelligence/IntelligenceIndexPage')).IntelligenceIndexPage }) },
+    {
+      path: ':paperId',
+      lazy: async () => ({ Component: (await import('@/features/intelligence/AnalysisPage')).AnalysisPage }),
+    },
+  ],
   reader: [
     { index: true, lazy: async () => ({ Component: (await import('@/features/reader/ReaderIndexPage')).ReaderIndexPage }) },
     {

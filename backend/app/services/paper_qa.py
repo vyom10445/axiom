@@ -140,7 +140,7 @@ def answer_question(
         exclude_sections=EXCLUDED_SECTIONS,
     )
     if result.unsearchable:
-        raise ConflictError(_not_ready_message(result.unsearchable[0].reason))
+        raise ConflictError(not_ready_message(result.unsearchable[0].reason))
 
     if not result.hits:
         # Nothing relevant enough to show the model: answering anyway would invite it to
@@ -157,7 +157,7 @@ def answer_question(
         )
 
     retrieved = {hit.chunk_index for hit in result.hits}
-    abstract, conclusion = _overview_passages(db, paper_id)
+    abstract, conclusion = overview_passages(db, paper_id)
     kinds = {hit.chunk_index: "abstract" for hit in abstract} | {hit.chunk_index: "conclusion" for hit in conclusion}
     kinds |= {index: "retrieved" for index in retrieved}  # a retrieved passage keeps its similarity
     candidates = [
@@ -166,7 +166,7 @@ def answer_question(
         *(hit for hit in conclusion if hit.chunk_index not in retrieved),
     ]
     passages, omitted = build_context(candidates, max_context_chars)
-    response = llm.generate(question, system=SYSTEM_RULES, context=[_format_passage(hit) for hit in passages])
+    response = llm.generate(question, system=SYSTEM_RULES, context=[format_passage(hit) for hit in passages])
     grounding = check_grounding(response.text, len(passages))
 
     attribution = attribute(response.text, [hit.text for hit in passages])
@@ -222,7 +222,7 @@ def _status(grounding: Grounding) -> AnswerStatus:
     return "partial" if grounding.cited_numbers else "insufficient_evidence"
 
 
-def _overview_passages(db: Session, paper_id: uuid.UUID) -> tuple[list[SearchHit], list[SearchHit]]:
+def overview_passages(db: Session, paper_id: uuid.UUID) -> tuple[list[SearchHit], list[SearchHit]]:
     """The paper's abstract and conclusion, as passages: (abstract, conclusion).
 
     Abstract: the first chunk labelled "Abstract" in the first four; if none is labelled
@@ -271,18 +271,18 @@ def build_context(hits: list[SearchHit], max_chars: int) -> tuple[list[SearchHit
     chosen: list[SearchHit] = []
     used = 0
     for hit in hits:
-        size = len(_format_passage(hit))
+        size = len(format_passage(hit))
         if chosen and used + size > max_chars:
             break
         chosen.append(hit)
         used += size
-    if len(_format_passage(chosen[0])) > max_chars:
+    if len(format_passage(chosen[0])) > max_chars:
         first = chosen[0]
         chosen[0] = SearchHit(**{**first.__dict__, "text": first.text[: max(200, max_chars - 200)]})
     return chosen, len(hits) - len(chosen)
 
 
-def _format_passage(hit: SearchHit) -> str:
+def format_passage(hit: SearchHit) -> str:
     """One passage as the model sees it: where it is in the paper, then its text.
     (llm.build_user_text wraps it in <context index="n">, the number the model cites.)"""
     pages = f"page {hit.start_page}" if hit.start_page == hit.end_page else f"pages {hit.start_page}–{hit.end_page}"
@@ -309,7 +309,7 @@ def check_grounding(answer: str, passage_count: int) -> Grounding:
 
 
 
-def _not_ready_message(reason: retrieval.UnsearchableReason) -> str:
+def not_ready_message(reason: retrieval.UnsearchableReason) -> str:
     return {
         "no_file": "This paper has no PDF, so there's nothing to answer from.",
         "not_extracted": "This paper's text hasn't been extracted (still processing, or it failed: a scanned PDF has no text layer).",

@@ -252,3 +252,14 @@ New dependencies are added only with a stated reason, recorded here.
 **Not added:**
 - **A markdown renderer** (react-markdown etc.): answers are split into claims on the server, and only `**bold**` is rendered. A renderer would bring HTML-rendering risk and a dependency for one feature.
 - **An NLI / entailment model** to verify that a passage supports a claim: another local model (hundreds of MB), or a second LLM call per answer. Deferred (ARCHITECTURE §6.13).
+
+## Session 3.8: Structured paper analysis
+
+**No new dependencies.**
+- Structured output is a request option of the existing Gemini REST call (`responseMimeType` + `responseJsonSchema`), added to `LLMClient.generate` as `response_schema`.
+- Validation uses Pydantic, already the API's schema library.
+- Storage is one new table (`paper_analyses`, JSONB; Alembic `fe27007b6410`).
+
+**Not added:**
+- **Instructor / LangChain structured-output wrappers:** they wrap the same two steps, a schema to the provider and validation of the reply, which here are about 30 visible lines (`response_schema()`, `model_validate_json`).
+- **The Google GenAI SDK** (which accepts Pydantic models directly): the project calls Gemini over REST to keep the provider isolated in one file (Session 3.5). The schema conversion it would hide is the part worth seeing, including Gemini's "too many states" limit.

@@ -145,9 +145,14 @@ export function PaperDetails({ paper, pageCount, recordHref }: { paper: ReaderPa
         </section>
       )}
 
-      <Link to={recordHref} className="justify-self-start rounded-xs type-body text-primary no-underline hover:underline">
-        Edit details and workspaces
-      </Link>
+      <div className="grid gap-1.5">
+        <Link to={`/intelligence/${paper.id}`} className="justify-self-start rounded-xs type-body text-primary no-underline hover:underline">
+          See its structured analysis
+        </Link>
+        <Link to={recordHref} className="justify-self-start rounded-xs type-body text-primary no-underline hover:underline">
+          Edit details and workspaces
+        </Link>
+      </div>
     </div>
   )
 }

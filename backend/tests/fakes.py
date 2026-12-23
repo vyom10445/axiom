@@ -204,20 +204,21 @@ class FakeLLM:
 
     provider = "fake"
 
-    def __init__(self, reply: str = "A fake answer.", *, model: str = "fake-llm", configured: bool = True, error=None) -> None:
+    def __init__(self, reply: str = "A fake answer.", *, model: str = "fake-llm", configured: bool = True, error=None, truncated: bool = False) -> None:
         self.reply = reply
+        self.truncated = truncated  # simulate an answer cut off at the output limit
         self.model = model
         self.configured = configured
         self.error = error
         self.calls: list[dict] = []
 
-    def generate(self, prompt, *, system=None, context=(), temperature=None, max_output_tokens=None):
+    def generate(self, prompt, *, system=None, context=(), temperature=None, max_output_tokens=None, response_schema=None):
         from app.services.llm import LLMResponse
 
-        self.calls.append({"prompt": prompt, "system": system, "context": list(context)})
+        self.calls.append({"prompt": prompt, "system": system, "context": list(context), "response_schema": response_schema})
         if self.error is not None:
             raise self.error
         return LLMResponse(
-            text=self.reply, model=self.model, finish_reason="STOP", truncated=False,
+            text=self.reply, model=self.model, finish_reason="MAX_TOKENS" if self.truncated else "STOP", truncated=self.truncated,
             input_tokens=len(prompt.split()), output_tokens=len(self.reply.split()), latency_ms=1,
         )  # fmt: skip

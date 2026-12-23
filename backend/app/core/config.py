@@ -86,6 +86,13 @@ class Settings(BaseSettings):
     # ~20k characters ≈ 5k tokens: 6 retrieved passages + abstract + conclusion.
     qa_max_context_chars: int = Field(default=20_000, ge=1000, le=200_000)
 
+    # Paper analysis (docs/ARCHITECTURE.md §6.14): one retrieval per aspect (10, local, no
+    # quota), merged into one LLM request. 4 per aspect + abstract + conclusion is ≤ 42
+    # passages; ~40k characters ≈ 10k tokens is the budget (a full paper is ~50–80k).
+    analysis_top_k_per_aspect: int = Field(default=4, ge=1, le=10)
+    analysis_min_similarity: float = Field(default=0.45, ge=-1.0, le=1.0)
+    analysis_max_context_chars: int = Field(default=40_000, ge=5000, le=150_000)
+
     @field_validator("storage_dir")
     @classmethod
     def resolve_storage_dir(cls, value: Path) -> Path:

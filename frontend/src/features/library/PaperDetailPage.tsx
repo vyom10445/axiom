@@ -1,4 +1,4 @@
-import { BookOpenText, ChevronLeft, ExternalLink, FileSearch, Pencil } from 'lucide-react'
+import { BookOpenText, ChevronLeft, ExternalLink, FileSearch, Layers, Pencil } from 'lucide-react'
 import { useCallback, useRef, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router'
 import { getModule, STAGE_STYLES } from '@/app/modules'
@@ -104,6 +104,11 @@ function PaperDetail({ paper, workspaces, onChange }: { paper: Paper; workspaces
                 <Button asChild variant="primary">
                   <Link to={`/reader/${paper.id}`}>
                     <BookOpenText /> Read
+                  </Link>
+                </Button>
+                <Button asChild variant="secondary">
+                  <Link to={`/intelligence/${paper.id}`}>
+                    <Layers /> Analyze
                   </Link>
                 </Button>
                 <Button asChild variant="secondary">

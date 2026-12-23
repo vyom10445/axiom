@@ -279,3 +279,27 @@ Sentence case. Plain verbs that say what happens ("Upload a paper", not "Submit"
 - **Cited passages:** cards (`bg-card`, hairline border). Each has the number chip, then the page link in `primary` and the section, then the passage's own text (240 characters, "Show the whole passage" to expand).
 - **Passages given but not cited:** behind a disclosure, "7 more passages were given to the AI, not cited", as page links only. They are never shown as citations.
 - **Never shown:** "verified", "grounded", similarity scores, a citation for a passage that wasn't cited.
+
+### Research Intelligence: paper analysis (Session 3.8)
+
+- **Index** (`/intelligence`, document archetype): the module header, then a ledger of Library papers. Analyzed ones come first, as "Analyzed <date>, N of 10 aspects found" (plus "out of date"). A decorative 10-tick **aspect bar** on the right uses the Understand hue, warning when stale; the text says the same in words.
+- **Analysis page** (`/intelligence/:paperId`, wide document):
+  - `PageHeader`: module link and stage, the paper title, Read and Analyze again (an `AlertDialog`: "replaces this one; if it fails, this one stays; uses quota; results can differ").
+  - Then **Provenance** between hairlines, at reading width: date, model, "from 18 of 31 passages (pages 1–5, 7–10)", and what is and isn't checked. A stale notice sits there in warning.
+- **The one bold element, the evidence ledger:**
+  - a 13rem sticky jump list of the ten aspects with a status mark: a filled Understand dot (found), a hollow ring (not found), `TriangleAlert` in warning (unsupported), each with its item count;
+  - above it, "Found N of 10 aspects";
+  - it reads as a checklist of what this paper covers, before any reading.
+- **Sections** (`type-heading`, `scroll-mt-6`, text capped at `max-w-reading`):
+  - each item is the **label** in semibold with a period, then the text, then **page references**: 20px chips reading "p. 4", `bg-stage-understand/12`, filled when open;
+  - inferred items get a neutral `Badge` "Interpretation";
+  - flags in warning text: "6.43 isn't in source 18: check it on the page".
+- **Evidence** (opened by a page reference): a card with the highlighter inset bar, "p. 7, 4.2 SQuAD v1.1", the passage's own text (scrolls past 12rem), and "Open page 7 in the Reader".
+- **Not found:** a dashed-outline line with `CircleDashed`: "Not found in the passages analyzed." plus, in subtle text, "The model noted: …". Never "the paper doesn't say".
+- **Unsupported:** never listed as findings. They sit behind a warning disclosure, "N statements cited no passage, so it isn't shown as a finding", indented with a warning rule.
+- **States:**
+  - not analyzed: an `EmptyState` with Analyze paper and the time and quota cost, or "isn't ready" with a link to the record;
+  - generating: a `role=status` line ("Finding the passages for each of ten aspects… 10 to 30 seconds") over a ledger-and-sections skeleton;
+  - re-analyzing: the old analysis dims under `aria-busy`;
+  - failures: `ErrorNotice` ("The previous one is still shown");
+  - success: a toast ("Paper analyzed" / "Analysis updated").

@@ -107,6 +107,18 @@ def test_per_call_settings_override_the_defaults_and_system_is_optional(make_cli
     assert body["contents"][0]["parts"][0]["text"] == "Hi"  # no context: the prompt as is
 
 
+def test_a_response_schema_asks_for_json_of_that_shape(make_client) -> None:
+    schema = {"type": "object", "properties": {"title": {"type": "string"}}, "required": ["title"]}
+    client, gemini, _ = make_client(answer('{"title": "Attention"}'))
+
+    response = client.generate("Extract the title.", response_schema=schema)
+
+    config = gemini.body()["generationConfig"]
+    assert config["responseMimeType"] == "application/json"
+    assert config["responseJsonSchema"] == schema
+    assert response.text == '{"title": "Attention"}'  # returned as text: the caller validates it
+
+
 def test_build_user_text_numbers_context_blocks() -> None:
     assert build_user_text("Q?") == "Q?"
     assert build_user_text("Q?", ["  a  ", "b"]) == '<context index="1">\na\n</context>\n\n<context index="2">\nb\n</context>\n\nQ?'

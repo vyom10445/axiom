@@ -92,7 +92,12 @@ class LLMClient(Protocol):
         context: Sequence[str] = (),
         temperature: float | None = None,
         max_output_tokens: int | None = None,
-    ) -> LLMResponse: ...
+        response_schema: dict[str, Any] | None = None,
+    ) -> LLMResponse:
+        """`response_schema` (a JSON Schema): ask for JSON matching it ("structured output").
+        The provider constrains the output to the schema's shape; callers must still
+        validate it (e.g. with Pydantic), because a cut-off or refused answer isn't valid."""
+        ...
 
 
 def build_user_text(prompt: str, context: Sequence[str] = ()) -> str:
@@ -153,6 +158,7 @@ class GeminiClient:
         context: Sequence[str] = (),
         temperature: float | None = None,
         max_output_tokens: int | None = None,
+        response_schema: dict[str, Any] | None = None,
     ) -> LLMResponse:
         if self._api_key is None:
             raise LLMError(
@@ -178,6 +184,12 @@ class GeminiClient:
         }
         if system:
             body["systemInstruction"] = {"parts": [{"text": system}]}
+        if response_schema is not None:
+            # Structured output: the model can only produce JSON of this shape.
+            # responseJsonSchema takes standard JSON Schema (the older responseSchema
+            # takes an OpenAPI subset).
+            body["generationConfig"]["responseMimeType"] = "application/json"
+            body["generationConfig"]["responseJsonSchema"] = response_schema
 
         started = time.perf_counter()
         data = self._post_with_retries(f"/models/{self.model}:generateContent", body)
