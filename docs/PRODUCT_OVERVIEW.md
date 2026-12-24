@@ -58,6 +58,16 @@ Axiom is an **AI-powered research and experimentation platform**. It covers the 
 - Similarity links based on semantic embeddings.
 - Graph context feeds Discovery, Gap Intelligence, and Agents.
 
+*Built so far (Session 4.6):* the graph of the Library or of one workspace, drawn from what Axiom already records:
+- papers, and their authors;
+- the models, techniques, datasets and metrics their analyses name;
+- OpenAlex's topics and concepts (one free lookup per paper, when you ask);
+- the papers they cite, from OpenAlex's citation index or the PDFs' own reference lists.
+
+Every link shows where it came from: the analysis sentence, the reference-list entry, or OpenAlex's score. Papers are never linked because they look alike. Zoom and pan, filter by kind, show only what links two or more papers, focus on one node's neighbourhood, and open any paper in the Reader, the Library or its analysis.
+
+*Deferred:* similarity links from embeddings, "extends" and "contradicts" links, paths between ideas, cited works outside the Library, author identity beyond names, and graph context for Discovery, Gap Intelligence and Agents.
+
 ### 6. Research Gap Intelligence
 *Find what hasn't been done yet.*
 - Collect stated limitations and future-work sections across the literature.

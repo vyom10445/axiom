@@ -407,3 +407,26 @@ Sentence case. Plain verbs that say what happens ("Upload a paper", not "Submit"
 - **Compact:** the title link and one line, "Shows self-attention and multi-head attention; background for attention mechanisms". Names keep their case (`inlineName`: TF-IDF, the Transformer). Then the disclaimer and "Why each is suggested", which lands on the analysis page's section.
 - **Always the disclaimer:** "These explain each idea on small, hand-set examples. None of them reproduces this paper’s model, data or results."
 - **No match:** a sentence, what the analysis named, and "See all visualizations". **Not analyzed:** a sentence and "Analyze it" (a link, never an action that spends quota).
+
+### Research Graph (Session 4.6)
+
+- **The canvas archetype.**
+  - The toolbar holds the title, the scope (a `NativeSelect`), a count of what's drawn, the kind filters and "Only what links two or more papers".
+  - A one-line `role=status` note says what is hidden and why.
+- **Marks:** shape tells the kind, never colour alone.
+  - Papers: `data-1` squares. Models and techniques: `data-2` dots. Datasets: `data-3` diamonds.
+  - Topics: neutral rings. Concepts: dashed rings. Metrics: hollow squares. Authors: small neutral dots.
+  - Filled marks have a 2px `field` ring, so overlapping marks stay apart.
+  - Citations are `data-1` arrows; a model named only as a baseline has a dashed line.
+- **Interaction:**
+  - Selecting a node lights its links and dims the rest to 25%. A selected node has a `primary` ring.
+  - Hit areas are 7px larger than the marks.
+  - Labels are `type-meta` with a halo in the stage's colour. Papers are always labelled; other nodes when selected, hovered, linked to the selection, or zoomed in. Labels are cut at 36 characters (22 below 640px) and shown whole when selected.
+- **Filter chips** are toggle buttons (`aria-pressed`). On: a raised `card` with the mark. Off: a dashed outline with a faded mark. Each shows its count, and is disabled at 0.
+- **Zoom controls** sit bottom-left on a raised `card`: zoom in, zoom out, fit (icon buttons with Tooltips).
+- **The inspector:**
+  - Find a node: search, with results showing the mark and the kind.
+  - The node: the kind's mark and name in `type-meta`, the name in `type-heading`, other spellings, and where the kind comes from.
+  - For a paper: Read (primary), Library record and Analysis, then a facts list (analysis, OpenAlex, reference list).
+  - Its links, grouped by relation ("Cites", "Used by", "Topic of"), each with a count. Every link has its evidence: the source line in `type-meta`, and the quote with the matched words in `strong`.
+  - Without a selection: what the graph is built from (coverage per source), the OpenAlex lookup, and the legend.

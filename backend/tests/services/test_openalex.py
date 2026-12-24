@@ -6,7 +6,7 @@ from pydantic import SecretStr
 
 from app.services.discovery import SearchQuery
 from app.services.errors import SourceError
-from app.services.openalex import OpenAlexClient, abstract_from_index, parse_work
+from app.services.openalex import OpenAlexClient, abstract_from_index, parse_links, parse_work
 
 # The shape OpenAlex really returns (trimmed from a live response, Session 4.1).
 WORK = {
@@ -201,3 +201,47 @@ def test_lookup_by_id() -> None:
     assert client.get("W404") is None
     assert client.get("../../etc") is None  # not an id: no request at all
     assert len(sent) == 2
+
+
+# --- Research Graph links (Session 4.6) ----------------------------------------------------
+
+# The shape of a live lookup (select=id,display_name,topics,keywords,referenced_works), trimmed.
+LINKS = {
+    "id": "https://openalex.org/W2626778328",
+    "display_name": "Attention Is All You Need",
+    "topics": [
+        {
+            "id": "https://openalex.org/T10181", "display_name": "Natural Language Processing Techniques", "score": 0.7822,
+            "subfield": {"display_name": "Artificial Intelligence"}, "field": {"display_name": "Computer Science"},
+        },
+        {"id": "https://openalex.org/T10028", "display_name": "Topic Modeling", "score": 0.1945},
+        {"id": "https://openalex.org/T1", "display_name": None, "score": 0.5},  # malformed: skipped
+    ],
+    "keywords": [
+        {"id": "https://openalex.org/keywords/attention-mechanism", "display_name": "attention mechanism", "score": 0.887},
+        {"id": "https://openalex.org/keywords/x", "display_name": "no score"},
+    ],
+    "referenced_works": ["https://openalex.org/W1525783482", "https://openalex.org/W1525783482", "not an id", 7],
+}  # fmt: skip
+
+
+def test_links_keep_exactly_what_openalex_said() -> None:
+    links = parse_links(LINKS)
+    assert links is not None and links.work_id == "W2626778328" and links.title == "Attention Is All You Need"
+    assert links.topics == (
+        {"id": "T10181", "name": "Natural Language Processing Techniques", "score": 0.7822,
+         "subfield": "Artificial Intelligence", "field": "Computer Science"},
+        {"id": "T10028", "name": "Topic Modeling", "score": 0.1945, "subfield": None, "field": None},
+    )  # fmt: skip
+    assert links.keywords == ({"id": "attention-mechanism", "name": "attention mechanism", "score": 0.887},)
+    assert links.referenced_works == ("W1525783482",)  # deduplicated, junk dropped
+    assert parse_links({"display_name": "no id"}) is None
+
+
+def test_work_links_looks_up_by_id_or_doi_and_asks_only_for_link_fields() -> None:
+    client, sent, _ = make_client(httpx2.Response(200, json=LINKS), httpx2.Response(404, json={}))
+    assert client.work_links("doi:10.1000/a?b#c") is not None
+    assert client.work_links("W1") is None  # not in OpenAlex: None, not an error
+    assert sent[0].url.raw_path.startswith(b"/works/doi:10.1000/a%3Fb%23c?")  # a DOI's "?" and "#" can't end the path
+    assert sent[0].url.params["select"] == "id,display_name,topics,keywords,referenced_works"
+    assert sent[1].url.path == "/works/W1"

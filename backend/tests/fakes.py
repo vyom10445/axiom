@@ -77,8 +77,10 @@ def make_research_pdf(
     arxiv_stamp: str | None = None,
     extra_first_page_lines: tuple[str, ...] = (),
     body_pages: int = 1,
+    references: tuple[str, ...] = (),
 ) -> bytes:
-    """A small paper: big title, author line, affiliation, "Abstract", "1 Introduction", body."""
+    """A small paper: big title, author line, affiliation, "Abstract", "1 Introduction", body,
+    and, given `references`, a last page with a "References" heading and those entries."""
     import pymupdf
 
     doc = pymupdf.open()
@@ -112,6 +114,15 @@ def make_research_pdf(
         extra = doc.new_page()
         for i, line in enumerate(_wrap(f"Page {number}. " + LOREM * 8, 90)):
             extra.insert_text((72, 80 + 13 * i), line, fontsize=10)
+    if references:
+        last = doc.new_page()
+        last.insert_text((72, 80), "References", fontsize=11)
+        y = 100.0
+        for entry in references:
+            for line in _wrap(entry, 90):
+                last.insert_text((72, y), line, fontsize=10)
+                y += 13
+            y += 4
     if metadata:
         doc.set_metadata(metadata)
     return doc.tobytes()
@@ -228,8 +239,9 @@ class FakeLLM:
 class FakeSource:
     """A research source (services/discovery.ResearchSource) that never calls the network.
 
-    Set `.records` (what search returns and get looks up), `.total`, or `.error` (a
-    SourceError to raise). `.searches` / `.lookups` record every call.
+    Set `.records` (what search returns and get looks up), `.links` (what work_links
+    returns, by key), `.total`, or `.error` (a SourceError to raise). `.searches` /
+    `.lookups` / `.link_lookups` record every call.
     """
 
     def __init__(self, name: str = "openalex", sorts: frozenset[str] = frozenset({"relevance", "newest", "most_cited"})) -> None:
@@ -241,6 +253,8 @@ class FakeSource:
         self.error: Exception | None = None
         self.searches: list = []
         self.lookups: list[str] = []
+        self.links: dict = {}  # work_links(key) answers: {"doi:10.…": WorkLinks}
+        self.link_lookups: list[str] = []
 
     def search(self, query):
         from app.services.discovery import SearchPage
@@ -258,6 +272,24 @@ class FakeSource:
         if self.error is not None:
             raise self.error
         return next((r for r in self.records if r.source_id == source_id), None)
+
+    def work_links(self, key: str):
+        self.link_lookups.append(key)
+        if self.error is not None:
+            raise self.error
+        return self.links.get(key)
+
+
+def work_links(work_id: str = "W100", *, topics=(), keywords=(), references=(), title: str | None = "A work"):
+    """WorkLinks for FakeSource.links: topics as (id, name, score), keywords as (id, name, score)."""
+    from app.services.openalex import WorkLinks
+
+    return WorkLinks(
+        work_id=work_id, title=title,
+        topics=tuple({"id": i, "name": n, "score": s, "subfield": "Artificial Intelligence", "field": "Computer Science"} for i, n, s in topics),
+        keywords=tuple({"id": i, "name": n, "score": s} for i, n, s in keywords),
+        referenced_works=tuple(references),
+    )  # fmt: skip
 
 
 def discovered(source: str = "openalex", source_id: str = "W100", title: str = "A discovered paper", **fields):

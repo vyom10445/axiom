@@ -23,6 +23,11 @@ Shapes worth knowing:
   * `best_oa_location.pdf_url` is OpenAlex's best guess at a free PDF. It's often
     missing, and sometimes a web page rather than a file: saving checks the bytes.
 
+Research Graph links (Session 4.6): `work_links(key)` looks up one work, by its OpenAlex id
+("W2626778328") or a DOI ("doi:10.48550/arxiv.1706.03762"), and returns only its topics,
+keywords and referenced works (WorkLinks). Topics and keywords are assigned by OpenAlex's
+own classifier, with scores; referenced works are OpenAlex ids from its citation index.
+
 Limits (2026): a usage-based daily budget, free. Without a key, every client on this
 IP address shares $0.10 a day (a search costs $0.001: ~100 searches); a free key
 (OPENALEX_API_KEY, from openalex.org/settings/api) gets its own $1. Looking up one work
@@ -32,7 +37,9 @@ midnight UTC; X-RateLimit-Reset says in how many seconds.
 
 import logging
 import time
+from dataclasses import dataclass
 from typing import Any
+from urllib.parse import quote
 
 import httpx2
 from pydantic import SecretStr
@@ -52,9 +59,21 @@ FIELDS = (
 )
 FILTER_BY_MODE = {"title": "title.search", "author": "raw_author_name.search", "keywords": "title_and_abstract.search"}
 SORT_PARAM = {"newest": "publication_date:desc", "most_cited": "cited_by_count:desc"}
+LINK_FIELDS = "id,display_name,topics,keywords,referenced_works"
 MAX_RESPONSE_BYTES = 8 * 1024 * 1024
 MAX_ABSTRACT_WORDS = 5000
 RETRY_DELAY = 1.0
+
+
+@dataclass(frozen=True)
+class WorkLinks:
+    """What the Research Graph reads from one OpenAlex work (services/paper_openalex.py)."""
+
+    work_id: str  # "W2626778328"
+    title: str | None
+    topics: tuple[dict[str, Any], ...]  # {"id": "T10181", "name", "score", "subfield", "field"}
+    keywords: tuple[dict[str, Any], ...]  # {"id": "attention-mechanism", "name", "score"}
+    referenced_works: tuple[str, ...]  # OpenAlex work ids, as OpenAlex lists them
 
 
 class OpenAlexClient:
@@ -105,6 +124,15 @@ class OpenAlexClient:
             return None
         body = self._get(f"/works/{work_id}", {"select": FIELDS}, missing_ok=True)
         return parse_work(body) if body else None
+
+    def work_links(self, key: str) -> WorkLinks | None:
+        """One work's topics, keywords and references, by "W…" or "doi:…"; None if OpenAlex hasn't it.
+
+        A lookup by id costs nothing from the daily budget (unlike a search).
+        """
+        # A DOI may contain characters with a meaning in a URL ("?", "#", "%"): escape them.
+        body = self._get(f"/works/{quote(key, safe=':/')}", {"select": LINK_FIELDS}, missing_ok=True)
+        return parse_links(body) if body else None
 
     # --- HTTP ---------------------------------------------------------------------------
 
@@ -230,6 +258,41 @@ def parse_work(work: dict[str, Any]) -> DiscoveredPaper | None:
         cited_by_count=cited if isinstance(cited, int) else None,
         kind=_str(work.get("type")),
     )
+
+
+def parse_links(work: dict[str, Any]) -> WorkLinks | None:
+    """A work's graph links, or None without a usable id. Malformed entries are skipped."""
+    work_id = identifiers.normalize_openalex_id(_str(work.get("id")) or "")
+    if work_id is None:
+        return None
+    topics = []
+    for topic in work.get("topics") or []:
+        if not isinstance(topic, dict):
+            continue
+        topic_id = (_str(topic.get("id")) or "").rsplit("/", 1)[-1]
+        name = _str(topic.get("display_name"))
+        score = topic.get("score")
+        if topic_id and name and isinstance(score, int | float):
+            topics.append({
+                "id": topic_id, "name": " ".join(name.split()), "score": round(float(score), 4),
+                "subfield": _str(_dict(topic.get("subfield")).get("display_name")),
+                "field": _str(_dict(topic.get("field")).get("display_name")),
+            })
+    keywords = []
+    for keyword in work.get("keywords") or []:
+        if not isinstance(keyword, dict):
+            continue
+        keyword_id = (_str(keyword.get("id")) or "").rsplit("/", 1)[-1]
+        name = _str(keyword.get("display_name"))
+        score = keyword.get("score")
+        if keyword_id and name and isinstance(score, int | float):
+            keywords.append({"id": keyword_id, "name": " ".join(name.split()), "score": round(float(score), 4)})
+    references = []
+    for reference in work.get("referenced_works") or []:
+        if isinstance(reference, str) and (ref_id := identifiers.normalize_openalex_id(reference)) and ref_id not in references:
+            references.append(ref_id)
+    title = " ".join((_str(work.get("display_name")) or "").split()) or None
+    return WorkLinks(work_id=work_id, title=title, topics=tuple(topics), keywords=tuple(keywords), referenced_works=tuple(references))
 
 
 def abstract_from_index(index: object) -> str | None:

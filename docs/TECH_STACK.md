@@ -322,3 +322,19 @@ New dependencies are added only with a stated reason, recorded here.
 - embedding matching: the patterns cover the five visualizations' concepts precisely. Embeddings stay a deferred option for wording the patterns miss (ARCHITECTURE §8).
 
 The five spec files now import `params.ts` with its extension, so the test config (Node module rules) can type-check them.
+
+## Session 4.6: Research Graph
+
+**No graph database.** The graph is derived on each request from Postgres records (ARCHITECTURE §6.18). Neo4j or Apache AGE would mean another server (or a Postgres extension to install), and a second copy of the data to keep in step. They pay off for path queries over millions of edges, which Axiom doesn't have.
+
+| Package | Version | Kind | Purpose / why |
+|---|---|---|---|
+| `d3-force` | 3.0.1 | runtime | The force-directed layout (`features/graph/layout.ts`). It's run synchronously to rest, then drawn still. Deterministic. Pulls in `d3-quadtree`, `d3-dispatch` and `d3-timer` |
+| `d3-zoom` | 3.0.1 | runtime | Pan and zoom with the wheel, drag and pinch, read as a transform that React applies. Pulls in `d3-drag`, `d3-transition`, `d3-interpolate` and `d3-ease` |
+| `d3-selection` | 3.0.1 | runtime | Attaches d3-zoom to the SVG (`select(svg).call(zoom)`). Already installed by d3-zoom, but pnpm only lets code import direct dependencies |
+| `@types/d3-force`, `@types/d3-zoom`, `@types/d3-selection` | 3.0.10, 3.0.9, 3.0.14 | dev | Types for the three above |
+
+- **Rejected: React Flow (`@xyflow/react`).** It's made for node editors: DOM nodes with connection handles, placed by hand. A knowledge graph needs an automatic layout, which React Flow leaves to another library. d3-force *is* that layout, and React still draws every mark, as in the Visual Lab.
+- **Rejected: Cytoscape.js and sigma.js.** Each has its own renderer (canvas or WebGL) and styling. The design tokens and themes wouldn't apply, and the SVG would no longer be drawn by React. Canvas or WebGL pays off past a few thousand drawn nodes; the graph draws at most 350.
+- **Code splitting:** KaTeX now has its own `katex` chunk (77.7 kB gzip), apart from the D3 modules' `viz` chunk (27.7 kB). The graph page loads D3 without the equation renderer; the Visual Lab loads both.
+- **Backend:** no new dependency. OpenAlex lookups use the existing client (`services/openalex.py`, `httpx2`), and reference matching uses `re` and `unicodedata`.

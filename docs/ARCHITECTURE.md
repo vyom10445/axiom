@@ -1,6 +1,6 @@
 # Axiom — Architecture
 
-> **Status (Session 4.5):** the frontend, backend and database foundation are **built and verified**, and both apps are organized for the ten modules: a layered backend under `/api/v1`, and a routed frontend with the application shell, the dashboard and a page for every module (empty states until each module is built). The browser calls the API through CORS; the API connects to PostgreSQL 16 + pgvector through SQLAlchemy; Alembic manages the schema. The **first domain tables** exist (Session 2.1): `users`, `workspaces`, `papers` and the `workspace_papers` link (§6.4), and the first domain API: workspace CRUD under `/api/v1/workspaces` (§4.4), acting as a **development-only identity** because authentication doesn't exist yet. The **Research Workspace module is the first one built end to end** (Session 2.3): list, create, view, edit and delete in the browser (§5.6), and the dashboard's Workspaces slot shows real data. **PDF upload and private file storage** exist on the backend (Session 2.4): `POST /api/v1/papers/upload` validates and stores a PDF as a new Library paper (optionally linked to a workspace), and `GET /api/v1/papers/{id}/file` serves it back to its owner only (§4.5, §6.6). **Text extraction** (Session 2.5) runs in the background after each upload: PyMuPDF extracts page text and detects title, abstract, authors, DOI and arXiv id, each with a source and confidence, and processing status is tracked per file (`uploaded` → `processing` → `completed` | `failed`), with retry (§4.6, §6.7). The **Research Library interface** (Session 2.6) is the second module built end to end: upload PDFs with byte-level progress, watch each one's processing, browse the catalogue (newest first, filter by workspace) and open a paper's record, its detected metadata with provenance, its extraction state, its PDF and its extracted text (§4.7, §5.7). **Organization and search** (Session 2.7): metadata search, status filter and sort on the paper list, editing a paper's details (edited fields become the user's), adding existing papers to workspaces and removing them, and deleting papers with their extracted text and stored file (§4.8, §5.8). The **Intelligent Reader** (Session 3.1, the first Phase 3 session) opens a Library paper's stored PDF in place: PDF.js renders the pages (with selectable text) in a scrolling desk with page navigation, zoom and the paper's details in a side panel, using the same paper records and file endpoint (§5.9). **Document chunking** (Session 3.2) prepares the extracted text for retrieval: every completed extraction is split into overlapping, section-aware passages of a configurable token size, each stored in `paper_chunks` with its pages and character offsets, and served by `GET /api/v1/papers/{id}/chunks` (§4.9, §6.8). **Embeddings** (Session 3.3): after chunking, a second background task embeds every chunk with a local Sentence Transformers model (BAAI/bge-small-en-v1.5, 384 dimensions, CPU) and stores the vectors in `paper_chunks.embedding vector(384)` (pgvector), with status, retries and no duplicate work (§4.10, §6.9). **Semantic retrieval** (Session 3.4): `POST /api/v1/search` embeds a question with the same model and ranks the user's chunks by cosine similarity in one pgvector query, within one paper, selected papers, a workspace or the whole Library, with top-k, a calibrated relevance cut-off, and a list of the papers that couldn't be searched yet (§4.11, §6.10). **LLM inference** (Session 3.5): a reusable, provider-isolated LLM service (`services/llm.py`) calls Google's Gemini API (free tier, `gemini-3.5-flash-lite` by default) with a system instruction, a prompt and context blocks, with retries, rate-limit and quota handling and typed errors; `GET /api/v1/health/llm` reports its configuration (§4.12, §6.11). **Paper Q&A** (Session 3.6): `POST /api/v1/papers/{id}/questions` answers a question from that paper's own passages (RAG): retrieval within the paper, its abstract and conclusion as anchors, numbered and located passages, a grounding prompt, one LLM request, and citation checks; it says when the paper doesn't contain the answer (§4.13, §6.12). **Citations and evidence attribution** (Session 3.7): each answer is split into claims, each tied to the passages *it* cites, with unsupported statements and numbers or quotations missing from their cited passage flagged (§6.13); the Reader's panel has an **Ask** tab where answers show citation markers that open the cited PDF page, and the cited passages' real text (§5.9). **Structured paper analysis** (Session 3.8, the first piece of **Research Intelligence**): `POST /api/v1/papers/{id}/analysis` extracts ten aspects (problem, contributions, objectives, methodology, models and techniques, datasets, metrics, findings, limitations, future directions) in one structured-output LLM request validated with Pydantic, each item stated / inferred / unsupported with its cited passages, stored in `paper_analyses` with a passage snapshot (§4.14, §6.14); `/intelligence/:paperId` shows it with an evidence ledger and evidence that opens the Reader at the cited page (§5.10). **Multi-paper comparison** (Session 3.9): `POST /api/v1/comparisons` compares 2–5 analyzed papers on eight dimensions (objectives, methodology, models and architectures, datasets, metrics, results, limitations, contributions) from their stored analyses, in one structured LLM request; each similarity, difference or conflict must cite passages of every paper it involves, a paper whose analysis found nothing for a dimension is never compared on it, and failing statements are kept apart; stored in `paper_comparisons` (§4.15, §6.15). `/intelligence` selects papers to compare; `/intelligence/compare/:id` shows each dimension's statements with the papers' passages side by side, and each paper's analysis items in a matrix (§5.11). **Research Discovery** (Session 4.1, the first Phase 4 session): `GET /api/v1/discovery/search` searches **OpenAlex** or **arXiv** by topic, title, author or keywords, with sort, paging (the first 1000 results), a short cache and rate-limit handling, and marks results already in the Library by DOI, arXiv id or OpenAlex id; `POST /api/v1/discovery/papers` saves one to the Library from the server's own copy of the record, with its PDF only when asked (a guarded download, then the upload pipeline) (§4.16, §6.16); `/discovery` is the search page (§5.12). **Research Gap Intelligence** (Session 4.2): `POST /api/v1/gap-analyses` looks for possible gaps across 2–10 analyzed papers, chosen by hand or taken from a workspace: repeated limitations, underexplored directions, methodological weaknesses, conflicting findings and research opportunities. It is built from the stored analyses (no new pipeline), in one structured LLM request. Each gap cites passages, carries an evidence level checked in code (*stated by the papers*, *pattern across papers*, *hypothesis*; only ever lowered), says why it was identified, and is flagged when its wording overclaims or speaks for papers it doesn't cite. Stored in `gap_analyses` (§4.17, §6.17); `/gaps` chooses the corpus and `/gaps/:id` shows the scope, the gaps with their evidence, and each paper's own stated limitations (§5.13). The **Visual Lab** (Sessions 4.3–4.4) is the first module that is entirely client-side. It has a reusable framework for interactive visualizations: parameter specs kept in the URL, controls, reset, playback, KaTeX equations, and SVG charts drawn by React with D3 for scales and contours, in the canvas archetype. On it are five AI/ML visualizations, computed live and unit-tested: gradient descent, a forward pass, self-attention, the Transformer's architecture, and a RAG pipeline (§5.14). **Contextual visualization recommendations** (Session 4.5) connect papers to the Visual Lab. A deterministic concept table, with no model request, finds the methods a paper's stored analysis describes. Its analysis page and the Reader's details tab then suggest the matching visualizations, each saying why: the concept, the analysis sentence it was found in, and what the visualization does and doesn't show of it (§5.15). No conversation memory, passage highlighting on the page, OCR, LLM metadata extraction or multi-paper answers yet. Everything marked *planned* or **Open decision** is not built.
+> **Status (Session 4.6):** the frontend, backend and database foundation are **built and verified**, and both apps are organized for the ten modules: a layered backend under `/api/v1`, and a routed frontend with the application shell, the dashboard and a page for every module (empty states until each module is built). The browser calls the API through CORS; the API connects to PostgreSQL 16 + pgvector through SQLAlchemy; Alembic manages the schema. The **first domain tables** exist (Session 2.1): `users`, `workspaces`, `papers` and the `workspace_papers` link (§6.4), and the first domain API: workspace CRUD under `/api/v1/workspaces` (§4.4), acting as a **development-only identity** because authentication doesn't exist yet. The **Research Workspace module is the first one built end to end** (Session 2.3): list, create, view, edit and delete in the browser (§5.6), and the dashboard's Workspaces slot shows real data. **PDF upload and private file storage** exist on the backend (Session 2.4): `POST /api/v1/papers/upload` validates and stores a PDF as a new Library paper (optionally linked to a workspace), and `GET /api/v1/papers/{id}/file` serves it back to its owner only (§4.5, §6.6). **Text extraction** (Session 2.5) runs in the background after each upload: PyMuPDF extracts page text and detects title, abstract, authors, DOI and arXiv id, each with a source and confidence, and processing status is tracked per file (`uploaded` → `processing` → `completed` | `failed`), with retry (§4.6, §6.7). The **Research Library interface** (Session 2.6) is the second module built end to end: upload PDFs with byte-level progress, watch each one's processing, browse the catalogue (newest first, filter by workspace) and open a paper's record, its detected metadata with provenance, its extraction state, its PDF and its extracted text (§4.7, §5.7). **Organization and search** (Session 2.7): metadata search, status filter and sort on the paper list, editing a paper's details (edited fields become the user's), adding existing papers to workspaces and removing them, and deleting papers with their extracted text and stored file (§4.8, §5.8). The **Intelligent Reader** (Session 3.1, the first Phase 3 session) opens a Library paper's stored PDF in place: PDF.js renders the pages (with selectable text) in a scrolling desk with page navigation, zoom and the paper's details in a side panel, using the same paper records and file endpoint (§5.9). **Document chunking** (Session 3.2) prepares the extracted text for retrieval: every completed extraction is split into overlapping, section-aware passages of a configurable token size, each stored in `paper_chunks` with its pages and character offsets, and served by `GET /api/v1/papers/{id}/chunks` (§4.9, §6.8). **Embeddings** (Session 3.3): after chunking, a second background task embeds every chunk with a local Sentence Transformers model (BAAI/bge-small-en-v1.5, 384 dimensions, CPU) and stores the vectors in `paper_chunks.embedding vector(384)` (pgvector), with status, retries and no duplicate work (§4.10, §6.9). **Semantic retrieval** (Session 3.4): `POST /api/v1/search` embeds a question with the same model and ranks the user's chunks by cosine similarity in one pgvector query, within one paper, selected papers, a workspace or the whole Library, with top-k, a calibrated relevance cut-off, and a list of the papers that couldn't be searched yet (§4.11, §6.10). **LLM inference** (Session 3.5): a reusable, provider-isolated LLM service (`services/llm.py`) calls Google's Gemini API (free tier, `gemini-3.5-flash-lite` by default) with a system instruction, a prompt and context blocks, with retries, rate-limit and quota handling and typed errors; `GET /api/v1/health/llm` reports its configuration (§4.12, §6.11). **Paper Q&A** (Session 3.6): `POST /api/v1/papers/{id}/questions` answers a question from that paper's own passages (RAG): retrieval within the paper, its abstract and conclusion as anchors, numbered and located passages, a grounding prompt, one LLM request, and citation checks; it says when the paper doesn't contain the answer (§4.13, §6.12). **Citations and evidence attribution** (Session 3.7): each answer is split into claims, each tied to the passages *it* cites, with unsupported statements and numbers or quotations missing from their cited passage flagged (§6.13); the Reader's panel has an **Ask** tab where answers show citation markers that open the cited PDF page, and the cited passages' real text (§5.9). **Structured paper analysis** (Session 3.8, the first piece of **Research Intelligence**): `POST /api/v1/papers/{id}/analysis` extracts ten aspects (problem, contributions, objectives, methodology, models and techniques, datasets, metrics, findings, limitations, future directions) in one structured-output LLM request validated with Pydantic, each item stated / inferred / unsupported with its cited passages, stored in `paper_analyses` with a passage snapshot (§4.14, §6.14); `/intelligence/:paperId` shows it with an evidence ledger and evidence that opens the Reader at the cited page (§5.10). **Multi-paper comparison** (Session 3.9): `POST /api/v1/comparisons` compares 2–5 analyzed papers on eight dimensions (objectives, methodology, models and architectures, datasets, metrics, results, limitations, contributions) from their stored analyses, in one structured LLM request; each similarity, difference or conflict must cite passages of every paper it involves, a paper whose analysis found nothing for a dimension is never compared on it, and failing statements are kept apart; stored in `paper_comparisons` (§4.15, §6.15). `/intelligence` selects papers to compare; `/intelligence/compare/:id` shows each dimension's statements with the papers' passages side by side, and each paper's analysis items in a matrix (§5.11). **Research Discovery** (Session 4.1, the first Phase 4 session): `GET /api/v1/discovery/search` searches **OpenAlex** or **arXiv** by topic, title, author or keywords, with sort, paging (the first 1000 results), a short cache and rate-limit handling, and marks results already in the Library by DOI, arXiv id or OpenAlex id; `POST /api/v1/discovery/papers` saves one to the Library from the server's own copy of the record, with its PDF only when asked (a guarded download, then the upload pipeline) (§4.16, §6.16); `/discovery` is the search page (§5.12). **Research Gap Intelligence** (Session 4.2): `POST /api/v1/gap-analyses` looks for possible gaps across 2–10 analyzed papers, chosen by hand or taken from a workspace: repeated limitations, underexplored directions, methodological weaknesses, conflicting findings and research opportunities. It is built from the stored analyses (no new pipeline), in one structured LLM request. Each gap cites passages, carries an evidence level checked in code (*stated by the papers*, *pattern across papers*, *hypothesis*; only ever lowered), says why it was identified, and is flagged when its wording overclaims or speaks for papers it doesn't cite. Stored in `gap_analyses` (§4.17, §6.17); `/gaps` chooses the corpus and `/gaps/:id` shows the scope, the gaps with their evidence, and each paper's own stated limitations (§5.13). The **Visual Lab** (Sessions 4.3–4.4) is the first module that is entirely client-side. It has a reusable framework for interactive visualizations: parameter specs kept in the URL, controls, reset, playback, KaTeX equations, and SVG charts drawn by React with D3 for scales and contours, in the canvas archetype. On it are five AI/ML visualizations, computed live and unit-tested: gradient descent, a forward pass, self-attention, the Transformer's architecture, and a RAG pipeline (§5.14). **Contextual visualization recommendations** (Session 4.5) connect papers to the Visual Lab. A deterministic concept table, with no model request, finds the methods a paper's stored analysis describes. Its analysis page and the Reader's details tab then suggest the matching visualizations, each saying why: the concept, the analysis sentence it was found in, and what the visualization does and doesn't show of it (§5.15). The **Research Graph** (Session 4.6) connects papers to their authors, the models, techniques, datasets and metrics their analyses name, OpenAlex's topics and keywords, and the papers they cite. It is derived on each request from records Postgres already keeps, with no graph database. Every edge carries its evidence: an analysis item, a reference-list entry, or an OpenAlex record (topics, keywords and cited works come from one free OpenAlex lookup per paper, stored in `paper_openalex_records`). `/graph` draws it with a force layout, with zoom, pan, filters, focus on a node's neighbourhood and an inspector (§4.18, §5.16, §6.18). No conversation memory, passage highlighting on the page, OCR, LLM metadata extraction or multi-paper answers yet. Everything marked *planned* or **Open decision** is not built.
 
 ---
 
@@ -52,6 +52,7 @@ axiom/
 │       │   ├── workspaces/         #   api.ts, WorkspacesPage, WorkspaceDetailPage, composer, ledger, edit form, delete dialog (§5.6)
 │       │   ├── library/            #   api.ts, LibraryPage, PaperDetailPage, upload intake + queue, catalogue, extraction panel, text view, polling (§5.7)
 │       │   ├── reader/             #   api.ts, pdf.ts (pdf.js setup), usePdfDocument, PdfViewport, PdfPage, zoom, toolbar, panel, ReaderPage, ReaderIndexPage (§5.9)
+│       │   ├── graph/              #   api.ts + types.ts, graph-model (what's drawn), layout (d3-force), GraphCanvas (d3-zoom), GraphPanel, GraphPage (§5.16)
 │       │   └── visual-lab/         #   registry, params (URL state), VizProvider, usePlayback, ParamControls, VizLayout, viz/<id>/{spec,math,math.test,Component} (§5.14)
 │       ├── components/             # Shared presentational UI (PageHeader, EmptyState, ErrorNotice, ui/ primitives; viz/: Equation, axes, LineChart, Heatmap, BarList, controls, data colors)
 │       ├── hooks/                  # Shared React hooks (useApiQuery, useDocumentTitle, useTheme, useElementSize)
@@ -80,7 +81,8 @@ axiom/
 │   │   ├── api/routes/search.py    # POST /api/v1/search: semantic retrieval (§4.11)
 │   │   ├── api/routes/discovery.py # GET /discovery/search, POST /discovery/papers: external sources (§4.16)
 │   │   ├── api/routes/gap_analysis.py  # /gap-analyses: find, read, list, delete (§4.17)
-│   │   ├── schemas/{common,health,workspaces,papers,search,paper_qa,paper_analysis,paper_comparison,discovery,gap_analysis}.py  # Pydantic request/response models (the API contract)
+│   │   ├── api/routes/research_graph.py  # GET /graph, POST /papers/{id}/openalex (§4.18)
+│   │   ├── schemas/{common,health,workspaces,papers,search,paper_qa,paper_analysis,paper_comparison,discovery,gap_analysis,research_graph}.py  # Pydantic request/response models (the API contract)
 │   │   ├── services/health.py      # Logic (database status); knows nothing about HTTP
 │   │   ├── services/{users,workspaces,papers}.py  # Domain logic + queries, scoped by owner
 │   │   ├── services/pdf_extraction.py  # Pure PyMuPDF parsing: page text + detected metadata (§6.7)
@@ -95,6 +97,8 @@ axiom/
 │   │   ├── services/paper_analysis.py  # Structured analysis: per-aspect retrieval → one JSON-schema LLM call → Pydantic → evidence (§6.14)
 │   │   ├── services/paper_comparison.py  # Comparison of stored analyses: one JSON-schema LLM call → statements checked per paper (§6.15); its building blocks are shared
 │   │   ├── services/research_gaps.py     # Gap synthesis from stored analyses: one JSON-schema LLM call → gaps with checked evidence levels (§6.17)
+│   │   ├── services/research_graph.py    # The Research Graph, derived from stored records: nodes, edges, evidence; reference-list matching (§6.18)
+│   │   ├── services/paper_openalex.py    # Link a paper to its OpenAlex work by identifier: topics, keywords, references (§6.18)
 │   │   ├── services/discovery.py   # Research discovery: sources interface, cache + single flight, Library matches, saving (§6.16)
 │   │   ├── services/{openalex,arxiv}.py  # The two sources' clients: query building, parsing, limits (§6.16)
 │   │   ├── services/pdf_download.py  # The guarded download of a source's PDF link (SSRF checks, size, signature; §6.16)
@@ -103,7 +107,7 @@ axiom/
 │   │   ├── storage/local.py        # LocalFileStorage: private files under STORAGE_DIR (§6.6)
 │   │   ├── models/__init__.py      # Imports every model so Base.metadata (and Alembic) sees it
 │   │   ├── models/mixins.py        # UUIDv7 primary key, created_at/updated_at
-│   │   ├── models/{user,workspace,paper,paper_file,paper_page,paper_chunk,paper_analysis,paper_comparison,gap_analysis}.py  # Domain tables (§6.4)
+│   │   ├── models/{user,workspace,paper,paper_file,paper_page,paper_chunk,paper_analysis,paper_comparison,gap_analysis,paper_openalex_record}.py  # Domain tables (§6.4)
 │   │   └── commands/{rechunk,embed,llm}.py  # Maintenance: `uv run python -m app.commands.<name>` (§6.8, §6.9, §6.11)
 │   ├── migrations/                 # Alembic: env.py + versions/ (one file per schema change)
 │   ├── storage/                    # STORAGE_DIR: uploaded PDFs (git-ignored, never served directly)
@@ -469,6 +473,24 @@ There is deliberately **no public "send a prompt" endpoint**: without authentica
   - `passages`: per letter, the supplied passages plus those the stated items cite (`supplied` says which the model read).
 - `checked` lists the checks run (8, §6.17). `stale`: `finder_changed` / `paper_removed` / `analysis_changed` / `workspace_changed`, or null.
 - One request, ≈ 10–20 s measured over 4 papers (20.7k tokens in, 1.1–1.6k out).
+
+### 4.18 Research Graph (Session 4.6)
+
+| Method & path | Success | Errors |
+|---|---|---|
+| `GET /api/v1/graph?workspace_id=` | 200 `{nodes, edges, papers_in_scope, truncated, max_papers (500), workspace: {id, name} \| null}`, derived from stored records (no network, no model) | 404 (someone else's workspace) |
+| `POST /api/v1/papers/{id}/openalex` | 200 `{paper_id, status: found \| not_found, work_id, matched_by, title, topics, keywords, references, fetched_at}`: one free OpenAlex lookup, stored (replacing the paper's earlier record) | 404, 409 (no DOI, arXiv id or OpenAlex id), 429 + `Retry-After` / 503 / 504 / 502 (OpenAlex; an earlier record stays) |
+
+- **Node:** `{id, kind, label, paper_id, names (every spelling), papers (how many papers it links to), paper?, topic?}`.
+  - `kind`: paper / author / method / dataset / metric / topic / concept.
+  - `paper`: `{year, venue, authors, analyzed, has_text, reference_list, openalex: {status: found | not_found | not_linked | no_identifier, work_id, matched_by, title, references, fetched_at}}`.
+- **Edge:** `{id, kind, source, target, evidence: [...]}`.
+  - `kind`: wrote (author → paper), uses / compares / dataset / metric / topic / concept (paper → node), cites (citing → cited).
+  - Each evidence entry has a `source`:
+    - `metadata`: `name`, `position`, `origin`;
+    - `analysis`: `aspect`, `aspect_title`, `label`, `text`, `status`, `pages`, `baseline`;
+    - `openalex`: `score` and `primary`, or the cited `work_id`;
+    - `pdf`: `matched` (arxiv_id / doi / title), `match`, `excerpt`, `pages`.
 
 ## 5. Frontend architecture
 
@@ -893,6 +915,42 @@ components/VisualizationRecommendations.tsx
 **Verified:**
 - 13 unit tests, on items of a real stored analysis ("Attention Is All You Need": self-attention and the Transformer *shows*, the forward pass from "point-wise, fully connected layers", no gradient descent or RAG) and on constructed cases: a RAG paper, a CNN paper (no match), a baseline-only BERT, Adam, word boundaries, stated vs inferred, link parameters and inline names.
 - CDP: 20 checks against the real analysis, plus replayed 404 and no-match responses. Both themes, 390 px, and the reader-to-analysis link landing on the reasons. The Visual Lab's 31 checks still pass after the registry change.
+
+### 5.16 Research Graph (Session 4.6)
+
+`/graph?workspace=&node=&focus=` (`features/graph/`, the canvas archetype). The scope, the selected node and the focus are in the URL; the filters are local.
+
+```
+GraphPage      fetches GET /graph (+ the workspaces for the scope menu); empty / error states
+ └─ Workbench  view state → visibleGraph() → layoutGraph() → GraphCanvas + GraphPanel
+graph-model.ts what's drawn (pure, tested): kind filters, "only what links two or more papers",
+               focus = the node + its neighbours + the papers linked to those, a cap of 350 nodes
+               (papers first, then the most connected); counts of what each rule hides
+layout.ts      d3-force (pure, tested): springs for edges, charges, collision, a pull to the centre;
+               run to rest synchronously and drawn still. Deterministic; a changed view starts
+               from the last positions (new nodes beside a placed neighbour)
+GraphCanvas    React draws the SVG in screen coordinates; d3-zoom (+ d3-selection to attach it)
+               reports wheel / drag / pinch as a transform. Nodes keep their size when zooming.
+               Labels: papers always; others when selected, hovered, linked to the selection, or zoomed in
+GraphPanel     find a node (search over names), then the node: facts, links to the Reader, the
+               Library record and the analysis, and each link grouped by relation, with its evidence;
+               otherwise an overview: what the graph is built from, coverage, the OpenAlex lookup
+useOpenAlexLinking  POST /papers/{id}/openalex one paper at a time (progress; stops on a repeatable failure)
+```
+
+- **Why D3, not React Flow.** React Flow is built for node editors: DOM nodes with handles, which users place by hand. A knowledge graph needs an automatic layout, and that is what d3-force is. It also matches the Visual Lab's rule: React draws, and D3 does the maths (§5.14).
+- **Large graphs.** Shared topics, methods and authors are nodes, so papers on one topic are n edges, not n² (§6.18). Nodes linked to one paper are hidden by default above 150 nodes, and the drawing stops at 350 nodes. Each hidden group is counted in the toolbar, and focusing a node brings its own links back.
+- **Marks:**
+  - Papers are blue squares (`data-1`), models and techniques orange dots (`data-2`), datasets green diamonds (`data-3`).
+  - Topics, concepts, metrics and authors are neutral outlines and dots.
+  - Shape always tells the kind; the legend and filters show the shapes.
+  - Citations are blue arrows; models named only as baselines have dashed lines.
+- **Accessibility:** the SVG is one labelled image. Every node can be reached from the panel's search, which selects it. Zoom has buttons, and every link and its evidence is in the panel as text.
+- **Verified (CDP):** 42 checks against the four real papers, then 39 on the linked graph (the three look-up checks need unlinked papers).
+  - Labels, citation arrows, filters and "shared only", search, selection through the URL, and evidence quotes.
+  - Links to the Reader, Library and analysis; clicking a node; drag-to-pan keeping the selection; zoom buttons and wheel; fit; focus.
+  - The OpenAlex lookup through the UI (4 found), topic evidence and its OpenAlex link.
+  - Light theme, 390 px, and replayed empty and error responses.
 
 ## 6. Database
 
@@ -1705,6 +1763,75 @@ A research **opportunity is always a hypothesis**, whatever the model says. Each
 - corpora larger than 10 papers (map-reduce over groups);
 - checking a gap against the wider literature automatically (a Discovery search per gap: quota).
 
+### 6.18 Research Graph (Session 4.6)
+
+**The graph is derived, not stored.** `services/research_graph.get_graph` loads the scope's papers (the Library or a workspace, at most `GRAPH_MAX_PAPERS` = 500, newest first) with these records:
+- the analyses' sections and their passages' pages, without the passage texts, in one query;
+- the PDF files' status;
+- the chunks under a reference-list heading (`References`, `Bibliography`, …), by chunking's section detection;
+- the `paper_openalex_records`.
+
+`build_graph` (pure, tested without a database) turns them into nodes and edges. There is no graph database.
+- A few hundred papers are a few thousand rows that Postgres already indexes by owner and paper. Building the graph takes milliseconds.
+- Storing the graph would duplicate those records, and it could drift when an analysis is redone or a paper deleted.
+- A graph store (Neo4j, Apache AGE) would pay off for path queries over millions of edges, and they're not needed yet (§8).
+
+```
+node (id)              from                                   edge (kind)       evidence
+paper:<uuid>           papers                                 —
+author:<name key>      papers.authors                         wrote             metadata (name, position, origin)
+method:<label key>     analysis labels: contributions,        uses / compares   analysis item (aspect, text, status, pages)
+                       methodology, models and techniques
+dataset:<label key>    analysis labels: datasets (and a       dataset           analysis item
+                       contribution that is also a dataset)
+metric:<label key>     analysis labels: evaluation metrics    metric            analysis item
+topic:<T id>           OpenAlex topics: the primary one,      topic             openalex (score, primary)
+                       others at score ≥ 0.5
+concept:<keyword id>   OpenAlex keywords                      concept           openalex (score)
+paper:<uuid>           OpenAlex referenced works ∩ the        cites             openalex (work_id)
+                       graph's works; or the citing PDF's                       pdf (matched, excerpt, pages)
+                       reference list naming its arXiv id,
+                       DOI or whole title
+```
+
+**Rules:**
+- **Matching:**
+  - Labels match exactly, up to case, dashes, spacing and edge punctuation (`entity_key`). "BooksCorpus" and "BookCorpus dataset" stay two nodes: nothing is merged by similarity.
+  - Authors match by name, up to accents, case and dots (`author_key`). Initials aren't expanded, and two people with one name are one node (the inspector says so).
+- **Baselines:** an item that only names a model as a point of comparison ("compared against", "baseline", "outperforms") makes a dashed `compares` edge. If any item says the paper uses it, the edge is `uses`.
+- **Unsupported analysis items** never make edges, as everywhere else.
+- **Citations from PDFs** match ids first: the arXiv id (with any version) or the DOI, bounded so 1706.037621 isn't 1706.03762.
+  - A title must have at least 4 words, match whole, and be bounded by punctuation. So "Attention is all you need" doesn't match "Attention is all you need in speech separation", and "Layer Normalization" only matches by its arXiv id.
+  - Folding drops hyphens inside words, so a title split at a line end ("self- attention") still matches.
+  - A paper doesn't cite itself or another copy of itself (same work id, arXiv id or DOI).
+- **No edge between two papers without a citation.** Papers that share a topic meet at the topic's node, so n papers on one topic are n edges, not n².
+
+**OpenAlex records** (`services/paper_openalex.link_paper`, table `paper_openalex_records`, one per paper):
+- One lookup by identifier: the paper's OpenAlex id, then its DOI, then arXiv's DOI `10.48550/arxiv.<id>`. It's free (cost 0 measured), and never a title search, which could pick a different work.
+- The record keeps OpenAlex's matched work id and title, its topics (with subfield, field and score), keywords (with score) and referenced work ids.
+- A paper with no identifier gets a 409. One that no identifier finds is stored as `not_found`, so it isn't looked up on every visit.
+- Nothing is copied into `papers`: topics and keywords are OpenAlex's classifier's, shown as such.
+- Migration `dae9599ded38`: a table with CHECKs on `status` and on "`work_id` is set exactly when found".
+
+**Measured on the real Library:**
+- Four arXiv papers ("Attention Is All You Need", BERT, Layer Normalization, Bahdanau et al.): 85 nodes and 88 edges once linked.
+- Citations from the PDFs alone: Attention → Layer Normalization and Attention → Bahdanau (arXiv ids, pp. 10–11), and BERT → Attention (its title, pp. 11–12). OpenAlex confirmed the first two.
+- The 4 lookups all matched by arXiv DOI.
+- Attention and Bahdanau share OpenAlex's primary topic "Natural Language Processing Techniques" (0.78 and 0.95) and its keyword "encoder-decoder architecture".
+
+**Tests:** 19 builder tests (pure), 2 OpenAlex parsing and request tests, and 5 API tests through the full upload → extraction → chunking → reference matching path, each as its own user.
+
+**Deferred:**
+- OpenAlex's author ids, for exact author identity;
+- cited works outside the Library as nodes ("cites 37 works, 2 here");
+- similarity links from embeddings (a threshold needs calibration on real corpora, and "looks alike" isn't a relation a paper states);
+- "extends" and "contradicts" links (need entailment);
+- paths between two nodes;
+- label collision avoidance;
+- server-side pruning for libraries far over 500 papers;
+- a "See in the graph" link from the Library record and the Reader;
+- refreshing a stale OpenAlex record after a paper's identifiers change.
+
 ## 7. Security baseline (applies from the first line of code)
 
 - Secrets are never committed; they live in `.env` files (git-ignored), with a committed `.env.example`.
@@ -1740,7 +1867,7 @@ These are intentionally **not** decided yet. Each will be decided, with its trad
 | Tests share the development user with manual runs: a non-empty dev database makes list tests fail. A separate test database (or a per-test user) would isolate them | Before CI |
 | Production file storage (object storage such as S3/MinIO vs. a mounted volume); orphaned-file sweep | Deployment / Library. *Development storage is decided: local disk, §6.6* |
 | Reader: clickable links and citations inside PDFs (pdf.js `AnnotationLayer` + a link service), find in the document, thumbnails / outline, password-protected PDFs | Reader, later sessions. *PDF parsing (PyMuPDF, §6.7) and rendering (PDF.js core API, §5.9) are decided* |
-| Graph storage and query approach (Postgres tables vs. a graph extension) | Research Graph |
+| Graph store (Apache AGE, Neo4j) for path queries over very large graphs; graph features above: author identity from OpenAlex, external cited works, embedding similarity, extends / contradicts, path finding | When libraries pass ~500 papers or path queries are built. *Decided (Session 4.6): the graph is derived on read from Postgres records, §6.18* |
 | Recommendation quality: meaning-based concept matching (embed the analysis items, local, no quota) for wording the patterns miss; suggestions from the abstract before a paper is analyzed; per-paper presets (open a visualization configured from the paper, e.g. its width and heads); a "from this paper" link back from the Visual Lab | When the concept table misses real papers |
 | Visual Lab beyond the explorations: charts from extracted results (needs structured numbers from papers, which analysis doesn't produce yet), concept and architecture diagrams, trends over time (needs dates and topics across a corpus), figure export (SVG/PNG), and real model internals (attention from a real model would need a model in the browser or an API) | Later Visual Lab sessions |
 | Sandboxed code-execution environment (affected by Docker being unavailable) | Experiment Lab |

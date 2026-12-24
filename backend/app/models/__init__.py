@@ -13,6 +13,7 @@ like relationship("Paper").
                  └─1:1─▶ paper_analyses (the structured analysis, with its passage snapshot)
                  └─M:N─▶ paper_comparisons (via paper_comparison_papers: 2–5 papers compared)
                  └─M:N─▶ gap_analyses (via gap_analysis_papers: research gaps across 2–10 papers)
+                 └─1:1─▶ paper_openalex_records (OpenAlex's topics, keywords and references; Research Graph)
 """
 
 from app.models.gap_analysis import GapAnalysis, gap_analysis_papers
@@ -21,6 +22,7 @@ from app.models.paper_analysis import PaperAnalysis
 from app.models.paper_chunk import PaperChunk
 from app.models.paper_comparison import PaperComparison, paper_comparison_papers
 from app.models.paper_file import PaperFile
+from app.models.paper_openalex_record import PaperOpenAlexRecord
 from app.models.paper_page import PaperPage
 from app.models.user import User
 from app.models.workspace import Workspace, workspace_papers
@@ -32,6 +34,7 @@ __all__ = [
     "PaperChunk",
     "PaperComparison",
     "PaperFile",
+    "PaperOpenAlexRecord",
     "PaperPage",
     "User",
     "Workspace",
