@@ -64,3 +64,42 @@ export async function countWorkspacePapers(id: string, signal: AbortSignal): Pro
 export function deleteWorkspace(id: string): Promise<void> {
   return apiRequest<void>(`/workspaces/${encodeURIComponent(id)}`, { method: 'DELETE' })
 }
+
+// --- the research workflow, started from a workspace (AI Research Agents, §4.21) ------------
+// Only the slices this page needs; the full types are in features/agents/api.ts.
+
+export const WORKFLOW_MIN_PAPERS = 2
+export const WORKFLOW_MAX_PAPERS = 5
+
+export type WorkspacePaper = {
+  id: string
+  title: string
+  publication_year: number | null
+  file: { embedding_status: string | null } | null
+}
+
+export type WorkspaceWorkflow = {
+  id: string
+  status: 'queued' | 'running' | 'completed' | 'failed'
+  interrupted: boolean
+  papers: { letter: string; paper_id: string; title: string }[]
+  created_at: string
+}
+
+export type ReadyInputs = { papers: WorkspacePaper[]; analyzed: Set<string>; workflows: WorkspaceWorkflow[] }
+
+/** The workspace's papers, which have a current analysis, and its earlier workflows. */
+export async function getSynthesisInputs(workspaceId: string, signal: AbortSignal): Promise<ReadyInputs> {
+  const id = encodeURIComponent(workspaceId)
+  const [papers, analyses, workflows] = await Promise.all([
+    apiRequest<{ items: WorkspacePaper[] }>(`/papers?workspace_id=${id}&limit=100&sort=title`, { signal }),
+    apiRequest<{ items: { paper_id: string; stale: string | null }[] }>('/analyses', { signal }),
+    apiRequest<{ items: WorkspaceWorkflow[] }>(`/research-workflows?workspace_id=${id}`, { signal }),
+  ])
+  return { papers: papers.items, analyzed: new Set(analyses.items.filter((a) => !a.stale).map((a) => a.paper_id)), workflows: workflows.items }
+}
+
+/** Queue a workflow over these papers (lettered A, B, … in this order). It runs on the server. */
+export function startWorkflow(workspaceId: string, paperIds: string[]): Promise<{ id: string }> {
+  return apiRequest<{ id: string }>('/research-workflows', { method: 'POST', body: { workspace_id: workspaceId, paper_ids: paperIds } })
+}

@@ -14,6 +14,7 @@ import { countWorkspacePapers, getWorkspace, type Workspace } from './api'
 import { DeleteWorkspaceDialog } from './DeleteWorkspaceDialog'
 import { exactDateTime, longDate, timeAgo } from '@/lib/format'
 import { WorkspaceEditForm } from './WorkspaceEditForm'
+import { WorkspaceSynthesis } from './WorkspaceSynthesis'
 
 const module = getModule('workspace')
 const library = getModule('library')
@@ -144,6 +145,7 @@ function WorkspaceDetail({ workspace, onChange }: { workspace: Workspace; onChan
       )}
 
       <WorkspaceSources workspaceId={workspace.id} />
+      <WorkspaceSynthesis workspaceId={workspace.id} />
     </>
   )
 }
@@ -172,7 +174,7 @@ function WorkspaceSources({ workspaceId }: { workspaceId: string }) {
           tone={STAGE_STYLES.collect.text}
           preview="list"
           title="No sources yet"
-          description="Papers come from your Research Library. Upload them there with this workspace chosen, and they're linked here. Notes, experiments and agent runs will gather here as those modules are built."
+          description="Papers come from your Research Library. Upload them there with this workspace chosen, and they're linked here. Then you can start a research synthesis over them here."
           actions={
             <Button asChild variant="secondary" size="sm">
               <Link to={libraryLink}>Add papers in the Library</Link>

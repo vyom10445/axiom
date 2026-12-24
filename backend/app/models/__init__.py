@@ -17,6 +17,7 @@ like relationship("Paper").
     users ─1:N─▶ experiments ─1:N─▶ experiment_runs ─1:N─▶ experiment_metrics (Experiment Lab records;
                    └─ optional links to a workspace and a paper, SET NULL)
     execution_workers (running worker processes and their heartbeats; Session 4.8)
+    research_workflows (a workspace's papers → analyses, comparison, gaps, synthesis; step states; Session 4.9)
 """
 
 from app.models.experiment import ExecutionWorker, Experiment, ExperimentMetric, ExperimentRun
@@ -28,6 +29,7 @@ from app.models.paper_comparison import PaperComparison, paper_comparison_papers
 from app.models.paper_file import PaperFile
 from app.models.paper_openalex_record import PaperOpenAlexRecord
 from app.models.paper_page import PaperPage
+from app.models.research_workflow import ResearchWorkflow
 from app.models.user import User
 from app.models.workspace import Workspace, workspace_papers
 
@@ -44,6 +46,7 @@ __all__ = [
     "PaperFile",
     "PaperOpenAlexRecord",
     "PaperPage",
+    "ResearchWorkflow",
     "User",
     "Workspace",
     "gap_analysis_papers",

@@ -218,6 +218,9 @@ class FakeLLM:
 
     def __init__(self, reply: str = "A fake answer.", *, model: str = "fake-llm", configured: bool = True, error=None, truncated: bool = False) -> None:
         self.reply = reply
+        # Replies for successive calls (a multi-step workflow), used before `reply`. An
+        # Exception in the list is raised for that call instead.
+        self.replies: list = []
         self.truncated = truncated  # simulate an answer cut off at the output limit
         self.model = model
         self.configured = configured
@@ -230,9 +233,12 @@ class FakeLLM:
         self.calls.append({"prompt": prompt, "system": system, "context": list(context), "response_schema": response_schema})
         if self.error is not None:
             raise self.error
+        reply = self.replies.pop(0) if self.replies else self.reply
+        if isinstance(reply, Exception):
+            raise reply
         return LLMResponse(
-            text=self.reply, model=self.model, finish_reason="MAX_TOKENS" if self.truncated else "STOP", truncated=self.truncated,
-            input_tokens=len(prompt.split()), output_tokens=len(self.reply.split()), latency_ms=1,
+            text=reply, model=self.model, finish_reason="MAX_TOKENS" if self.truncated else "STOP", truncated=self.truncated,
+            input_tokens=len(prompt.split()), output_tokens=len(reply.split()), latency_ms=1,
         )  # fmt: skip
 
 

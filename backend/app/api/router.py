@@ -20,6 +20,7 @@ from app.api.routes import (
     paper_comparison,
     papers,
     research_graph,
+    research_workflows,
     search,
     workspaces,
 )
@@ -40,3 +41,4 @@ api_router.include_router(research_graph.router)
 api_router.include_router(research_graph.paper_router)
 api_router.include_router(experiments.router)
 api_router.include_router(execution.router)
+api_router.include_router(research_workflows.router)

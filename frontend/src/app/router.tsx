@@ -9,6 +9,10 @@ import { MODULES } from './modules'
 // Modules that have been built get their own pages instead of the shared
 // placeholder. Each entry is the module's child route table (lazily loaded).
 const BUILT_MODULES: Record<string, RouteObject[]> = {
+  agents: [
+    { index: true, lazy: async () => ({ Component: (await import('@/features/agents/WorkflowsPage')).WorkflowsPage }) },
+    { path: ':workflowId', lazy: async () => ({ Component: (await import('@/features/agents/WorkflowsPage')).WorkflowsPage }) },
+  ],
   discovery: [{ index: true, lazy: async () => ({ Component: (await import('@/features/discovery/DiscoveryPage')).DiscoveryPage }) }],
   library: [
     { index: true, lazy: async () => ({ Component: (await import('@/features/library/LibraryPage')).LibraryPage }) },

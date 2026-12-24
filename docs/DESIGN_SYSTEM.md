@@ -464,3 +464,15 @@ Sentence case. Plain verbs that say what happens ("Upload a paper", not "Submit"
 - **How it ended:** a bordered box with the failure's short name (a `destructive` triangle when failed) and its detail sentence, and a line saying that nothing it reported was saved. The environment is a definition list like the run's times; the log is a `details` with a mono `pre` on the `field` surface.
 - **Results of an executed run** are read-only: a table of final values (mono names, `tabular-nums`) and a `LineChart` per curve, in `SERIES[0]`.
 - **Copy:** "Run a template", "Queue the run", "Cancel the run", "Run again with changes". Toasts: "Run 1 queued" (with whether a worker will pick it up), "Run 1 cancelled", "Stopping Run 1", "Not queued".
+
+### AI Research Agents: the research workflow (Session 4.9)
+
+- **The console:** the ledger lists workflows (workspace name, status mark, step n of m while running); the main pane has the status, the title (`type-heading`), **Resume** (primary, only when failed or interrupted) and **Delete**.
+- **Status marks:** as the Experiment Lab's (icon and word in a `Badge`): waiting to start (neutral, hourglass), running (primary), complete (success), stopped (danger), interrupted (warning).
+- **Steps are a real sequence**, so they are an ordered list joined by a vertical line, in the `orchestrate` hue once done: pending is a dashed circle, running a spinner (static under reduced motion), done a check, reused a `History` icon with the word "Reused", failed a `destructive` cross with the error on a `role=alert` line. An analyze step names its paper by letter (`PaperMark`); the full title is in the papers list beside.
+- **The synthesis is a claim ledger, not a paragraph:** each sentence on its own line, then its statement ids as small mono buttons on an `orchestrate` 12% tint (`aria-pressed`; the chosen one in `primary`). A basis other than "stated" is a word in brackets after the sentence. Check flags are a `warning` line with `AlertTriangle`. Sentences that failed a check are in a `details` ("set aside"), struck through, with the reason.
+- **Evidence:** a raised `card` aside, sticky beside the synthesis from 1280 px (it scrolls on its own), below it on narrower screens and scrolled into view when a statement is chosen. It holds the statement (its kind and source in `type-meta`), how it is known in words, then each paper's passages as `blockquote`s with an `orchestrate` left rule and "Open p. N in the Reader".
+- **Honest gaps:** a paper no verified statement is about gets a `warning` line in the papers list, and "Recurring limitations" says when none recurred. Neither is hidden.
+- **Starting it** (the workspace page): a raised fieldset of checkboxes, papers oldest first, each with its letter and whether its analysis is reused; the quota in a `role=status` line beside **Start the synthesis**.
+- **Copy:** "Start the synthesis", "Resume", "Delete workflow". Toasts: "Workflow started", "Workflow resumed", "Workflow deleted".
+

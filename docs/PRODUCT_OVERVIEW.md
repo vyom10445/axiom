@@ -120,6 +120,10 @@ History is kept: a finished run's configuration and outcome stay as recorded, an
 - Human-in-the-loop by design: visible plans, step-by-step progress, approval points, and the ability to stop them.
 - Every agent output is cited and saved to the Workspace.
 
+*Built (Session 4.9):* one coordinated **research workflow**, started from a workspace over 2 to 5 of its papers. It analyzes each paper (reusing current analyses), compares their findings and methods, finds recurring limitations and gaps, and writes a synthesis (overview, methods, findings, limitations, open questions). Each step is an existing Axiom capability, and its progress is shown as it runs. A failed step says why, and the run resumes there without repeating finished steps. Every sentence of the synthesis cites the checked statements it rests on, and those cite the papers' passages, which open in the Reader. Sentences that cite nothing valid, or name a paper their evidence doesn't cover, are set aside, never shown as findings.
+
+*Deferred:* other workflows (a literature survey from Discovery, a paper reproduction, an experiment sweep from the Experiment Lab), approval points in the middle of a run, stopping a running workflow, and saving a synthesis into the Workspace as a note.
+
 ### 10. Research Workspace
 *The home where everything comes together.*
 - Projects that group sources, notes, graphs, gaps, experiments, and agent runs.
