@@ -338,3 +338,9 @@ The five spec files now import `params.ts` with its extension, so the test confi
 - **Rejected: Cytoscape.js and sigma.js.** Each has its own renderer (canvas or WebGL) and styling. The design tokens and themes wouldn't apply, and the SVG would no longer be drawn by React. Canvas or WebGL pays off past a few thousand drawn nodes; the graph draws at most 350.
 - **Code splitting:** KaTeX now has its own `katex` chunk (77.7 kB gzip), apart from the D3 modules' `viz` chunk (27.7 kB). The graph page loads D3 without the equation renderer; the Visual Lab loads both.
 - **Backend:** no new dependency. OpenAlex lookups use the existing client (`services/openalex.py`, `httpx2`), and reference matching uses `re` and `unicodedata`.
+
+## Session 4.7: Experiment Lab
+
+**No new dependency.** Experiment records are three PostgreSQL tables (SQLAlchemy, Alembic), and their charts reuse the Visual Lab's `LineChart` and `BarList` (`d3-scale`).
+- **Rejected: an experiment tracker (MLflow, Weights & Biases, Aim).** They track runs that code logs to them, and come with their own server, storage and UI. Axiom's records are typed in by the user, live beside the papers they relate to, and follow the same ownership as everything else. An importer for these tools' exports is deferred.
+- **PostgreSQL 16 features used:** `UNIQUE … NULLS NOT DISTINCT` (since 15) for "one final value per metric", and `jsonb` lists for ordered, typed parameters.

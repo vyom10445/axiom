@@ -24,6 +24,11 @@ class ConflictError(ServiceError):
     """The request clashes with existing data (e.g. a duplicate name)."""
 
 
+class InvalidRequestError(ServiceError):
+    """The request is well-formed but contradicts stored data, so the schema couldn't catch
+    it (e.g. a completion time before the run's stored start time)."""
+
+
 class InvalidFileError(ServiceError):
     """An uploaded file can't be accepted as it is (e.g. it is empty)."""
 

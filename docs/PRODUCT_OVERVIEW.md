@@ -103,6 +103,15 @@ Papers link to them (Session 4.5): a paper's analysis and its Reader panel sugge
 - Track parameters, runs, and results; compare runs.
 - Reproduce results from papers and link experiments back to their sources and gaps.
 
+*Built so far (Session 4.7):* experiment records:
+- the design: a hypothesis, the model or method, the dataset, the metrics it's judged by (and which direction is better), and the paper or workspace it belongs to;
+- runs, each with its configuration (typed values, typed in or pasted from a config file or command line), the status and times you report, results (a final value per metric and curves pasted from a log), and notes;
+- the comparison of runs: the parameters that differ, each metric's final values with the best recorded, and curves side by side.
+
+History is kept: a finished run's configuration and outcome stay as recorded, and trying something else means copying it into a new run, which remembers where it came from. Axiom doesn't run code yet, so nothing claims a run was executed, and no result is filled in.
+
+*Deferred:* sandboxed code and notebook runs, importing results from tracking tools, repeated runs with mean and spread, links to research gaps, and reproducing a paper's reported numbers.
+
 ### 9. AI Research Agents
 *Delegate multi-step research work.*
 - Agents that carry out multi-step tasks across modules, for example: a literature survey, a paper reproduction, a gap analysis, or an experiment sweep.

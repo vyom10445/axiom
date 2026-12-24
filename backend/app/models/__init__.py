@@ -14,8 +14,11 @@ like relationship("Paper").
                  └─M:N─▶ paper_comparisons (via paper_comparison_papers: 2–5 papers compared)
                  └─M:N─▶ gap_analyses (via gap_analysis_papers: research gaps across 2–10 papers)
                  └─1:1─▶ paper_openalex_records (OpenAlex's topics, keywords and references; Research Graph)
+    users ─1:N─▶ experiments ─1:N─▶ experiment_runs ─1:N─▶ experiment_metrics (Experiment Lab records;
+                   └─ optional links to a workspace and a paper, SET NULL)
 """
 
+from app.models.experiment import Experiment, ExperimentMetric, ExperimentRun
 from app.models.gap_analysis import GapAnalysis, gap_analysis_papers
 from app.models.paper import Paper
 from app.models.paper_analysis import PaperAnalysis
@@ -28,6 +31,9 @@ from app.models.user import User
 from app.models.workspace import Workspace, workspace_papers
 
 __all__ = [
+    "Experiment",
+    "ExperimentMetric",
+    "ExperimentRun",
     "GapAnalysis",
     "Paper",
     "PaperAnalysis",

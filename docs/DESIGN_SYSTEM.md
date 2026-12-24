@@ -204,7 +204,7 @@ chassis ────────────────────────
 | **Canvas** | Research Graph, Visual Lab | Full-bleed inside the sheet on `bg-field`; tools and inspector float on the overlay plane |
 | **Console** | Experiment Lab, AI Research Agents | Dense, resizable panes: runs, metrics, logs (monospace), 28px controls |
 
-`DocumentLayout`, `ReaderLayout` and `CanvasLayout` (Session 4.3: toolbar, a `bg-field` stage and a 23rem panel that fill the sheet's height at `lg` and scroll separately; one column below) exist; console is built with its module. The Visual Lab's canvas keeps its controls in the side panel rather than floating overlays, because the panel holds explanations as long as the controls.
+`DocumentLayout`, `ReaderLayout` and `CanvasLayout` (Session 4.3: toolbar, a `bg-field` stage and a 23rem panel that fill the sheet's height at `lg` and scroll separately; one column below) exist, and `ConsoleLayout` (Session 4.7): a header, then a 19rem ledger on the sheet beside the main pane on `bg-field`, each scrolling on its own at `lg`; below, the ledger comes first. Panes aren't resizable yet. The Visual Lab's canvas keeps its controls in the side panel rather than floating overlays, because the panel holds explanations as long as the controls.
 
 ## 9. Writing
 
@@ -430,3 +430,26 @@ Sentence case. Plain verbs that say what happens ("Upload a paper", not "Submit"
   - For a paper: Read (primary), Library record and Analysis, then a facts list (analysis, OpenAlex, reference list).
   - Its links, grouped by relation ("Cites", "Used by", "Topic of"), each with a count. Every link has its evidence: the source line in `type-meta`, and the quote with the matched words in `strong`.
   - Without a selection: what the graph is built from (coverage per source), the OpenAlex lookup, and the legend.
+
+### Experiment Lab (Session 4.7)
+
+- **The console:**
+  - The header holds the experiment's name (`type-heading`), its model and dataset, and its design as a definition list (hypothesis across both columns).
+  - Then the view switch (`Segmented`: Runs, Compare runs) and a one-line note: these are records the user reports.
+  - The ledger lists runs as rows: name, status mark, the first metric's final value (name in mono), and when. The selected row is a raised `card` with a `primary` ring; in the comparison, rows are checkboxes.
+  - The main pane stacks raised `card` sections on the field: the run header (name, status, times, lineage, copy, delete), Status, Configuration, Results, Name and notes.
+- **Status marks:** an icon and a word in a `Badge`, never colour alone.
+  - planned: neutral, dashed circle;
+  - running: primary, dotted circle;
+  - completed: success, check;
+  - failed: danger, cross;
+  - cancelled: neutral, slashed circle.
+- **Reporting a status:** radio cards (name and what it means), optional `datetime-local` times ("empty means now"), and a confirmation `AlertDialog` before a finished status, which says what is kept.
+- **Records in mono:** parameter names and values, metric names and values use `font-mono` (the token is for code, parameters and identifiers). Each value shows its kind beside it (number, text, true or false).
+- **Locked records:** a `Lock` icon with a sentence saying why ("Kept as recorded, because the run is finished") and what to do instead (copy it into a new run). The configuration becomes a table, not disabled inputs.
+- **Comparison:**
+  - A parameter table with each run's name and status as columns. A differing row has a `primary` left rule, a 6% `primary` wash and the word "differs".
+  - Final values in a `BarList` per metric (one hue, labelled, the best row emphasized), with "Best recorded: …" in words. Negative values get a `NumbersTable`, because bars need a zero.
+  - Curves in a `LineChart`, up to three runs in `SERIES` order by slot, so a run keeps its colour.
+  - A sentence on what single runs can and can't show.
+- **Copy:** "Record a run", "Report completed", "Copy into a new run", "Save results". Feedback toasts repeat the action ("Reported completed", "Results saved").

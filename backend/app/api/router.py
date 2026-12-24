@@ -12,6 +12,7 @@ from fastapi import APIRouter
 
 from app.api.routes import (
     discovery,
+    experiments,
     gap_analysis,
     health,
     paper_analysis,
@@ -36,3 +37,4 @@ api_router.include_router(search.router)
 api_router.include_router(discovery.router)
 api_router.include_router(research_graph.router)
 api_router.include_router(research_graph.paper_router)
+api_router.include_router(experiments.router)

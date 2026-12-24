@@ -8,6 +8,7 @@ service call, and the same error always produces the same status code:
     FileTooLargeError         → 413 Content Too Large
     UnsupportedFileTypeError  → 415 Unsupported Media Type
     InvalidFileError          → 422 Unprocessable Content (e.g. an empty file)
+    InvalidRequestError       → 422 (valid alone, but not with what's stored)
     StorageError              → 503 Service Unavailable (cause logged, not sent)
     ModelUnavailableError     → 503 Service Unavailable (the embedding model)
     LLMError                  → by its code (STATUS_BY_LLM_CODE): 429 + Retry-After for
@@ -15,6 +16,7 @@ service call, and the same error always produces the same status code:
                                 unusable responses
     SourceError               → by its code (STATUS_BY_SOURCE_CODE): 429 + Retry-After,
                                 503 down, 504 slow, 502 unreadable (OpenAlex, arXiv)
+    RequestValidationError    → 422, FastAPI's own body, made safe to encode (see below)
 
 Subclasses are listed before their base class: Starlette picks the handler by
 walking the exception's class hierarchy (MRO), so the most specific one wins anyway,
@@ -26,12 +28,15 @@ The body keeps FastAPI's {"detail": "..."} shape (schemas/common.ErrorResponse).
 import math
 
 from fastapi import FastAPI, Request, status
+from fastapi.encoders import jsonable_encoder
+from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 
 from app.services.errors import (
     ConflictError,
     FileTooLargeError,
     InvalidFileError,
+    InvalidRequestError,
     LLMError,
     ModelUnavailableError,
     NotFoundError,
@@ -47,6 +52,7 @@ STATUS_BY_ERROR: dict[type[ServiceError], int] = {
     FileTooLargeError: status.HTTP_413_CONTENT_TOO_LARGE,
     UnsupportedFileTypeError: status.HTTP_415_UNSUPPORTED_MEDIA_TYPE,
     InvalidFileError: status.HTTP_422_UNPROCESSABLE_CONTENT,
+    InvalidRequestError: status.HTTP_422_UNPROCESSABLE_CONTENT,
     StorageError: status.HTTP_503_SERVICE_UNAVAILABLE,
     ModelUnavailableError: status.HTTP_503_SERVICE_UNAVAILABLE,
 }
@@ -101,6 +107,30 @@ def source_error_response(error: SourceError) -> JSONResponse:
     )
 
 
+def _json_safe(value: object) -> object:
+    """Replace NaN and ±Infinity (which JSON can't carry) with their names."""
+    if isinstance(value, float) and not math.isfinite(value):
+        return str(value)
+    if isinstance(value, dict):
+        return {k: _json_safe(v) for k, v in value.items()}
+    if isinstance(value, list):
+        return [_json_safe(v) for v in value]
+    return value
+
+
+def validation_error_response(error: RequestValidationError) -> JSONResponse:
+    """FastAPI's 422 body (`{detail: [{type, loc, msg, input, …}]}`), safe to encode.
+
+    Python's json module reads `NaN` and `Infinity` in a request body, and the error
+    echoes the refused `input` back. Encoding that echo then fails (JSON has no NaN), so
+    FastAPI's default handler turned a refused NaN into a 500.
+    """
+    return JSONResponse(
+        status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+        content={"detail": _json_safe(jsonable_encoder(error.errors()))},
+    )
+
+
 def install_error_handlers(app: FastAPI) -> None:
     for error_class, status_code in STATUS_BY_ERROR.items():
 
@@ -123,3 +153,9 @@ def install_error_handlers(app: FastAPI) -> None:
         return source_error_response(error)
 
     app.add_exception_handler(SourceError, handle_source_error)
+
+    def handle_validation_error(request: Request, error: Exception) -> JSONResponse:
+        assert isinstance(error, RequestValidationError)
+        return validation_error_response(error)
+
+    app.add_exception_handler(RequestValidationError, handle_validation_error)

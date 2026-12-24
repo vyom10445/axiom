@@ -18,6 +18,10 @@ const BUILT_MODULES: Record<string, RouteObject[]> = {
     },
   ],
   graph: [{ index: true, lazy: async () => ({ Component: (await import('@/features/graph/GraphPage')).GraphPage }) }],
+  'experiment-lab': [
+    { index: true, lazy: async () => ({ Component: (await import('@/features/experiment-lab/ExperimentsIndexPage')).ExperimentsIndexPage }) },
+    { path: ':experimentId', lazy: async () => ({ Component: (await import('@/features/experiment-lab/ExperimentPage')).ExperimentPage }) },
+  ],
   gaps: [
     { index: true, lazy: async () => ({ Component: (await import('@/features/gaps/GapsIndexPage')).GapsIndexPage }) },
     { path: ':gapAnalysisId', lazy: async () => ({ Component: (await import('@/features/gaps/GapAnalysisPage')).GapAnalysisPage }) },
@@ -72,6 +76,7 @@ const devRoutes: RouteObject[] = import.meta.env.DEV
  *   /library                 → LibraryPage (?workspace=<id> filters); /library/:paperId → PaperDetailPage
  *   /reader                  → ReaderIndexPage; /reader/:paperId(?page=N) → ReaderPage
  *   /workspace               → WorkspacesPage; /workspace/:workspaceId → WorkspaceDetailPage
+ *   /experiment-lab          → ExperimentsIndexPage; /experiment-lab/:experimentId(?run=&view=compare&compare=) → ExperimentPage
  *   /design-system           → DesignSystemPage (development only)
  *   anything else            → NotFoundPage
  */
