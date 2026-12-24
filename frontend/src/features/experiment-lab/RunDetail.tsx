@@ -18,9 +18,10 @@ import { ApiError } from '@/lib/api-client'
 import { exactDateTime } from '@/lib/format'
 import { cn } from '@/lib/utils'
 import { createRun, deleteRun, replaceMetrics, updateRun } from './api'
-import type { Experiment, MetricRecord, Parameter, Run, RunChanges, RunStatus } from './types'
+import type { ExecutionInfo, Experiment, MetricRecord, Parameter, ReportedStatus, Run, RunChanges } from './types'
+import { ExecutedResults, ExecutionStatus } from './ExecutionSection'
 import { ParameterEditor } from './ParameterEditor'
-import { STATUS_HINT, STATUS_LABEL } from './presentation'
+import { ORIGIN_LABEL, STATUS_HINT, STATUS_LABEL } from './presentation'
 import { duration, FINISHED, fromLocalInput, isFinished, RUN_STATUSES, toLocalInput } from './records'
 import { ResultsEditor } from './ResultsEditor'
 import { StatusMark } from './StatusMark'
@@ -32,11 +33,19 @@ type Props = {
   onCreated: (run: Run) => void
   onDeleted: (runId: string) => void
   onSelect: (runId: string) => void
+  /** Open the template form, starting from this executed run. */
+  onRunAgain: (runId: string) => void
+  info: ExecutionInfo | null
 }
 
-/** One run: what it is, its reported status and times, its configuration, results and notes. */
-export function RunDetail({ experiment, run, onChange, onCreated, onDeleted, onSelect }: Props) {
+/**
+ * One run: what it is, its status and times, its configuration, results and notes. A
+ * reported run's status and results are the user's report; an executed run's come from
+ * its execution and are shown read-only.
+ */
+export function RunDetail({ experiment, run, onChange, onCreated, onDeleted, onSelect, onRunAgain, info }: Props) {
   const toast = useToast()
+  const executed = run.origin === 'executed'
   const finished = isFinished(run.status)
   const source = experiment.runs.find((r) => r.id === run.based_on_id)
   const copies = experiment.runs.filter((r) => r.based_on_id === run.id)
@@ -74,6 +83,7 @@ export function RunDetail({ experiment, run, onChange, onCreated, onDeleted, onS
               </h2>
               <StatusMark status={run.status} />
             </div>
+            <p className="m-0 type-meta text-subtle-foreground">{ORIGIN_LABEL[run.origin]}</p>
             {(source || run.based_on_id || copies.length > 0) && (
               <p className="m-0 type-meta text-subtle-foreground">
                 {source ? (
@@ -103,16 +113,23 @@ export function RunDetail({ experiment, run, onChange, onCreated, onDeleted, onS
             )}
           </div>
           <div className="flex items-center gap-2">
-            <Button size="sm" onClick={copy}>
-              <Copy /> Copy into a new run
-            </Button>
+            {!executed && (
+              <Button size="sm" onClick={copy}>
+                <Copy /> Copy into a new run
+              </Button>
+            )}
             <DeleteRun experimentId={experiment.id} run={run} onDeleted={onDeleted} />
           </div>
         </div>
         <Times run={run} />
       </header>
 
-      <Section title="Status" description="What happened to the run, as you report it. Axiom doesn’t run it.">
+      {executed ? (
+        <Section title="Execution" description="Where the run is and how it ended, from the worker that ran it.">
+          <ExecutionStatus experiment={experiment} run={run} info={info} onChange={onChange} onRunAgain={onRunAgain} />
+        </Section>
+      ) : (
+      <Section title="Status" description="What happened to the run, as you report it. Axiom didn’t run it.">
         {finished ? (
           <p className="m-0 flex items-start gap-2 type-body text-muted-foreground">
             <Lock aria-hidden="true" className="mt-1 size-3.5 shrink-0" />
@@ -125,23 +142,31 @@ export function RunDetail({ experiment, run, onChange, onCreated, onDeleted, onS
           <ReportStatus key={run.status} run={run} onReport={(changes, label) => save(() => updateRun(experiment.id, run.id, changes), label)} />
         )}
       </Section>
+      )}
 
-      <Section title="Configuration" description="The parameters this run used, in the order you list them.">
+      <Section
+        title="Configuration"
+        description={executed ? 'The parameters it ran with, in the template’s order, defaults included.' : 'The parameters this run used, in the order you list them.'}
+      >
         <ParameterEditor
           key={`${run.id}-${finished}`}
           parameters={run.parameters}
-          locked={finished}
+          locked={finished || executed}
           onSave={(parameters: Parameter[]) => save(() => updateRun(experiment.id, run.id, { parameters }), 'Configuration saved')}
         />
       </Section>
 
-      <Section title="Results" description="The values the run produced, as you record them.">
-        <ResultsEditor
-          key={`${run.id}-${run.status === 'planned'}`}
-          run={run}
-          defined={experiment.metrics}
-          onSave={(metrics: MetricRecord[]) => save(() => replaceMetrics(experiment.id, run.id, metrics), 'Results saved')}
-        />
+      <Section title="Results" description={executed ? 'The values the template produced. They can’t be edited.' : 'The values the run produced, as you record them.'}>
+        {executed ? (
+          <ExecutedResults experiment={experiment} run={run} />
+        ) : (
+          <ResultsEditor
+            key={`${run.id}-${run.status === 'planned'}`}
+            run={run}
+            defined={experiment.metrics}
+            onSave={(metrics: MetricRecord[]) => save(() => replaceMetrics(experiment.id, run.id, metrics), 'Results saved')}
+          />
+        )}
       </Section>
 
       <Section title="Name and notes">
@@ -168,7 +193,7 @@ function Section({ title, description, children }: { title: string; description?
 
 function Times({ run }: { run: Run }) {
   const took = duration(run.started_at, run.completed_at)
-  const items: [string, string][] = [['Recorded', exactDateTime(run.created_at)]]
+  const items: [string, string][] = [[run.origin === 'executed' ? 'Queued' : 'Recorded', exactDateTime(run.execution?.queued_at ?? run.created_at)]]
   if (run.started_at) items.push(['Started', exactDateTime(run.started_at)])
   if (run.completed_at) items.push([STATUS_LABEL[run.status], exactDateTime(run.completed_at)])
   if (took) items.push(['Took', took])
@@ -191,7 +216,7 @@ function Times({ run }: { run: Run }) {
 function ReportStatus({ run, onReport }: { run: Run; onReport: (changes: RunChanges, label: string) => Promise<boolean> }) {
   const id = useId()
   const options = RUN_STATUSES.filter((s) => s !== run.status)
-  const [status, setStatus] = useState<RunStatus>(options.includes('running') ? 'running' : 'completed')
+  const [status, setStatus] = useState<ReportedStatus>(options.includes('running') ? 'running' : 'completed')
   const [started, setStarted] = useState(toLocalInput(run.started_at))
   const [completed, setCompleted] = useState('')
   const [confirming, setConfirming] = useState(false)

@@ -1,8 +1,13 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import type { MetricRecord, Parameter, Run, RunStatus } from './types.ts'
+import type { MetricRecord, Parameter, Run, RunStatus, Template, TemplateParam } from './types.ts'
 import {
   compareMetric,
+  hasStarted,
+  isActive,
+  parseTemplateValue,
+  RUN_STATUSES,
+  templateTexts,
   duration,
   formatCurve,
   formatNumber,
@@ -31,6 +36,8 @@ function run(name: string, parameters: Parameter[] = [], metrics: MetricRecord[]
     started_at: null,
     completed_at: null,
     metrics,
+    origin: 'reported',
+    execution: null,
   }
 }
 const metric = (name: string, value: number | null, points: [number, number][] = []): MetricRecord => ({
@@ -186,4 +193,40 @@ test('pasted parameters: config lines, flags and comments', () => {
     { name: 'lr', value: 0.001 }, // given twice: the last value, in its last place
   ])
   assert.deepEqual(errors, [{ line: 7, text: 'just words' }])
+})
+
+// --- execution (Session 4.8) ---------------------------------------------------------
+
+const lr: TemplateParam = { name: 'learning_rate', kind: 'float', default: 0.01, description: '', minimum: 1e-5, maximum: 1, choices: [], log: true }
+const steps: TemplateParam = { name: 'steps', kind: 'int', default: 1000, description: '', minimum: 10, maximum: 5000, choices: [], log: false }
+const optimizer: TemplateParam = { name: 'optimizer', kind: 'choice', default: 'adam', description: '', minimum: null, maximum: null, choices: ['sgd', 'adam'], log: false }
+
+test('template values are checked like the server checks them', () => {
+  assert.deepEqual(parseTemplateValue(lr, ' 0.1 '), { ok: true, value: 0.1 })
+  assert.deepEqual(parseTemplateValue(lr, '1e-3'), { ok: true, value: 0.001 })
+  assert.equal(parseTemplateValue(lr, '2').ok, false)
+  assert.equal(parseTemplateValue(lr, 'fast').ok, false)
+  assert.equal(parseTemplateValue(lr, 'NaN').ok, false)
+  assert.deepEqual(parseTemplateValue(steps, '200'), { ok: true, value: 200 })
+  assert.deepEqual(parseTemplateValue(steps, '20.5'), { ok: false, error: 'Enter a whole number.' })
+  assert.deepEqual(parseTemplateValue(steps, '5'), { ok: false, error: 'Between 10 and 5000.' })
+  assert.deepEqual(parseTemplateValue(optimizer, 'sgd'), { ok: true, value: 'sgd' })
+  assert.equal(parseTemplateValue(optimizer, 'lbfgs').ok, false)
+})
+
+test('the form starts from the defaults, or from the run being run again', () => {
+  const template: Template = { id: 'gd', version: 1, title: '', summary: '', params: [lr, steps, optimizer], metrics: [], notes: [] }
+  assert.deepEqual(templateTexts(template), { learning_rate: '0.01', steps: '1000', optimizer: 'adam' })
+  const run = { parameters: [{ name: 'steps', value: 250 }, { name: 'optimizer', value: 'sgd' }] } as Run
+  assert.deepEqual(templateTexts(template, run), { learning_rate: '0.01', steps: '250', optimizer: 'sgd' })
+})
+
+test('queued runs are active and not started', () => {
+  assert.equal(isActive('queued'), true)
+  assert.equal(isActive('running'), true)
+  assert.equal(isActive('completed'), false)
+  assert.equal(hasStarted('queued'), false)
+  assert.equal(hasStarted('planned'), false)
+  assert.equal(hasStarted('failed'), true)
+  assert.equal(RUN_STATUSES.includes('queued' as never), false)
 })

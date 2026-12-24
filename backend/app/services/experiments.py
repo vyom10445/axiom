@@ -14,6 +14,10 @@ The rules below keep those records honest and their history intact:
   completed_at when it finishes). Given times can't be in the future, and a run can't
   finish before it started.
 
+Executed runs (Session 4.8, `origin` "executed", services/experiment_execution.py) follow
+stricter rules here: their status, times, parameters and results come only from the
+execution, so none of them can be edited or reported by hand. Their name and notes can.
+
 Ownership: every query filters by `owner_id`; runs are reached through their experiment,
 so another user's experiment or run is a NotFoundError. Write functions commit.
 """
@@ -43,7 +47,12 @@ FROZEN_WHEN_FINISHED = frozenset({"parameters", "status", "started_at", "complet
 # A reported time may be a little ahead of the server's clock (another machine's), not more.
 CLOCK_TOLERANCE = timedelta(minutes=5)
 RUN_NAME_TAKEN = "uq_experiment_runs_experiment_id_name"
+MAX_METRICS = 50  # an experiment's design lists at most this many (schemas.experiments repeats it)
 
+EXECUTED_MESSAGE = (
+    "Axiom executed this run, so its status, times, parameters and results come from the execution. "
+    "You can rename it and edit its notes."
+)
 FINISHED_MESSAGE = (
     "This run is finished, so its status, times and parameters are kept as recorded. "
     "Copy it into a new run to try something else."
@@ -188,13 +197,13 @@ def create_run(
         if parameters is None:
             parameters = [dict(p) for p in source.parameters]
 
-    name = fields.pop("name", None) or _next_run_name(experiment)
+    name = fields.pop("name", None) or next_run_name(experiment)
     run = ExperimentRun(experiment_id=experiment.id, based_on_id=based_on_id, name=name, parameters=parameters or [])
     run.status, run.started_at, run.completed_at = "planned", None, None
     _apply_state(run, fields, now)
     run.notes = fields.get("notes")
     db.add(run)
-    _commit_or_conflict(db, name)
+    commit_or_conflict(db, name)
     return get_run(db, owner_id, experiment_id, run.id)
 
 
@@ -210,7 +219,11 @@ def update_run(
     _check_fields(changes, RUN_FIELDS)
     now = now or datetime.now(UTC)
     run = get_run(db, owner_id, experiment_id, run_id)
-    if run.status in FINISHED_STATUSES:
+    if run.origin == "executed":
+        changed = {k for k in FROZEN_WHEN_FINISHED & changes.keys() if changes[k] != getattr(run, k)}
+        if changed:
+            raise ConflictError(EXECUTED_MESSAGE)
+    elif run.status in FINISHED_STATUSES:
         # Sending the same value back (a form that posts every field) isn't a change.
         changed = {k for k in FROZEN_WHEN_FINISHED & changes.keys() if changes[k] != getattr(run, k)}
         if changed:
@@ -223,7 +236,7 @@ def update_run(
         run.name = changes["name"]
     if "notes" in changes:
         run.notes = changes["notes"]
-    _commit_or_conflict(db, run.name)
+    commit_or_conflict(db, run.name)
     db.expire_all()
     return get_run(db, owner_id, experiment_id, run_id)
 
@@ -265,7 +278,7 @@ def _apply_state(run: ExperimentRun, changes: Mapping[str, Any], now: datetime) 
     run.status, run.started_at, run.completed_at = status, started, completed
 
 
-def _next_run_name(experiment: Experiment) -> str:
+def next_run_name(experiment: Experiment) -> str:
     taken = {r.name for r in experiment.runs}
     n = len(experiment.runs) + 1
     while f"Run {n}" in taken:
@@ -285,6 +298,8 @@ def replace_metrics(
     leaves the previous results untouched.
     """
     run = get_run(db, owner_id, experiment_id, run_id)
+    if run.origin == "executed":
+        raise ConflictError(EXECUTED_MESSAGE)
     if run.status == "planned":
         raise ConflictError("A planned run has no results yet. Report it running or finished first.")
 
@@ -331,7 +346,7 @@ def _check_fields(fields: Mapping[str, Any], allowed: frozenset[str]) -> None:
         raise ValueError(f"Not editable: {sorted(unknown)}")
 
 
-def _commit_or_conflict(db: Session, name: str) -> None:
+def commit_or_conflict(db: Session, name: str) -> None:
     """Commit, turning the run-name constraint into a ConflictError (the constraint can't race)."""
     try:
         db.commit()

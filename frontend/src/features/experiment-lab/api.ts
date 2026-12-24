@@ -3,7 +3,7 @@
 // workspace slices used for linking are declared here.
 
 import { apiRequest } from '@/lib/api-client'
-import type { Experiment, ExperimentFields, ExperimentSummary, MetricRecord, NewRun, Run, RunChanges } from './types'
+import type { ExecutionInfo, Experiment, ExperimentFields, ExperimentSummary, MetricRecord, NewExecution, NewRun, Run, RunChanges } from './types'
 
 export type * from './types'
 
@@ -52,4 +52,18 @@ export function listPapers(signal: AbortSignal): Promise<{ items: PaperOption[];
 
 export function listWorkspaces(signal: AbortSignal): Promise<{ items: WorkspaceOption[]; total: number }> {
   return apiRequest('/workspaces?limit=100', { signal })
+}
+
+// --- execution (Session 4.8): the API only queues; a separate worker process runs them ---
+
+export function getExecutionInfo(signal: AbortSignal): Promise<ExecutionInfo> {
+  return apiRequest('/execution', { signal })
+}
+
+export function queueExecution(experimentId: string, body: NewExecution): Promise<Run> {
+  return apiRequest(`/experiments/${experimentId}/executions`, { method: 'POST', body })
+}
+
+export function cancelRun(experimentId: string, runId: string): Promise<Run> {
+  return apiRequest(`/experiments/${experimentId}/runs/${runId}/cancel`, { method: 'POST' })
 }

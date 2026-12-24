@@ -1,10 +1,11 @@
 // Words shared by the Experiment Lab's pages (component files export only components,
 // for fast refresh).
 
-import type { ExperimentFields, Goal, RunStatus } from './types'
+import type { ExperimentFields, Goal, ReportedStatus, RunStatus } from './types'
 
 export const STATUS_LABEL: Record<RunStatus, string> = {
   planned: 'Planned',
+  queued: 'Queued',
   running: 'Running',
   completed: 'Completed',
   failed: 'Failed',
@@ -12,7 +13,7 @@ export const STATUS_LABEL: Record<RunStatus, string> = {
 }
 
 /** What reporting a status means, for the status menu. */
-export const STATUS_HINT: Record<RunStatus, string> = {
+export const STATUS_HINT: Record<ReportedStatus, string> = {
   planned: 'Not started yet',
   running: 'Started; results can be recorded as they come in',
   completed: 'Finished as intended',
@@ -42,3 +43,22 @@ export const EMPTY_EXPERIMENT: ExperimentFields = {
   workspace_id: null,
   paper_id: null,
 }
+
+/** Why an executed run didn't complete, in a few words (the run's failure_detail says more). */
+export const FAILURE_LABEL: Record<string, string> = {
+  timeout: 'Time limit reached',
+  cpu_limit: 'CPU limit reached',
+  memory_limit: 'Memory limit reached',
+  crashed: 'The template stopped with an error',
+  output_limit: 'Too much output',
+  bad_output: 'Output Axiom couldn’t accept',
+  incomplete: 'Exited before finishing',
+  worker_lost: 'The worker stopped',
+  worker_stopped: 'The worker was stopped',
+  template_changed: 'The template changed',
+  bad_parameters: 'Parameters no longer valid',
+  start_failed: 'Couldn’t start',
+  cancelled: 'Cancelled',
+}
+
+export const ORIGIN_LABEL = { reported: 'Reported by you', executed: 'Executed by Axiom' } as const

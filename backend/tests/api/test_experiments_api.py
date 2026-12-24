@@ -110,7 +110,7 @@ def test_update_list_and_delete(db_client: TestClient) -> None:
     new_run(db_client, me, second["id"])
     items = db_client.get(URL, headers=me).json()["items"]
     assert [i["name"] for i in items] == ["Second", "First"]
-    assert items[0]["runs"] == {"planned": 1, "running": 0, "completed": 0, "failed": 0, "cancelled": 0}
+    assert items[0]["runs"] == {"planned": 1, "queued": 0, "running": 0, "completed": 0, "failed": 0, "cancelled": 0}
 
     assert db_client.delete(f"{URL}/{second['id']}", headers=me).status_code == 204
     assert db_client.get(f"{URL}/{second['id']}", headers=me).status_code == 404
@@ -416,7 +416,7 @@ def test_one_final_value_per_metric_even_with_null_steps(db_client: TestClient, 
     ("assignment", "constraint"),
     [
         ("status = 'completed'", "completed_when_finished"),  # finished without a completion time
-        ("started_at = now()", "planned_not_started"),
+        ("started_at = now()", "not_started_yet"),
         ("status = 'done'", "status_valid"),
     ],
 )

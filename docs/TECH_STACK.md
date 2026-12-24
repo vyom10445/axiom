@@ -151,7 +151,7 @@ Transitive: `mako` (Alembic's migration-file templates), `tzdata`. `greenlet` is
 | A frontend test runner (Vitest) | No frontend logic worth unit-testing yet; added when there is. UI is verified in headless Edge (screenshots, keyboard focus and hover via the DevTools Protocol) |
 | A light theme / theme switcher | Axiom is dark by design (long sessions; the Reader's paper surface is the light area). Tokens are semantic, so a light theme can be added later by redefining them |
 | CSS-in-JS, Sass, a component library (MUI, Chakra) | Tailwind + owned shadcn source covers styling without a runtime or a theme to fight |
-| Docker / Docker Compose | Dropped in Session 1.3 (see Infrastructure). Affects the future Experiment Lab sandbox decision |
+| Docker / Docker Compose | Dropped in Session 1.3 (see Infrastructure). Experiment execution (Session 4.8) uses a worker process and Windows Job Objects instead, for predefined templates only; arbitrary code stays deferred |
 | An async database stack (`asyncpg`, `AsyncSession`) | Sync SQLAlchemy is simpler and sufficient; psycopg 3 allows async later without a driver change |
 | `fastapi[standard]` extras | Pulls in many packages we don't need; we install `fastapi` + `uvicorn` directly |
 
@@ -344,3 +344,17 @@ The five spec files now import `params.ts` with its extension, so the test confi
 **No new dependency.** Experiment records are three PostgreSQL tables (SQLAlchemy, Alembic), and their charts reuse the Visual Lab's `LineChart` and `BarList` (`d3-scale`).
 - **Rejected: an experiment tracker (MLflow, Weights & Biases, Aim).** They track runs that code logs to them, and come with their own server, storage and UI. Axiom's records are typed in by the user, live beside the papers they relate to, and follow the same ownership as everything else. An importer for these tools' exports is deferred.
 - **PostgreSQL 16 features used:** `UNIQUE … NULLS NOT DISTINCT` (since 15) for "one final value per metric", and `jsonb` lists for ordered, typed parameters.
+
+## Session 4.8: Controlled experiment execution
+
+**No new dependency.** Everything comes from the standard library and packages already installed:
+- **Windows Job Objects through `ctypes`** (`kernel32`: `CreateJobObjectW`, `SetInformationJobObject`, `AssignProcessToJobObject`; `ntdll.NtResumeProcess`) cap the child's memory, CPU time and process count, and kill it when the job closes. `pywin32` would wrap the same calls, but it's a large package for five functions.
+- **`subprocess`** starts the child suspended (`CREATE_SUSPENDED`), so the limits apply before it runs; **`tempfile`** gives it an empty folder.
+- **numpy** (already installed through sentence-transformers) is the templates' only library.
+- **The queue is PostgreSQL** (`FOR UPDATE SKIP LOCKED` on `experiment_runs`). No Redis, Celery or RQ: they'd need a new server, for runs that are few and small.
+
+**Rejected, for now:**
+- **Docker:** unavailable (no WSL2 virtualization) and the user's decision. Even with it, a container shares the host kernel, so it isn't a complete multi-tenant sandbox on its own.
+- **Windows Sandbox / Hyper-V VMs:** they need virtualization, which this machine reports as unavailable, and enabling Windows features is system configuration.
+- **AppContainer / a separate low-privilege Windows user:** they would also restrict file and network *access*, but they need system configuration (a user account, firewall rules or capability setup) and admin rights. They're the next step if templates ever grow beyond Axiom's own code.
+- **RestrictedPython or in-process `exec` with a filtered namespace:** not a security boundary; Python's introspection escapes it. Running code in the API process is ruled out anyway.

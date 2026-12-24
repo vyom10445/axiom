@@ -108,7 +108,9 @@ Papers link to them (Session 4.5): a paper's analysis and its Reader panel sugge
 - runs, each with its configuration (typed values, typed in or pasted from a config file or command line), the status and times you report, results (a final value per metric and curves pasted from a log), and notes;
 - the comparison of runs: the parameters that differ, each metric's final values with the best recorded, and curves side by side.
 
-History is kept: a finished run's configuration and outcome stay as recorded, and trying something else means copying it into a new run, which remembers where it came from. Axiom doesn't run code yet, so nothing claims a run was executed, and no result is filled in.
+History is kept: a finished run's configuration and outcome stay as recorded, and trying something else means copying it into a new run, which remembers where it came from. A reported run's status and results are always the user's; nothing is filled in.
+
+*Built so far (Session 4.8):* controlled execution of three predefined templates (gradient descent on a test function, logistic regression, a small neural network on two moons). You choose the parameters, within bounds; Axiom queues the run, a separate worker runs it in a limited process (memory, CPU and time limits, no access to Axiom's settings or keys), and records its status, log, environment and results, so it can be compared with any other run. Runs that fail or time out say why, and are never shown with results they didn't finish. *Deferred:* running your own code and notebooks (needs a properly isolated environment, which isn't available here), reproducing a paper's experiment, artifacts.
 
 *Deferred:* sandboxed code and notebook runs, importing results from tracking tools, repeated runs with mean and spread, links to research gaps, and reproducing a paper's reported numbers.
 

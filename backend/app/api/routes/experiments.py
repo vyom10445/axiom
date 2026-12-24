@@ -8,9 +8,12 @@
     POST   /experiments/{id}/runs                        record a run       → 201
     PATCH  /experiments/{id}/runs/{run_id}               update a run       (409 when finished)
     DELETE /experiments/{id}/runs/{run_id}               delete a run       → 204
-    PUT    /experiments/{id}/runs/{run_id}/metrics       replace its results (409 when planned)
+    PUT    /experiments/{id}/runs/{run_id}/metrics       replace its results (409 when planned or executed)
+    POST   /experiments/{id}/executions                  queue a predefined template → 201 (Session 4.8)
+    POST   /experiments/{id}/runs/{run_id}/cancel        cancel an executed run (queued or running)
 
-Nothing here executes anything: every status, time and value is the user's report.
+Reported runs are the user's records. Executed runs are only *queued* here: the worker
+process (`app.commands.worker`) runs them; this process never executes anything.
 """
 
 import uuid
@@ -26,6 +29,8 @@ from app.schemas.experiments import (
     ExperimentList,
     ExperimentRead,
     ExperimentSummary,
+    ExecutionCreate,
+    ExecutionRead,
     ExperimentUpdate,
     MetricsReplace,
     PaperRef,
@@ -35,6 +40,7 @@ from app.schemas.experiments import (
     RunUpdate,
     WorkspaceRef,
 )
+from app.services import experiment_execution as execution
 from app.services import experiments as service
 
 router = APIRouter(prefix="/experiments", tags=["experiment lab"])
@@ -65,6 +71,23 @@ def run_read(run: ExperimentRun) -> RunRead:
         started_at=run.started_at,
         completed_at=run.completed_at,
         metrics=service.metric_records(run),
+        origin=run.origin,
+        execution=_execution_read(run) if run.origin == "executed" else None,
+    )
+
+
+def _execution_read(run: ExperimentRun) -> ExecutionRead:
+    return ExecutionRead(
+        template=run.template,
+        template_version=run.template_version,
+        queued_at=run.queued_at,
+        heartbeat_at=run.heartbeat_at,
+        progress=run.progress,
+        cancel_requested=run.cancel_requested,
+        failure_code=run.failure_code,
+        failure_detail=run.failure_detail,
+        logs=run.logs,
+        environment=run.environment,
     )
 
 
@@ -165,3 +188,29 @@ def replace_metrics(
 ) -> RunRead:
     metrics = [m.model_dump() for m in body.metrics]
     return run_read(service.replace_metrics(db, user.id, experiment_id, run_id, metrics))
+
+
+@router.post(
+    "/{experiment_id}/executions",
+    status_code=status.HTTP_201_CREATED,
+    response_model=RunRead,
+    responses={**NOT_FOUND, **CONFLICT, **INVALID},
+)
+def queue_execution(experiment_id: uuid.UUID, body: ExecutionCreate, db: DbSession, user: CurrentUser) -> RunRead:
+    """Queue one run of a predefined template. It runs when a worker picks it up."""
+    run = execution.queue_run(
+        db,
+        user.id,
+        experiment_id,
+        template_id=body.template,
+        parameters=body.parameters,
+        name=body.name,
+        notes=body.notes,
+        based_on_id=body.based_on_id,
+    )
+    return run_read(run)
+
+
+@router.post("/{experiment_id}/runs/{run_id}/cancel", response_model=RunRead, responses={**NOT_FOUND, **CONFLICT})
+def cancel_run(experiment_id: uuid.UUID, run_id: uuid.UUID, db: DbSession, user: CurrentUser) -> RunRead:
+    return run_read(execution.cancel_run(db, user.id, experiment_id, run_id))

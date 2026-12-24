@@ -1,5 +1,5 @@
-import { FlaskConical, Info, Pencil, Plus, Trash2 } from 'lucide-react'
-import { useCallback, useState } from 'react'
+import { Cpu, FlaskConical, Info, Pencil, Plus, Trash2 } from 'lucide-react'
+import { useCallback, useEffect, useState } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router'
 import { getModule } from '@/app/modules'
 import { EmptyState } from '@/components/EmptyState'
@@ -23,20 +23,36 @@ import { DocumentLayout } from '@/layouts/DocumentLayout'
 import { ApiError } from '@/lib/api-client'
 import { timeAgo } from '@/lib/format'
 import { cn } from '@/lib/utils'
-import { createRun, deleteExperiment, type Experiment, getExperiment, listPapers, listWorkspaces, type Run, updateExperiment } from './api'
+import {
+  createRun,
+  deleteExperiment,
+  type ExecutionInfo,
+  type Experiment,
+  getExecutionInfo,
+  getExperiment,
+  listPapers,
+  listWorkspaces,
+  type Run,
+  updateExperiment,
+} from './api'
 import { CompareView } from './CompareView'
 import { ExperimentForm } from './ExperimentForm'
 import { GOAL_LABEL, plural } from './presentation'
-import { formatNumber } from './records'
+import { formatNumber, hasStarted, isActive } from './records'
 import { RunDetail } from './RunDetail'
 import { StatusMark } from './StatusMark'
+import { TemplateRunForm } from './TemplateRunForm'
 
 const module = getModule('experiment-lab')
 
+/** How often the page refreshes while a run is queued or running (and the worker's status). */
+const POLL_MS = 1500
+
 /**
  * /experiment-lab/:experimentId?run=&view=compare&compare=a,b: one experiment in the console
- * archetype. The ledger lists its runs; the main pane shows the selected run, or the
- * comparison of the ticked ones. Selection and view live in the URL.
+ * archetype. The ledger lists its runs; the main pane shows the selected run, the
+ * comparison of the ticked ones, or the template form (`view=run-template&from=`).
+ * Selection and view live in the URL.
  */
 export function ExperimentPage() {
   const { experimentId = '' } = useParams()
@@ -84,12 +100,38 @@ function Console({ experiment, setExperiment }: { experiment: Experiment; setExp
   const [params, setParams] = useSearchParams()
   const toast = useToast()
   const runs = experiment.runs
-  const view = params.get('view') === 'compare' ? 'compare' : 'runs'
+  const viewParam = params.get('view')
+  const view = viewParam === 'compare' ? 'compare' : viewParam === 'run-template' ? 'run-template' : 'runs'
   const selectedId = params.get('run')
   const selected = runs.find((r) => r.id === selectedId) ?? runs.at(-1) ?? null
   const compareParam = params.get('compare')
   // By default, every run that has started; the user ticks and unticks from there.
-  const compared = compareParam !== null ? runs.filter((r) => compareParam.split(',').includes(r.id)) : runs.filter((r) => r.status !== 'planned')
+  const compared = compareParam !== null ? runs.filter((r) => compareParam.split(',').includes(r.id)) : runs.filter((r) => hasStarted(r.status))
+  const runAgain = runs.find((r) => r.id === params.get('from') && r.origin === 'executed')
+
+  const info = useApiQuery(getExecutionInfo)
+  const setInfo = info.setData
+  const active = runs.some((r) => isActive(r.status))
+  const watching = active || view === 'run-template'
+  // While a run is queued or running, refresh the experiment (its status, progress and,
+  // at the end, results) and the worker's status. Nothing polls when nothing can change.
+  useEffect(() => {
+    if (!watching) return
+    const controller = new AbortController()
+    const timer = window.setInterval(async () => {
+      try {
+        const [fresh, freshInfo] = await Promise.all([active ? getExperiment(experiment.id, controller.signal) : null, getExecutionInfo(controller.signal)])
+        if (fresh) setExperiment(() => fresh)
+        setInfo(() => freshInfo)
+      } catch {
+        // A missed refresh is retried on the next tick; the page keeps what it has.
+      }
+    }, POLL_MS)
+    return () => {
+      controller.abort()
+      window.clearInterval(timer)
+    }
+  }, [watching, active, experiment.id, setExperiment, setInfo])
 
   // The router's updater sees the last render's params; build from the live URL instead.
   const update = (changes: Record<string, string | null>) => {
@@ -104,8 +146,10 @@ function Console({ experiment, setExperiment }: { experiment: Experiment; setExp
   const replaceRun = (run: Run) => setExperiment((e) => ({ ...e, runs: e.runs.map((r) => (r.id === run.id ? run : r)) }))
   const addRun = (run: Run) => {
     setExperiment((e) => ({ ...e, runs: [...e.runs, run] }))
-    update({ run: run.id, view: null })
+    update({ run: run.id, view: null, from: null })
   }
+  const openTemplate = (from: string | null = null) => update({ view: 'run-template', from })
+  const executionInfo = info.status === 'success' ? info.data : null
 
   async function newRun() {
     try {
@@ -124,7 +168,7 @@ function Console({ experiment, setExperiment }: { experiment: Experiment; setExp
 
   return (
     <ConsoleLayout
-      header={<Header experiment={experiment} setExperiment={setExperiment} view={view} onView={(v) => update({ view: v === 'compare' ? 'compare' : null })} />}
+      header={<Header experiment={experiment} setExperiment={setExperiment} view={view} onView={(v) => update({ view: v === 'compare' ? 'compare' : null, from: null })} />}
       ledgerLabel="Runs"
       ledger={
         <RunLedger
@@ -142,10 +186,29 @@ function Console({ experiment, setExperiment }: { experiment: Experiment; setExp
           }}
           onToggle={toggleCompared}
           onNewRun={newRun}
+          onRunTemplate={() => openTemplate()}
         />
       }
       main={
-        view === 'compare' ? (
+        view === 'run-template' ? (
+          <TemplatePane
+            info={info}
+            render={(data) => (
+              <TemplateRunForm
+                key={runAgain?.id ?? 'new'}
+                experiment={experiment}
+                info={data}
+                from={runAgain}
+                onQueued={(run) => {
+                  // The design may have gained the template's metrics: take the server's copy.
+                  addRun(run)
+                  getExperiment(experiment.id, new AbortController().signal).then((fresh) => setExperiment(() => fresh), () => {})
+                }}
+                onCancel={() => update({ view: null, from: null })}
+              />
+            )}
+          />
+        ) : view === 'compare' ? (
           <CompareView key={compared.map((r) => r.id).join()} experiment={experiment} runs={compared} />
         ) : selected ? (
           <RunDetail
@@ -155,6 +218,8 @@ function Console({ experiment, setExperiment }: { experiment: Experiment; setExp
             onChange={replaceRun}
             onCreated={addRun}
             onSelect={(id) => update({ run: id })}
+            onRunAgain={(id) => openTemplate(id)}
+            info={executionInfo}
             onDeleted={(id) => {
               setExperiment((e) => ({ ...e, runs: e.runs.filter((r) => r.id !== id).map((r) => (r.based_on_id === id ? { ...r, based_on_id: null } : r)) }))
               update({ run: null })
@@ -166,11 +231,16 @@ function Console({ experiment, setExperiment }: { experiment: Experiment; setExp
               icon={FlaskConical}
               size="sm"
               title="No runs yet"
-              description="A run is one attempt at the experiment: its configuration, what happened, and the results it produced. Record the first one when you plan or start it."
+              description="A run is one attempt at the experiment: its configuration, what happened, and the results it produced. Record one you ran elsewhere, or have Axiom run one of its predefined templates."
               actions={
-                <Button variant="primary" size="sm" onClick={newRun}>
-                  <Plus /> Record a run
-                </Button>
+                <>
+                  <Button variant="primary" size="sm" onClick={newRun}>
+                    <Plus /> Record a run
+                  </Button>
+                  <Button size="sm" onClick={() => openTemplate()}>
+                    <Cpu /> Run a template
+                  </Button>
+                </>
               }
             />
           </div>
@@ -188,7 +258,7 @@ function Header({
 }: {
   experiment: Experiment
   setExperiment: (update: (current: Experiment) => Experiment) => void
-  view: 'runs' | 'compare'
+  view: 'runs' | 'compare' | 'run-template'
   onView: (view: string) => void
 }) {
   const [editing, setEditing] = useState(false)
@@ -227,7 +297,7 @@ function Header({
         <Segmented
           legend="Show"
           name="experiment-view"
-          value={view}
+          value={view === 'compare' ? 'compare' : 'runs'}
           onChange={onView}
           options={[
             { value: 'runs', label: 'Runs' },
@@ -236,7 +306,7 @@ function Header({
         />
         <p className="m-0 flex max-w-reading items-start gap-1.5 type-meta text-subtle-foreground">
           <Info aria-hidden="true" className="mt-0.5 size-3.5 shrink-0" />
-          These are your records. Axiom doesn’t run experiments, so every status, time and result here is what you report.
+          A reported run’s status, times and results are what you report. An executed run ran one of Axiom’s predefined templates, and everything about it comes from that execution.
         </p>
       </div>
     </header>
@@ -371,24 +441,30 @@ function DeleteExperiment({ experiment }: { experiment: Experiment }) {
 
 type LedgerProps = {
   experiment: Experiment
-  view: 'runs' | 'compare'
+  view: 'runs' | 'compare' | 'run-template'
   selectedId: string | null
   compared: Set<string>
   onSelect: (runId: string) => void
   onToggle: (runId: string) => void
   onNewRun: () => void
+  onRunTemplate: () => void
 }
 
 /** The experiment's runs, oldest first. In the comparison, each has a checkbox instead. */
-function RunLedger({ experiment, view, selectedId, compared, onSelect, onToggle, onNewRun }: LedgerProps) {
+function RunLedger({ experiment, view, selectedId, compared, onSelect, onToggle, onNewRun, onRunTemplate }: LedgerProps) {
   const lead = experiment.metrics[0]?.name
   return (
     <div className="grid gap-2 p-3">
-      <div className="flex items-center justify-between gap-2 px-1">
+      <div className="grid gap-2 px-1">
         <h2 className="m-0 type-subheading text-foreground">{view === 'compare' ? `Compare ${compared.size} of ${experiment.runs.length}` : plural(experiment.runs.length, 'run')}</h2>
-        <Button size="sm" variant={experiment.runs.length ? 'secondary' : 'primary'} onClick={onNewRun}>
-          <Plus /> Record a run
-        </Button>
+        <div className="flex flex-wrap gap-2">
+          <Button size="sm" variant={experiment.runs.length ? 'secondary' : 'primary'} onClick={onNewRun}>
+            <Plus /> Record a run
+          </Button>
+          <Button size="sm" variant="secondary" onClick={onRunTemplate} aria-current={view === 'run-template' || undefined}>
+            <Cpu /> Run a template
+          </Button>
+        </div>
       </div>
       {experiment.runs.length > 0 && (
         <ol role="list" className="m-0 grid list-none gap-1 p-0">
@@ -397,7 +473,15 @@ function RunLedger({ experiment, view, selectedId, compared, onSelect, onToggle,
             const summary = (
               <span className="grid min-w-0 flex-1 gap-1">
                 <span className="flex items-center justify-between gap-2">
-                  <span className="truncate type-body font-semibold text-foreground">{run.name}</span>
+                  <span className="flex min-w-0 items-center gap-1.5">
+                    {run.origin === 'executed' && (
+                      <>
+                        <Cpu aria-hidden="true" className="size-3.5 shrink-0 text-muted-foreground" />
+                        <span className="sr-only">Executed by Axiom: </span>
+                      </>
+                    )}
+                    <span className="truncate type-body font-semibold text-foreground">{run.name}</span>
+                  </span>
                   <StatusMark status={run.status} />
                 </span>
                 <span className="flex items-center justify-between gap-2 type-meta text-subtle-foreground">
@@ -406,8 +490,12 @@ function RunLedger({ experiment, view, selectedId, compared, onSelect, onToggle,
                       <>
                         <span className="font-mono">{lead}</span> <span className="text-foreground tabular-nums">{formatNumber(leadValue)}</span>
                       </>
-                    ) : run.status === 'planned' ? (
-                      'No results yet'
+                    ) : run.status === 'queued' ? (
+                      'Waiting for the worker'
+                    ) : run.status === 'running' && run.origin === 'executed' ? (
+                      `Running, ${Math.round((run.execution?.progress ?? 0) * 100)}%`
+                    ) : run.status === 'planned' || (run.origin === 'executed' && run.status !== 'completed') ? (
+                      'No results'
                     ) : (
                       'No final value recorded'
                     )}
@@ -426,11 +514,11 @@ function RunLedger({ experiment, view, selectedId, compared, onSelect, onToggle,
                 ) : (
                   <button
                     type="button"
-                    aria-current={run.id === selectedId || undefined}
+                    aria-current={(view === 'runs' && run.id === selectedId) || undefined}
                     onClick={() => onSelect(run.id)}
                     className={cn(
                       'flex w-full cursor-pointer items-start rounded-sm px-2.5 py-2 text-left transition-colors',
-                      run.id === selectedId ? 'bg-card shadow-raised ring-1 ring-primary/40' : 'hover:bg-accent',
+                      view === 'runs' && run.id === selectedId ? 'bg-card shadow-raised ring-1 ring-primary/40' : 'hover:bg-accent',
                     )}
                   >
                     {summary}
@@ -443,4 +531,17 @@ function RunLedger({ experiment, view, selectedId, compared, onSelect, onToggle,
       )}
     </div>
   )
+}
+
+/** The template form needs the templates and limits: their loading and error states. */
+function TemplatePane({ info, render }: { info: ReturnType<typeof useApiQuery<ExecutionInfo>>; render: (info: ExecutionInfo) => React.ReactNode }) {
+  if (info.status === 'loading') return <span className="m-4 skeleton block h-64 md:m-6" aria-hidden="true" />
+  if (info.status === 'error') {
+    return (
+      <div className="p-4 md:p-6">
+        <ErrorNotice title="Couldn't load the templates" error={info.error} onRetry={info.reload} />
+      </div>
+    )
+  }
+  return render(info.data)
 }

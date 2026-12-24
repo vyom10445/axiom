@@ -453,3 +453,14 @@ Sentence case. Plain verbs that say what happens ("Upload a paper", not "Submit"
   - Curves in a `LineChart`, up to three runs in `SERIES` order by slot, so a run keeps its colour.
   - A sentence on what single runs can and can't show.
 - **Copy:** "Record a run", "Report completed", "Copy into a new run", "Save results". Feedback toasts repeat the action ("Reported completed", "Results saved").
+
+### Experiment execution (Session 4.8)
+
+- **Two kinds of run, always labelled:** "Reported by you" or "Executed by Axiom" under the run's name, and a `Cpu` mark (with screen-reader text) before an executed run's name in the ledger. The header's note says what each kind means.
+- **Queued:** a neutral `Badge` with an `Hourglass` icon, between planned and running.
+- **The template form** (the main pane, `?view=run-template`): the same raised `card` sections as a run. Templates are radio cards (title and summary); each parameter has a mono label, an `Input` (or `NativeSelect` for a choice), and its description and bounds in words below it; an invalid value shows a `warning` line and disables **Queue the run**. Limits are a sentence with a `ShieldCheck` icon, not a spec table.
+- **Worker status:** a `success` dot and a sentence when a worker is running; otherwise a `warning` line with `TriangleAlert` and the command to start one in an inline `code` chip.
+- **Running:** a 6 px `progressbar` (a `muted` track, a `primary` fill, its width transition off for reduced motion) with the percent in `tabular-nums`, and **Cancel the run**, which becomes "Stopping" while the worker stops it.
+- **How it ended:** a bordered box with the failure's short name (a `destructive` triangle when failed) and its detail sentence, and a line saying that nothing it reported was saved. The environment is a definition list like the run's times; the log is a `details` with a mono `pre` on the `field` surface.
+- **Results of an executed run** are read-only: a table of final values (mono names, `tabular-nums`) and a `LineChart` per curve, in `SERIES[0]`.
+- **Copy:** "Run a template", "Queue the run", "Cancel the run", "Run again with changes". Toasts: "Run 1 queued" (with whether a worker will pick it up), "Run 1 cancelled", "Stopping Run 1", "Not queued".

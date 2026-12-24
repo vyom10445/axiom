@@ -1,20 +1,23 @@
 """Request and response schemas for /api/v1/experiments (the Experiment Lab's records).
 
-Everything here is a *record*: what the user designed, configured and reports. Nothing in
-these shapes says Axiom executed anything, and no field is filled in by the server except
-ids and timestamps (a run's `started_at` / `completed_at` default to the moment its status
-was reported, when no time is given).
+A run is either a *record* the user reports (`origin` "reported", Session 4.7: its status,
+times and values are the user's; `started_at` / `completed_at` default to the moment a
+status is reported) or an *execution* of a predefined template (`origin` "executed",
+Session 4.8: its status, times, logs and values come from the execution, `execution` holds
+the details). The two are never mixed: an executed run's results can't be edited.
 
 Shapes:
     ExperimentCreate / ExperimentUpdate    the question: hypothesis, method, dataset, metrics to judge by
     RunCreate / RunUpdate                  one attempt: parameters, status, times, notes
     MetricsReplace                         a run's results: final values and curves, replaced as a whole
+    ExecutionCreate                        queue a predefined template with parameters (Session 4.8)
+    ExecutionInfo                          the templates, limits and whether a worker is running
     ExperimentRead, ExperimentList         what the server returns
 """
 
 import uuid
 from datetime import datetime
-from typing import Annotated, Literal
+from typing import Annotated, Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, StrictBool, StrictFloat, StrictInt, StringConstraints, field_validator, model_validator
 
@@ -38,7 +41,10 @@ ParameterValue = (
     | Annotated[str, StringConstraints(max_length=500)]
 )
 
-RunStatus = Literal["planned", "running", "completed", "failed", "cancelled"]
+# What a user can report about a run done elsewhere ("queued" belongs to execution only).
+ReportedStatus = Literal["planned", "running", "completed", "failed", "cancelled"]
+RunStatus = Literal["planned", "queued", "running", "completed", "failed", "cancelled"]
+Origin = Literal["reported", "executed"]
 Goal = Literal["higher", "lower"]
 
 MAX_PARAMETERS = 100
@@ -155,7 +161,7 @@ class RunCreate(_RunFields):
 
     name: Name | None = None
     parameters: Annotated[list[Parameter], Field(max_length=MAX_PARAMETERS)] | None = None
-    status: RunStatus = "planned"
+    status: ReportedStatus = "planned"
     based_on_id: uuid.UUID | None = None
 
 
@@ -164,7 +170,7 @@ class RunUpdate(_RunFields):
 
     name: Name | None = None
     parameters: Annotated[list[Parameter], Field(max_length=MAX_PARAMETERS)] | None = None
-    status: RunStatus | None = None
+    status: ReportedStatus | None = None
 
     @field_validator("name", "parameters", "status", mode="before")
     @classmethod
@@ -242,6 +248,10 @@ class RunRead(BaseModel):
     completed_at: datetime | None
     # Sorted by name; each with its final value and/or its points in step order.
     metrics: list[MetricRecord]
+    # How the run came to be (Session 4.8): "reported" by the user, or "executed" by Axiom
+    # from a predefined template. Everything below is set only for executed runs.
+    origin: Origin
+    execution: "ExecutionRead | None"
 
 
 class ExperimentRead(BaseModel):
@@ -262,6 +272,7 @@ class ExperimentRead(BaseModel):
 
 class RunCounts(BaseModel):
     planned: int = 0
+    queued: int = 0
     running: int = 0
     completed: int = 0
     failed: int = 0
@@ -285,3 +296,88 @@ class ExperimentSummary(BaseModel):
 
 class ExperimentList(BaseModel):
     items: list[ExperimentSummary]  # most recent activity first
+
+
+# --- execution (Session 4.8, §4.20) ------------------------------------------------
+
+
+class ExecutionRead(BaseModel):
+    """What Axiom's execution recorded about an executed run."""
+
+    template: str
+    template_version: int
+    queued_at: datetime | None
+    heartbeat_at: datetime | None  # the worker's last sign of life while running
+    progress: float | None  # 0–1, as the template reports it
+    cancel_requested: bool
+    failure_code: str | None  # timeout, cpu_limit, memory_limit, crashed, bad_output, worker_lost, cancelled
+    failure_detail: str | None
+    logs: str | None
+    # Python, numpy, platform, the limits, duration and peak memory (once it ran)
+    environment: dict[str, Any] | None
+
+
+RunRead.model_rebuild()
+
+TemplateParamValue = StrictBool | SafeInt | Annotated[StrictFloat, Field(allow_inf_nan=False)] | Annotated[str, StringConstraints(max_length=100)]
+
+
+class ExecutionCreate(_RequestBody):
+    """Queue a predefined template. `parameters` are by name; missing ones take the template's
+    defaults, and each is checked against the template's bounds (422 otherwise)."""
+
+    template: Annotated[str, StringConstraints(min_length=1, max_length=50)]
+    parameters: Annotated[dict[Key, TemplateParamValue], Field(max_length=MAX_PARAMETERS)] = {}
+    name: Name | None = None
+    notes: LongText | None = None
+    based_on_id: uuid.UUID | None = None
+
+
+class TemplateParamRead(BaseModel):
+    name: str
+    kind: Literal["float", "int", "choice"]
+    default: float | int | str
+    description: str
+    minimum: float | None
+    maximum: float | None
+    choices: list[str]
+    log: bool
+
+
+class TemplateMetricRead(BaseModel):
+    name: str
+    goal: Goal | None
+    description: str
+    curve: bool
+
+
+class TemplateRead(BaseModel):
+    id: str
+    version: int
+    title: str
+    summary: str
+    params: list[TemplateParamRead]
+    metrics: list[TemplateMetricRead]
+    notes: list[str]
+
+
+class LimitsRead(BaseModel):
+    wall_seconds: float
+    cpu_seconds: float
+    memory_mb: int
+    processes: int  # the launcher and the interpreter: a template can't start other programs
+    max_active_per_user: int
+
+
+class WorkerRead(BaseModel):
+    online: bool  # a worker's heartbeat is recent
+    last_seen_at: datetime | None
+    command: str  # how to start one
+
+
+class ExecutionInfo(BaseModel):
+    templates: list[TemplateRead]
+    limits: LimitsRead
+    worker: WorkerRead
+    # True only where the limits are implemented (Windows Job Objects); elsewhere nothing runs.
+    supported: bool

@@ -4,14 +4,19 @@
 // A comparison only ever shows what was recorded. "Best" needs the metric's goal (higher or
 // lower is better) and two or more recorded values; nothing is estimated or filled in.
 
-import type { Goal, MetricGoal, MetricPoint, ParameterValue, Run, RunStatus } from './types.ts'
+import type { Goal, MetricGoal, MetricPoint, ParameterValue, ReportedStatus, Run, RunStatus, Template, TemplateParam } from './types.ts'
 
-export const RUN_STATUSES: RunStatus[] = ['planned', 'running', 'completed', 'failed', 'cancelled']
+/** The statuses a user can report (a reported run is never "queued"). */
+export const RUN_STATUSES: ReportedStatus[] = ['planned', 'running', 'completed', 'failed', 'cancelled']
 export const FINISHED: ReadonlySet<RunStatus> = new Set(['completed', 'failed', 'cancelled'])
 /** The palette has three categorical colors, so a chart compares at most three runs' curves. */
 export const MAX_CURVE_RUNS = 3
 
 export const isFinished = (status: RunStatus) => FINISHED.has(status)
+/** Waiting for, or in, an execution: the page polls while any run is. */
+export const isActive = (status: RunStatus) => status === 'queued' || status === 'running'
+/** Has (or may have) produced results: planned and queued runs haven't started. */
+export const hasStarted = (status: RunStatus) => status !== 'planned' && status !== 'queued'
 
 const NUMBER = /^[+-]?(\d+\.?\d*|\.\d+)([eE][+-]?\d+)?$/
 
@@ -201,4 +206,37 @@ export function parseParameterLines(text: string): ParameterLines {
     found.set(name, value)
   })
   return { parameters: [...found].map(([name, value]) => ({ name, value })), errors }
+}
+
+// --- execution (Session 4.8) ---------------------------------------------------------
+
+export type TemplateField = { ok: true; value: number | string } | { ok: false; error: string }
+
+/**
+ * A template parameter's value from the form's text, checked like the server checks it
+ * (the server checks again: this is for messages while typing, not for safety).
+ */
+export function parseTemplateValue(param: TemplateParam, text: string): TemplateField {
+  if (param.kind === 'choice') {
+    return param.choices.includes(text) ? { ok: true, value: text } : { ok: false, error: `Choose one of ${param.choices.join(', ')}.` }
+  }
+  const trimmed = text.trim()
+  if (!NUMBER.test(trimmed)) return { ok: false, error: 'Enter a number.' }
+  const value = Number(trimmed)
+  if (param.kind === 'int' && !Number.isInteger(value)) return { ok: false, error: 'Enter a whole number.' }
+  if (param.minimum !== null && param.maximum !== null && (value < param.minimum || value > param.maximum)) {
+    return { ok: false, error: `Between ${formatNumber(param.minimum)} and ${formatNumber(param.maximum)}.` }
+  }
+  return { ok: true, value }
+}
+
+/** The form's starting text per parameter: the template's defaults, or a run's values to run again. */
+export function templateTexts(template: Template, from?: Run): Record<string, string> {
+  const given = new Map(from?.parameters.map((p) => [p.name, p.value]))
+  return Object.fromEntries(
+    template.params.map((p) => {
+      const value = given.get(p.name)
+      return [p.name, String(value !== undefined && typeof value !== 'boolean' ? value : p.default)]
+    }),
+  )
 }
