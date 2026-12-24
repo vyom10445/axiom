@@ -7,6 +7,7 @@ import { ErrorNotice } from '@/components/ErrorNotice'
 import { useToast } from '@/components/feedback/toast-context'
 import { ModuleGlyph } from '@/components/ModuleGlyph'
 import { PageHeader } from '@/components/PageHeader'
+import { VisualizationRecommendations, VisualizationRecommendationsPointer } from '@/components/VisualizationRecommendations'
 import {
   AlertDialog,
   AlertDialogCancel,
@@ -172,7 +173,8 @@ function Analysis({ paper }: { paper: IntelligencePaper }) {
             </p>
           )}
           <Provenance analysis={analysis} />
-          <AnalysisView analysis={analysis} />
+          <VisualizationRecommendationsPointer analysis={analysis} />
+          <AnalysisView analysis={analysis} after={<VisualizationRecommendations analysis={analysis} />} />
         </div>
       )}
     </>

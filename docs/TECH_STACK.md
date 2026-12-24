@@ -314,3 +314,11 @@ New dependencies are added only with a stated reason, recorded here.
 - **Code splitting:** these packages are a separate `viz` chunk (`vite.config.ts`, 89 kB gzip of JavaScript, mostly KaTeX; its fonts are separate files the browser fetches when used). It loads only with the Visual Lab and is never preloaded. Each visualization is its own lazy chunk (4–7 kB gzip).
 - **Tests use Node's own runner** (`node --test`, Node 24 strips TypeScript types natively): `pnpm test` runs `src/**/*.test.ts`, 52 tests of the visualizations' math. There's no test dependency (no Vitest or Jest). The cost is that test files import with relative paths and `.ts` extensions and use only erasable TypeScript. They're excluded from `tsconfig.app.json` and checked by `tsconfig.test.json` (Node types).
 - **Data colors** are a separate palette (`--data-1..3`, `--seq-lo/hi`, `--div-neg/mid/pos` in `index.css`), checked with the dataviz palette validator against Axiom's raised surfaces. In dark, the three categorical slots pass every check. In light, slots 2 and 3 are under 3:1 contrast, so every series also carries a visible label. The diverging pair passes in both themes. This replaces the "chart library and data palette" row that was planned.
+
+## Session 4.5: Contextual visualization recommendations
+
+**No new dependencies.** Concept matching is a table of regular expressions in TypeScript (`app/visualization-concepts.ts`), tested with Node's runner like the Visual Lab's math. Two alternatives were rejected:
+- another LLM request: the stored analysis already names the methods, and a request would cost quota, vary between runs and couldn't explain itself;
+- embedding matching: the patterns cover the five visualizations' concepts precisely. Embeddings stay a deferred option for wording the patterns miss (ARCHITECTURE §8).
+
+The five spec files now import `params.ts` with its extension, so the test config (Node module rules) can type-check them.

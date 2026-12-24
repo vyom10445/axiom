@@ -1,11 +1,13 @@
 import { ExternalLink, X } from 'lucide-react'
-import { useRef } from 'react'
+import { useCallback, useRef } from 'react'
 import { Link } from 'react-router'
 import { Button } from '@/components/ui/button'
 import { Tooltip } from '@/components/ui/tooltip'
+import { VisualizationRecommendations } from '@/components/VisualizationRecommendations'
+import { useApiQuery } from '@/hooks/useApiQuery'
 import { longDate } from '@/lib/format'
 import { cn } from '@/lib/utils'
-import type { ReaderPaper } from './api'
+import { getAnalysis, type ReaderPaper } from './api'
 
 export type PanelView = 'details' | 'ask'
 
@@ -144,6 +146,8 @@ export function PaperDetails({ paper, pageCount, recordHref }: { paper: ReaderPa
         </p>
       )}
 
+      <RelatedVisualizations paperId={paper.id} />
+
       {paper.abstract && (
         <section aria-labelledby="reader-abstract" className="grid gap-2 border-t border-border pt-5">
           <h3 id="reader-abstract" className="m-0 type-subheading text-foreground">
@@ -162,6 +166,43 @@ export function PaperDetails({ paper, pageCount, recordHref }: { paper: ReaderPa
         </Link>
       </div>
     </div>
+  )
+}
+
+/** Visual Lab suggestions from the stored analysis. Reading it is free; analyzing is the analysis page's job. */
+function RelatedVisualizations({ paperId }: { paperId: string }) {
+  const fetcher = useCallback((signal: AbortSignal) => getAnalysis(paperId, signal), [paperId])
+  const query = useApiQuery(fetcher)
+  const analysisHref = `/intelligence/${paperId}`
+
+  if (query.status === 'success') return <VisualizationRecommendations analysis={query.data} compact whyHref={analysisHref} />
+  return (
+    <section aria-labelledby="viz-recs-compact" className="grid gap-2 border-t border-border pt-5">
+      <h3 id="viz-recs-compact" className="m-0 type-subheading text-foreground">
+        In the Visual Lab
+      </h3>
+      {query.status === 'loading' && (
+        <p role="status" className="m-0 type-meta text-subtle-foreground">
+          Looking for related visualizations
+        </p>
+      )}
+      {query.status === 'error' && query.error.status === 404 && (
+        <p className="m-0 type-body text-muted-foreground">
+          Visualizations are suggested from the paper’s analysis, and it hasn’t been analyzed yet.{' '}
+          <Link to={analysisHref} className="rounded-xs text-primary no-underline hover:underline">
+            Analyze it
+          </Link>
+        </p>
+      )}
+      {query.status === 'error' && query.error.status !== 404 && (
+        <p className="m-0 type-body text-muted-foreground">
+          Couldn’t load the paper’s analysis, so no visualizations are suggested.{' '}
+          <button type="button" onClick={query.reload} className="rounded-xs text-primary hover:underline">
+            Try again
+          </button>
+        </p>
+      )}
+    </section>
   )
 }
 

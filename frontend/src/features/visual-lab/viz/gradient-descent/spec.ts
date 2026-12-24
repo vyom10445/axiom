@@ -1,4 +1,4 @@
-import type { ParamSpecs } from '../../params'
+import type { ParamSpecs } from '../../params.ts'
 
 export const SURFACE_OPTIONS = [
   { value: 'bowl', label: 'Stretched bowl' },

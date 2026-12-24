@@ -33,6 +33,20 @@ export function getPaper(id: string, signal: AbortSignal): Promise<ReaderPaper> 
   return apiRequest<ReaderPaper>(`/papers/${encodeURIComponent(id)}`, { signal })
 }
 
+/**
+ * The slice of the paper's stored analysis (backend/app/schemas/paper_analysis.py) the Reader
+ * needs to suggest Visual Lab visualizations: free to read, never generated from here.
+ * Rejects with a 404 ApiError when the paper hasn't been analyzed.
+ */
+export type ReaderAnalysis = {
+  sections: { key: string; title: string; items: { text: string; label: string | null; status: 'stated' | 'inferred' | 'unsupported'; sources: number[] }[] }[]
+  passages: { number: number; page_label: string }[]
+}
+
+export function getAnalysis(id: string, signal: AbortSignal): Promise<ReaderAnalysis> {
+  return apiRequest<ReaderAnalysis>(`/papers/${encodeURIComponent(id)}/analysis`, { signal })
+}
+
 export const RECENT_LIMIT = 50
 
 /** The most recently added papers, for choosing one to read. */

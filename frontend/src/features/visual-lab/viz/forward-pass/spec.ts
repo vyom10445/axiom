@@ -1,4 +1,4 @@
-import type { ParamSpecs } from '../../params'
+import type { ParamSpecs } from '../../params.ts'
 
 export const SPECS = {
   x1: { kind: 'number', label: 'Input x₁', min: -2, max: 2, step: 0.05, default: 1, hint: 'Or drag the point on the input map.' },

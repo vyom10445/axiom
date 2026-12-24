@@ -397,3 +397,13 @@ Sentence case. Plain verbs that say what happens ("Upload a paper", not "Submit"
   - the RAG demo says it matches words, not meanings;
   - the generation stage explains, and never shows a made-up answer;
   - a stage not yet computed shows "?", not a placeholder number.
+
+### Visualization recommendations (Session 4.5)
+
+- **"In the Visual Lab"** appears in two places:
+  - the analysis page (`type-heading`, after the ten aspects), with a one-line pointer under the provenance ("3 Visual Lab visualizations explain methods found in this analysis. See them");
+  - the Reader's details tab (`type-subheading`, compact, above the abstract).
+- **A card per visualization:** the icon on a `create` stage tint, the title as the link, the fit in `type-meta` ("Shows a method this paper uses" or "Background for this paper’s methods"). Then each concept, with a left rule: its name (", background" when it is), the analysis quote with its aspect and pages and the matched words in `strong`, then the relation in `text-muted-foreground`.
+- **Compact:** the title link and one line, "Shows self-attention and multi-head attention; background for attention mechanisms". Names keep their case (`inlineName`: TF-IDF, the Transformer). Then the disclaimer and "Why each is suggested", which lands on the analysis page's section.
+- **Always the disclaimer:** "These explain each idea on small, hand-set examples. None of them reproduces this paper’s model, data or results."
+- **No match:** a sentence, what the analysis named, and "See all visualizations". **Not analyzed:** a sentence and "Analyze it" (a link, never an action that spends quota).

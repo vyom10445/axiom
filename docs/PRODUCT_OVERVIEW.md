@@ -82,6 +82,8 @@ Axiom is an **AI-powered research and experimentation platform**. It covers the 
 - **the Transformer's architecture**, with exact parameter counts and shapes;
 - **a RAG pipeline**, from chunking and TF-IDF retrieval to prompt assembly.
 
+Papers link to them (Session 4.5): a paper's analysis and its Reader panel suggest the visualizations that explain its methods, each with the reason it was suggested, and say so when none applies.
+
 *Deferred:* charts from extracted results, concept and architecture diagrams of papers, trends over time, and figure export.
 
 ### 8. Experiment Lab

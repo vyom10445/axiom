@@ -17,7 +17,7 @@ const stage = STAGE_STYLES.understand
  * A section with nothing found says "not found in the passages analyzed", never
  * "the paper doesn't say", because only part of the paper was read.
  */
-export function AnalysisView({ analysis }: { analysis: PaperAnalysis }) {
+export function AnalysisView({ analysis, after }: { analysis: PaperAnalysis; after?: React.ReactNode }) {
   const passages = new Map(analysis.passages.map((p) => [p.number, p]))
   return (
     <div className="grid gap-10 lg:grid-cols-[13rem_minmax(0,1fr)] lg:gap-12">
@@ -26,6 +26,7 @@ export function AnalysisView({ analysis }: { analysis: PaperAnalysis }) {
         {analysis.sections.map((section) => (
           <Section key={section.key} section={section} passages={passages} paperId={analysis.paper_id} />
         ))}
+        {after}
       </div>
     </div>
   )
