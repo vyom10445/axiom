@@ -10,10 +10,11 @@
 @import 'tailwindcss';
 
 /* Self-hosted variable fonts (no requests to third-party font CDNs).
-   Mona Sans (width + weight axes) is the display voice, set expanded.
+   Schibsted Grotesk is the display voice: drawn for news publishing, crisp and
+   compact, and its I has serifs, so it keeps Atkinson's promise at large sizes.
    Atkinson Hyperlegible is the reading and data voice: look-alike characters
    (l I 1, 0 O, rn m) stay distinct, so DOIs, parameters and citations read correctly. */
-@import '@fontsource-variable/mona-sans/wdth.css'; /* width 75–125%, weight 200–900 */
+@import '@fontsource-variable/schibsted-grotesk/wght.css'; /* weight 400–900 */
 @import '@fontsource-variable/atkinson-hyperlegible-next/wght.css';
 @import '@fontsource-variable/atkinson-hyperlegible-next/wght-italic.css';
 @import '@fontsource-variable/atkinson-hyperlegible-mono/wght.css';
@@ -42,10 +43,10 @@
   --graphite: #a3a8b9; /* 8.4 / 8.0 / 7.5 / 6.9 / 7.2 */
   --pencil: #868b9e; /* 5.9 / 5.6 / 5.2 / 4.9 / 5.0 */
 
-  --signal: #8a9bff; /* actions, links, focus: 7.8 / 7.4 / 6.9 / 6.4 / 6.7 */
-  --signal-hover: #9dabff;
-  --signal-pressed: #7487f5;
-  --on-signal: #08090e; /* 7.8 on signal */
+  --signal: #62aaff; /* actions, links, focus: 8.3 / 7.9 / 7.4 / 6.8 / 7.1. Clearly bluer than --understand */
+  --signal-hover: #82bbff;
+  --signal-pressed: #4b93ec;
+  --on-signal: #08090e; /* 8.3 on signal */
 
   --highlighter: #e9d65a; /* selection and marked passages */
   --on-highlighter: #12152a; /* stays dark in both themes */
@@ -105,9 +106,9 @@
   --graphite: #4b5064; /* 6.6 / 7.8 / 8.0 */
   --pencil: #5c6175; /* 5.1 / 6.0 / 6.1 */
 
-  --signal: #2a48e0; /* 5.6 / 6.6 / 6.8; white on it 6.8 */
-  --signal-hover: #2340c8;
-  --signal-pressed: #1c33a6;
+  --signal: #0b5cc7; /* 5.2 / 6.1 / 6.2; white on it 6.2 */
+  --signal-hover: #094ea9;
+  --signal-pressed: #073f8a;
   --on-signal: #ffffff;
 
   --highlighter: #f7e463;
@@ -236,9 +237,9 @@
   --color-transparent: transparent;
   --color-current: currentColor;
 
-  /* Typefaces: font-display (titles, wordmark; set expanded), font-sans
+  /* Typefaces: font-display (titles, wordmark), font-sans
      (everything else), font-mono (code, parameters, identifiers only). */
-  --font-display: 'Mona Sans Variable', 'Atkinson Hyperlegible Next Variable', ui-sans-serif, sans-serif;
+  --font-display: 'Schibsted Grotesk Variable', 'Atkinson Hyperlegible Next Variable', ui-sans-serif, sans-serif;
   --font-sans: 'Atkinson Hyperlegible Next Variable', ui-sans-serif, system-ui, sans-serif;
   --font-mono: 'Atkinson Hyperlegible Mono Variable', ui-monospace, Consolas, monospace;
 
@@ -285,6 +286,9 @@
   /* Widths: prose stays under ~72 characters; pages cap at 72rem. */
   --container-reading: 42rem;
   --container-page: 72rem;
+
+  /* Space between the sections of a public page: py-section. App pages stay denser. */
+  --spacing-section: clamp(5rem, 3rem + 8vw, 10rem);
 }
 
 /* -----------------------------------------------------------------------------
@@ -326,10 +330,9 @@
     color: var(--on-highlighter);
   }
 
-  /* The display face is always set expanded. Tracking utilities still override. */
+  /* The display face is set tight. Tracking utilities still override. */
   .font-display {
-    font-stretch: 118%;
-    letter-spacing: -0.025em;
+    letter-spacing: -0.03em;
   }
 
   /* Icon system: Lucide everywhere, one stroke weight. */
@@ -369,21 +372,31 @@
 /* -----------------------------------------------------------------------------
    4. Type roles. Each pairs family, size, weight, line height and tracking, so
       hierarchy is consistent everywhere. Color is applied separately.
-        type-display   dashboard greeting           Mona 600, 40 → 56
-        type-title     page titles (h1)             Mona 600, 30 → 40
-        type-heading   section headings (h2)        Mona 600, 18
+        type-hero      public pages' opening line   Schibsted 500, 44 → 88
+        type-display   dashboard greeting           Schibsted 550, 40 → 56
+        type-title     page titles (h1)             Schibsted 550, 30 → 40
+        type-heading   section headings (h2)        Schibsted 600, 18
         type-subheading card / group titles (h3)    Atkinson 600, 14
         type-lead      page descriptions            Atkinson 400, 16 / 26
         type-body      interface text               Atkinson 400, 14 / 20
         type-meta      metadata, captions, hints    Atkinson 500, 12 / 16
    -------------------------------------------------------------------------- */
+/* One per page, on public pages only: large type is lighter and tighter. */
+@utility type-hero {
+  font-family: var(--font-display);
+  font-weight: 500;
+  font-size: clamp(2.75rem, 1.4rem + 5.6vw, 5.5rem);
+  line-height: 0.98;
+  letter-spacing: -0.045em;
+  text-wrap: balance;
+}
+
 @utility type-display {
   font-family: var(--font-display);
-  font-stretch: 118%;
-  font-weight: 600;
+  font-weight: 550;
   font-size: 2.5rem;
   line-height: 1.05;
-  letter-spacing: -0.03em;
+  letter-spacing: -0.038em;
   @media (width >= 48rem) {
     font-size: 3.5rem;
   }
@@ -391,11 +404,10 @@
 
 @utility type-title {
   font-family: var(--font-display);
-  font-stretch: 115%;
-  font-weight: 600;
+  font-weight: 550;
   font-size: 1.875rem;
   line-height: 1.1;
-  letter-spacing: -0.025em;
+  letter-spacing: -0.033em;
   @media (width >= 48rem) {
     font-size: 2.5rem;
   }
@@ -403,11 +415,10 @@
 
 @utility type-heading {
   font-family: var(--font-display);
-  font-stretch: 108%;
   font-weight: 600;
   font-size: 1.125rem;
   line-height: 1.5rem;
-  letter-spacing: -0.012em;
+  letter-spacing: -0.018em;
 }
 
 @utility type-subheading {
@@ -576,6 +587,22 @@
   from {
     opacity: 0;
     transform: translateY(6px);
+  }
+}
+
+/* The highlighter drawn across a passage, once: the brand's one entrance (TracedClaim). */
+@keyframes mark-in {
+  from {
+    background-size: 0% 100%;
+  }
+}
+
+@utility mark-sweep {
+  color: var(--on-highlighter);
+  background: linear-gradient(var(--highlighter), var(--highlighter)) no-repeat 0 0 / 100% 100%;
+  padding-block: 0.1em;
+  @media (prefers-reduced-motion: no-preference) {
+    animation: mark-in 900ms 350ms var(--ease-out) backwards;
   }
 }
 

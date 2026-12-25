@@ -10,17 +10,18 @@ import type { ModuleDefinition, StageId } from '@/types/module'
 
 /*
  * The research map: Axiom's ten modules and the flows between them
- * (MODULE_FLOWS, from docs/PRODUCT_OVERVIEW.md), drawn as an instrument.
+ * (MODULE_FLOWS in app/modules.ts), drawn as an instrument. A planned flow is dashed
+ * and never animates: nothing moves along it yet.
  *
  * Layout follows the product's own semantics:
  *  - Research Library is "the shared data foundation": a rail along the bottom.
- *  - AI Research Agents "act on any module": a rail along the top.
+ *  - AI Research Agents coordinate the others: a rail along the top.
  *  - The other eight modules sit between them on a column grid, left to right
  *    in the order work flows, banded by stage.
  * Edges are orthogonal routes with rounded corners (like a transit map), set
- * explicitly per edge so nothing overlaps or detours. The one crossing the
- * topology forces (Experiments → Library under Visual Lab → Workspace) is
- * drawn as a bridge: every edge has a casing in the surface color.
+ * explicitly per edge so nothing overlaps or detours. The crossings the topology
+ * forces (Experiments → Library, Intelligence → Agents) are drawn as bridges:
+ * every edge has a casing in the surface color.
  *
  * Two layers share one coordinate space (VIEW_W × VIEW_H): an SVG for bands
  * and edges, and HTML buttons for nodes (real focus, crisp text). The
@@ -62,6 +63,10 @@ const ROUTES: Record<string, Point[]> = {
   'intelligence>library': [[372, 294], [372, 330]],
   'reader>graph': [[276, 190], [468, 190]],
   'intelligence>graph': [[424, 262], [496, 262], [496, 222]],
+  'intelligence>gaps': [[424, 278], [668, 278], [668, 222]],
+  'intelligence>visual-lab': [[408, 294], [408, 307], [816, 307], [816, 294]],
+  'intelligence>agents': [[372, 230], [372, 50]],
+  'gaps>agents': [[668, 158], [668, 50]],
   'graph>gaps': [[572, 190], [616, 190]],
   'gaps>experiment-lab': [[720, 190], [742, 190], [742, 118], [764, 118]],
   'gaps>visual-lab': [[720, 190], [742, 190], [742, 262], [764, 262]],
@@ -72,7 +77,7 @@ const ROUTES: Record<string, Point[]> = {
 }
 
 /** Where edges meet a rail ("taps"). */
-const TAPS = { bottom: [76, 208, 372, 890], top: [816, 964] }
+const TAPS = { bottom: [76, 208, 372, 890], top: [372, 668, 816, 964] }
 
 /** Stage bands between the rails. */
 const BANDS: Record<StageId, [number, number]> = {
@@ -168,7 +173,6 @@ export function ResearchMap() {
       if (f.from === activeId) linked.add(f.to)
       if (f.to === activeId) linked.add(f.from)
     }
-    if (activeId === 'agents') MODULES.forEach((m) => linked.add(m.id))
   }
 
   const stateOf = (id: string): NodeState => ({
@@ -223,7 +227,7 @@ export function ResearchMap() {
           <h2 id="map-title" className="m-0 type-heading text-foreground">
             How Axiom works
           </h2>
-          <p className="m-0 type-meta text-subtle-foreground">Ten modules, one connected system. Work flows left to right.</p>
+          <p className="m-0 type-meta text-subtle-foreground">Work flows left to right. Dashed links are planned, not built.</p>
         </div>
         <ul aria-label="Stages" className="m-0 flex list-none flex-wrap items-center gap-x-4 gap-y-1 p-0">
           {STAGES.map((s) => (
@@ -272,7 +276,7 @@ export function ResearchMap() {
             {MODULE_FLOWS.map((f, i) => {
               const points = ROUTES[`${f.from}>${f.to}`]
               const d = roundedPath(points)
-              const lit = activeId !== null && (f.from === activeId || f.to === activeId || activeId === 'agents')
+              const lit = activeId !== null && (f.from === activeId || f.to === activeId)
               const dim = activeId !== null && !lit
               const color = lit
                 ? STAGE_STYLES[getModule(activeId ?? f.from).stage].stroke
@@ -281,16 +285,19 @@ export function ResearchMap() {
               return (
                 <g key={`${f.from}-${f.to}`} className={cn('transition-opacity duration-200', dim && 'opacity-20')}>
                   <path d={d} fill="none" strokeWidth={7} strokeLinecap="round" className="stroke-card" />
+                  {/* A solid line under the travelling signal, so a lit flow never looks planned. */}
+                  {lit && !f.planned && <path d={d} fill="none" strokeWidth={2} strokeLinecap="round" className={cn(color, 'opacity-50')} />}
                   <path
                     d={d}
-                    pathLength={100}
+                    pathLength={f.planned ? undefined : 100}
                     fill="none"
                     strokeWidth={lit ? 2 : 1.5}
                     strokeLinecap="round"
                     className={cn(
                       color,
-                      lit && '[stroke-dasharray:2.2_1.8] motion-safe:animate-[flow_1.1s_linear_infinite]',
-                      !lit && !drawn && '[stroke-dasharray:100] motion-safe:animate-[draw-edge_800ms_var(--ease-out)_both]',
+                      f.planned && '[stroke-dasharray:2_5]',
+                      !f.planned && lit && '[stroke-dasharray:2.2_1.8] motion-safe:animate-[flow_1.1s_linear_infinite]',
+                      !f.planned && !lit && !drawn && '[stroke-dasharray:100] motion-safe:animate-[draw-edge_800ms_var(--ease-out)_both]',
                     )}
                     style={{ animationDelay: lit || drawn ? undefined : `${120 + i * 50}ms` }}
                   />
@@ -315,8 +322,8 @@ export function ResearchMap() {
             ))}
           </svg>
 
-          <MapRail module={getModule('agents')} note="Can act on every module, with your approval" placement="top" state={stateOf('agents')} {...nodeProps('agents')} />
-          <MapRail module={getModule('library')} note="The shared foundation every module reads from" placement="bottom" state={stateOf('library')} {...nodeProps('library')} />
+          <MapRail module={getModule('agents')} note="Runs analysis, comparison and gap finding as one workflow" placement="top" state={stateOf('agents')} {...nodeProps('agents')} />
+          <MapRail module={getModule('library')} note="Your papers: the foundation the other modules build on" placement="bottom" state={stateOf('library')} {...nodeProps('library')} />
           {MODULES.filter((m) => !RAIL_IDS.has(m.id)).map((m, i) => (
             <MapNode key={m.id} module={m} index={i} state={stateOf(m.id)} {...nodeProps(m.id)} />
           ))}
@@ -459,7 +466,7 @@ function Readout({
 
 function ReadoutDetails({ module }: { module: ModuleDefinition }) {
   const { upstream, downstream } = getConnections(module.id)
-  const names = (list: ModuleDefinition[]) => list.map((m) => m.shortName).join(', ')
+  const names = (list: typeof upstream) => list.map((c) => (c.planned ? `${c.module.shortName} (planned)` : c.module.shortName)).join(', ')
   return (
     <>
       <div className="min-w-0 flex-1">
@@ -474,7 +481,7 @@ function ReadoutDetails({ module }: { module: ModuleDefinition }) {
         <dd className="m-0 text-foreground">{upstream.length ? names(upstream) : 'Where research starts'}</dd>
         <dt className="text-subtle-foreground">Feeds</dt>
         <dd className="m-0 text-foreground">
-          {module.id === 'agents' ? 'Workspace, and acts on every module' : downstream.length ? names(downstream) : 'Where everything comes together'}
+          {downstream.length ? names(downstream) : 'Where everything comes together'}
         </dd>
       </dl>
     </>

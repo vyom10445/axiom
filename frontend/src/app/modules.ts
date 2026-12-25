@@ -22,8 +22,8 @@ export const STAGES: readonly StageDefinition[] = [
 
 /**
  * The module registry: the single list of Axiom's ten modules.
- * The router, the navigation, the command palette, the research map and the
- * module pages are all generated from it, so names, paths, icons, stages and
+ * The router, the navigation, the command palette and the research map
+ * are all generated from it, so names, paths, icons, stages and
  * order are defined in exactly one place.
  */
 export const MODULES: readonly ModuleDefinition[] = [
@@ -40,9 +40,9 @@ export const MODULES: readonly ModuleDefinition[] = [
 ]
 
 /**
- * How the modules connect: the diagram in docs/PRODUCT_OVERVIEW.md
- * ("How the modules connect") as data. AI Research Agents also act on every
- * module; that is shown separately rather than as ten more edges.
+ * How the modules connect. Each flow either works today, or is `planned`: in the vision
+ * (docs/PRODUCT_OVERVIEW.md, "How the modules connect") with nothing behind it yet.
+ * Remove `planned` only when the connection is built.
  */
 export const MODULE_FLOWS: readonly ModuleFlow[] = [
   { from: 'discovery', to: 'library' },
@@ -51,12 +51,16 @@ export const MODULE_FLOWS: readonly ModuleFlow[] = [
   { from: 'intelligence', to: 'library' },
   { from: 'reader', to: 'graph' },
   { from: 'intelligence', to: 'graph' },
-  { from: 'graph', to: 'gaps' },
-  { from: 'gaps', to: 'experiment-lab' },
+  { from: 'intelligence', to: 'gaps' }, // gaps are found from the stored analyses
+  { from: 'intelligence', to: 'visual-lab' }, // an analysis suggests visualizations
+  { from: 'intelligence', to: 'agents' }, // the workflow builds on analyses and a comparison…
+  { from: 'gaps', to: 'agents' }, // …and on a gap analysis
+  { from: 'graph', to: 'gaps', planned: true },
+  { from: 'gaps', to: 'experiment-lab', planned: true },
   { from: 'experiment-lab', to: 'library' },
-  { from: 'gaps', to: 'visual-lab' },
-  { from: 'experiment-lab', to: 'agents' },
-  { from: 'visual-lab', to: 'workspace' },
+  { from: 'gaps', to: 'visual-lab', planned: true },
+  { from: 'experiment-lab', to: 'agents', planned: true },
+  { from: 'visual-lab', to: 'workspace', planned: true },
   { from: 'agents', to: 'workspace' },
 ]
 
@@ -72,11 +76,12 @@ export function getStage(id: StageId): StageDefinition {
   return STAGES.find((s) => s.id === id)!
 }
 
-/** The modules that feed into `id`, and the ones it feeds. */
+/** The modules that feed into `id`, and the ones it feeds; each says whether that's only planned. */
 export function getConnections(id: string) {
+  const end = (moduleId: string, planned = false) => ({ module: getModule(moduleId), planned })
   return {
-    upstream: MODULE_FLOWS.filter((f) => f.to === id).map((f) => getModule(f.from)),
-    downstream: MODULE_FLOWS.filter((f) => f.from === id).map((f) => getModule(f.to)),
+    upstream: MODULE_FLOWS.filter((f) => f.to === id).map((f) => end(f.from, f.planned)),
+    downstream: MODULE_FLOWS.filter((f) => f.from === id).map((f) => end(f.to, f.planned)),
   }
 }
 
@@ -90,12 +95,3 @@ export const STAGE_STYLES: Record<StageId, { text: string; bg: string; tint: str
   create: { text: 'text-stage-create', bg: 'bg-stage-create', tint: 'bg-stage-create/12', ring: 'ring-stage-create/30', stroke: 'stroke-stage-create', fill: 'fill-stage-create', ringStrong: 'ring-stage-create/70' },
   orchestrate: { text: 'text-stage-orchestrate', bg: 'bg-stage-orchestrate', tint: 'bg-stage-orchestrate/12', ring: 'ring-stage-orchestrate/30', stroke: 'stroke-stage-orchestrate', fill: 'fill-stage-orchestrate', ringStrong: 'ring-stage-orchestrate/70' },
 }
-
-/** The four layout archetypes (docs/DESIGN_SYSTEM.md §6), in words. */
-export const LAYOUT_LABEL: Record<ModuleDefinition['layout'], { name: string; description: string }> = {
-  document: { name: 'Document', description: 'A reading and list layout: a calm column, width-limited for long text.' },
-  reader: { name: 'Reader', description: 'The paper on one side; notes, questions and citations on the other.' },
-  canvas: { name: 'Canvas', description: 'A full-bleed interactive surface with floating tools and an inspector.' },
-  console: { name: 'Console', description: 'Dense, resizable panes for runs, metrics and logs.' },
-}
-

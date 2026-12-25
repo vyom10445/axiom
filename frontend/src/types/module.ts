@@ -22,18 +22,21 @@ export type ModuleDefinition = {
   shortName: string
   /** Route path, e.g. "/discovery". */
   path: `/${string}`
-  /** One-line purpose shown in navigation and on placeholder pages. */
+  /** One-line purpose shown in navigation and on the research map. */
   summary: string
   /** Lucide icon shown in navigation. */
   icon: LucideIcon
   stage: StageId
   /**
-   * Which layout archetype the module will use (docs/DESIGN_SYSTEM.md):
+   * Which layout archetype the module uses (docs/DESIGN_SYSTEM.md):
    * document (reading/list pages), reader (paper + side panel),
    * canvas (full-bleed interactive surface), console (dense panes, logs, tables).
    */
   layout: 'document' | 'reader' | 'canvas' | 'console'
 }
 
-/** A directed connection between two modules: work or data flows from → to. */
-export type ModuleFlow = { from: string; to: string }
+/**
+ * A directed connection between two modules: work or data flows from → to.
+ * `planned`: part of the product vision, but nothing carries it yet. The UI must say so.
+ */
+export type ModuleFlow = { from: string; to: string; planned?: true }

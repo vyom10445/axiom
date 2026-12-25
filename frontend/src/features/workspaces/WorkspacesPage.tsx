@@ -73,7 +73,7 @@ export function WorkspacesPage() {
         icon={<ModuleGlyph module={module} />}
         meta={<span className={cn('type-meta', STAGE_STYLES[module.stage].text)}>{stage.name}</span>}
         title={module.name}
-        description="One workspace per line of research. Each gathers its sources now, and its notes, experiments and agent runs as those modules arrive."
+        description="One workspace per line of research. Gather its papers here, then have Axiom compare and synthesize them."
       />
 
       <div className="grid gap-10">
@@ -110,7 +110,7 @@ export function WorkspacesPage() {
               tone={STAGE_STYLES.orchestrate.text}
               preview="list"
               title="No workspaces yet"
-              description="Name your first one above. A workspace gathers the sources, notes, experiments and agent runs for one research question."
+              description="Name your first one above. A workspace gathers the papers for one research question, ready to compare and synthesize."
             />
           )}
 

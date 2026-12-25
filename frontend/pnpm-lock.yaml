@@ -14,7 +14,7 @@ importers:
       '@fontsource-variable/atkinson-hyperlegible-next':
         specifier: ^5.3.1
         version: 5.3.1
-      '@fontsource-variable/mona-sans':
+      '@fontsource-variable/schibsted-grotesk':
         specifier: ^5.3.1
         version: 5.3.1
       class-variance-authority:
@@ -126,8 +126,8 @@ packages:
   '@fontsource-variable/atkinson-hyperlegible-next@5.3.1':
     resolution: {integrity: sha512-5WrRLGrLfPmNgLWayN2e5PF7VUk6UE9D1FhQ0QVWZJ4vvCyet5+4n0egqBYTtituEr6JGl/L3DUk2Rd11sl3uA==}
 
-  '@fontsource-variable/mona-sans@5.3.1':
-    resolution: {integrity: sha512-pPgji4uOmY32JI9zfn8C0mo/l6M0BohPoUkBzE7ZjrkEogAOYzNEBTCBNOnz7Jk2I+qtypDtuYIID+AQ34H87Q==}
+  '@fontsource-variable/schibsted-grotesk@5.3.1':
+    resolution: {integrity: sha512-DGwLap+tg8ssTRMU7ih/qbg9HKKWTe9AXGTbrJS9ikk/6YWUpSSiWPhTK0DpaQoTAuMlPoJEmn9RKP7fioBgSQ==}
 
   '@jridgewell/gen-mapping@0.3.13':
     resolution: {integrity: sha512-2kkt/7niJ6MgEPxF0bYdQ6etZaA+fQvDcLKckhy1yIQOzaoKjBBjSj63/aLVjYE3qhRt5dvM+uUyfCg6UKCBbA==}
@@ -1860,7 +1860,7 @@ snapshots:
 
   '@fontsource-variable/atkinson-hyperlegible-next@5.3.1': {}
 
-  '@fontsource-variable/mona-sans@5.3.1': {}
+  '@fontsource-variable/schibsted-grotesk@5.3.1': {}
 
   '@jridgewell/gen-mapping@0.3.13':
     dependencies:

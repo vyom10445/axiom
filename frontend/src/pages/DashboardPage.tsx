@@ -1,10 +1,10 @@
-import { Activity, FolderPlus, LayoutGrid, Search, Telescope, Upload, type LucideIcon } from 'lucide-react'
+import { FolderPlus, LayoutGrid, Search, Telescope, Upload, type LucideIcon } from 'lucide-react'
 import { useState } from 'react'
 import { Link } from 'react-router'
 import { getModule, STAGE_STYLES } from '@/app/modules'
 import { MOD_KEY, useCommandPalette } from '@/components/command/command-palette-context'
-import { EmptyState } from '@/components/EmptyState'
 import { Kbd } from '@/components/ui/kbd'
+import { RecentActivity } from '@/features/activity/RecentActivity'
 import { ResearchMap } from '@/features/research-map/ResearchMap'
 import { RecentPapers } from '@/features/library/RecentPapers'
 import { RecentWorkspaces } from '@/features/workspaces/RecentWorkspaces'
@@ -21,10 +21,10 @@ function greeting(hour: number) {
 
 /** Each quick action goes to the module where that work happens. */
 const QUICK_ACTIONS: { label: string; hint: string; moduleId: string; icon: LucideIcon }[] = [
-  { label: 'Discover papers', hint: 'Search by topic or meaning', moduleId: 'discovery', icon: Telescope },
-  { label: 'Upload a paper', hint: 'PDF, DOI, arXiv ID or BibTeX', moduleId: 'library', icon: Upload },
+  { label: 'Discover papers', hint: 'Search OpenAlex and arXiv', moduleId: 'discovery', icon: Telescope },
+  { label: 'Upload a paper', hint: 'A PDF from your computer', moduleId: 'library', icon: Upload },
   { label: 'Create a workspace', hint: 'One home per research question', moduleId: 'workspace', icon: FolderPlus },
-  { label: 'Explore Visual Lab', hint: 'Charts, diagrams and concept maps', moduleId: 'visual-lab', icon: LayoutGrid },
+  { label: 'Explore Visual Lab', hint: 'Interactive AI and ML concepts', moduleId: 'visual-lab', icon: LayoutGrid },
 ]
 
 function SectionHeading({ id, title, description, action }: { id: string; title: string; description?: string; action?: React.ReactNode }) {
@@ -43,8 +43,8 @@ function SectionHeading({ id, title, description, action }: { id: string; title:
 
 /**
  * The dashboard: a greeting and command field, quick actions, how Axiom works
- * (the research map), and the user's research. Workspaces come from the API;
- * papers and activity are honest empty states until those modules exist (no sample data).
+ * (the research map), and the user's papers, activity and workspaces, all from the API
+ * (no sample data).
  */
 export function DashboardPage() {
   useDocumentTitle('Dashboard')
@@ -117,13 +117,7 @@ export function DashboardPage() {
             <h3 id="activity-title" className="m-0 type-subheading text-muted-foreground">
               Recent activity
             </h3>
-            <EmptyState
-              size="sm"
-              icon={Activity}
-              preview="timeline"
-              title="Nothing has happened yet"
-              description="Reading, notes, experiment runs and agent steps will form a timeline here."
-            />
+            <RecentActivity />
           </section>
         </div>
 

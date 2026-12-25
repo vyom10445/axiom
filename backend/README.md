@@ -7,7 +7,7 @@ cp .env.example .env              # first time: APP_ENV, CORS_ORIGINS, DATABASE_
 uv sync                           # create .venv and install locked dependencies
 uv run alembic upgrade head       # apply migrations (database must be running)
 uv run uvicorn app.main:app --reload --port 8000
-uv run pytest                     # tests (DB tests skip if Postgres isn't running)
+uv run pytest                     # tests (DB tests use their own axiom_test database; they skip if Postgres isn't running)
 ```
 
 ## Layout

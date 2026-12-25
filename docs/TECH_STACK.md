@@ -47,7 +47,7 @@ API calls use the browser's built-in `fetch`, wrapped once in `src/lib/api-clien
 | `lucide-react` | 1.92 | runtime | The single icon set: consistent 24px grid and stroke, tree-shaken per icon, shadcn's default |
 | `@fontsource-variable/atkinson-hyperlegible-next` | 5.3 | runtime | Self-hosted typeface for all text. Designed so look-alike characters stay distinct, which matters for DOIs, IDs and parameters |
 | `@fontsource-variable/atkinson-hyperlegible-mono` | 5.3 | runtime | Self-hosted monospace (code, parameters, identifiers), same family |
-| `@fontsource-variable/mona-sans` | 5.3 | runtime | Display face (titles, wordmark), OFL licence. Added in the "Instrument" redesign: Atkinson is built for legibility, not for a recognizable display voice. Mona Sans has a variable **width** axis, so Axiom's titles are set expanded, which gives the brand a distinct silhouette while body text keeps Atkinson. Only the `wdth` file (width + weight) is imported |
+| `@fontsource-variable/schibsted-grotesk` | 5.x | runtime | Display face (titles, wordmark), OFL licence. Session 5.2: chosen from eight candidates set in Axiom's own words. Compact, crisp, a serifed `I`. The Latin file is 47 kB; Mona Sans's was 98 kB. **Replaced** `@fontsource-variable/mona-sans`, which was removed |
 
 Newsreader, Instrument Sans and JetBrains Mono were installed earlier in the session and **removed** when the first visual direction was rejected (they read as Claude's own interface).
 

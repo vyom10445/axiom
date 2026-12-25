@@ -1,18 +1,44 @@
 # Axiom: Design System
 
-> Established in Session 1.5 ("Instrument"), refined in Session 1.6: dark-first, type roles, surface depth, the re-routed research map and the interaction layer. Tokens live in `frontend/src/index.css`, primitives in `frontend/src/components/`. A live reference of every token and component state is at **`/design-system`** (development builds only).
+> Established in Session 1.5 ("Instrument"), refined in Session 1.6: dark-first, type roles, surface depth, the re-routed research map and the interaction layer. Session 5.2 added the brand (§1b): a new mark, a new display face, a clearer signal blue and the public-page tokens. Tokens live in `frontend/src/index.css`, primitives in `frontend/src/components/`. A live reference of every token and component state is at **`/design-system`** (development builds only), and of the brand at **`/brand`**.
 
 ## 1. Direction: "Instrument"
 
 Axiom should feel like a precision instrument a researcher keeps open all day, not a dashboard template. Three ideas carry that:
 
 - **Planes, not lines.** The interface is built from stacked surfaces. Navigation sits on a dark **chassis**; work happens on a **sheet** inset into it; objects on the sheet (cards, inputs, the current nav item, map nodes) are **raised**; the command palette, menus, tooltips and toasts are **overlays**. Each plane is one step lighter and lit by a 1px highlight on its top edge, so depth reads without heavy shadows or blur.
-- **The research map is the signature.** The dashboard's "How Axiom works" is the module graph from `PRODUCT_OVERVIEW.md` drawn as an interactive instrument. The logomark is the same language: an "A" drawn as nodes and edges, its apex lit in the signal color.
+- **The research map is the app's signature.** The dashboard's "How Axiom works" is the module graph drawn as an interactive instrument. **Solid links work today; dashed links are planned** (`planned` in `MODULE_FLOWS`), and only solid ones carry the travelling signal.
 - **Color carries meaning.** Four **stage hues** (Collect teal, Understand indigo, Create amber, Orchestrate magenta) mark which part of the research process a module belongs to. **Signal blue** is for actions, links and focus. The **highlighter** is for text selection and marked passages. Nothing is colored for decoration; no gradients except the sheet's barely visible top light.
 
 **Dark ("Night lab") is the default; light ("Daylight") is opt-in.** Researchers spend hours in the product, often in the evening.
 
 Inspirations named by the product owner: Linear (density, the command palette), Arc (the inset sheet), Readwise Reader (reading comfort), Notion (calm), Spline (a live, spatial hero). Rejected along the way: "Cyanotype" (too dark as a default and fonts read as Claude's), "Lab notebook" (too flat, no signature, dated layout).
+
+## 1b. Brand (Session 5.2)
+
+**One idea: every claim can be traced to its source.** The brand shows that instead of saying it. The public site and the app share one design system; there is no separate marketing theme.
+
+**The mark** (`components/brand/`). An "A" in two pieces: **⊢**, the logician's turnstile, and one long stroke. ⊢ means "derivable"; with nothing on its left it states an axiom.
+- One color, taken from the text around it. No stage hue, signal color, gradient, outline or shadow.
+- `Wordmark` scales with its font size. Smallest mark: 16px. Clear space around it: the height of the crossbar's row, about a quarter of the mark.
+- On a tile (favicon, app icon): ink on chassis or the reverse. `public/favicon.svg` repeats the paths in `mark.ts`: change both.
+
+**The trace** (`TracedClaim`) is the brand's signature: a claim, a signal-colored line, and the passage it rests on, highlighted on white paper. Verbatim quotations from real papers only, one per page. The highlighter sweeps in once, and is simply there under reduced motion.
+
+**Color has jobs.** Ink: the logo and text. Planes: depth. Signal: something to press, or a line that leads to a source. Highlighter: evidence, never a button or a background. Stage hues belong to modules, so on a public page they appear only where a module does.
+
+**Volume.** The same parts, quieter as the user gets closer to the work:
+
+| Surface | Plane | Type | Trace | Stage hues | Motion |
+|---|---|---|---|---|---|
+| Landing page | Chassis, sections `py-section` apart | One `type-hero`, then `type-title` | Yes, once | Only with modules | One sweep; otherwise in answer to the user |
+| Sign in, sign up | Form on the sheet, claim on the chassis (hidden on phones) | `type-title` | Yes, beside the form | No | None |
+| Onboarding | Sheet | `type-display` per step | Its line is the progress line | No | The line advances with each step |
+| Application | Chassis, sheet, raised | `type-title` and below | No: real citations do this job | Wayfinding | As in §4 |
+
+**Layout of public pages:** left-aligned, `max-w-page`, sections separated by space rather than boxes. Show the real product, not illustrations. No eyebrow labels, gradient text, glows, floating shapes, rows of identical cards, invented numbers or testimonials.
+
+**Voice:** plain and specific. Say what Axiom does; don't call it powerful. Never promise what [LAUNCH_READINESS.md](LAUNCH_READINESS.md) lists as missing.
 
 ## 2. Tokens
 
@@ -47,11 +73,13 @@ Contrast is text against chassis / sheet / raised / raised-hover / overlay, chec
 | Tertiary text, placeholders | `subtle-foreground` | #868B9E | #5C6175 | 4.9 | 5.1 |
 | Divider (decorative) | `border` | #1E2330 | #E1E3EA | — | — |
 | Control boundary | `input` | #656C82 | #7C8194 | ≥ 3.0 | 3.2 |
-| Signal: actions, links, focus | `primary`, `ring` | #8A9BFF | #2A48E0 | 6.4 | 5.6 |
-| Text on signal | `primary-foreground` | #08090E (7.8) | #FFFFFF (6.8) | | |
+| Signal: actions, links, focus | `primary`, `ring` | #62AAFF | #0B5CC7 | 6.8 | 5.2 |
+| Text on signal | `primary-foreground` | #08090E (8.3) | #FFFFFF (6.2) | | |
 | Highlighter | `highlight` | #E9D65A | #F7E463 | ink on it 12.2 | 13.9 |
 | Success / warning / danger | `success`, `warning`, `destructive` | #4CC38A / #E3A73B / #FF7A6E | #1D7350 / #8A5700 / #BD241B | ≥ 6.4 | ≥ 4.8 |
 | Paper: a PDF page in the Reader (Session 3.1) | `paper`, `paper-foreground` | #FFFFFF / #5C6175 | same | 6.1 on paper | 6.1 |
+
+The signal was periwinkle (#8A9BFF) until Session 5.2. It sat too close to the Understand hue (ΔE 3.1 in OKLab ×100; now 7.7 dark, 8.2 light), so links and stage marks looked alike.
 
 ### Stage hues
 
@@ -68,7 +96,7 @@ All pass 4.5:1 as text on every plane. Stages are defined in `src/app/modules.ts
 
 Three faces, self-hosted through `@fontsource-variable/*`:
 
-- **Mona Sans**, set **expanded** (width 108–118%): display, titles and section headings. The width is the brand's voice.
+- **Schibsted Grotesk**: display, titles, section headings and the wordmark. Drawn for news publishing: compact, with crisp terminals and a serifed `I`, so `1 I l` stay distinct at large sizes too. It replaced expanded Mona Sans in Session 5.2.
 - **Atkinson Hyperlegible Next**: everything else. Designed so easily confused characters stay distinct (`I l 1`, `O 0`, `rn m`): DOIs, arXiv IDs and parameters must be read exactly.
 - **Atkinson Hyperlegible Mono**: code, parameters, identifiers. Not for labels or shortcut hints.
 
@@ -78,20 +106,22 @@ Use these utilities (defined in `index.css` §4) instead of combining size, weig
 
 | Role | Use | Face, weight | Size / line height |
 |---|---|---|---|
-| `type-display` | Dashboard greeting only | Mona 600, 118% wide, −0.03em | 40 → 56 (≥ 768px) / 1.05 |
-| `type-title` | Page titles (h1) | Mona 600, 115%, −0.025em | 30 → 40 / 1.1 |
-| `type-heading` | Section headings (h2) | Mona 600, 108%, −0.012em | 18 / 24 |
+| `type-hero` | The opening line of a public page, once | Schibsted 500, −0.045em | 44 → 88 (fluid) / 0.98 |
+| `type-display` | Dashboard greeting, onboarding steps | Schibsted 550, −0.038em | 40 → 56 (≥ 768px) / 1.05 |
+| `type-title` | Page titles (h1) | Schibsted 550, −0.033em | 30 → 40 / 1.1 |
+| `type-heading` | Section headings (h2) | Schibsted 600, −0.018em | 18 / 24 |
 | `type-subheading` | Card, group and list-item titles (h3) | Atkinson 600 | 14 / 20 |
 | `type-lead` | Page descriptions | Atkinson 400 | 16 / 26 |
 | `type-body` | Interface text | Atkinson 400 | 14 / 20 |
 | `type-meta` | Metadata, captions, hints, stage labels | Atkinson 500, tabular figures | 12 / 16 |
 
-Rules: three weights only (400 text, 500 meta, 600 headings and emphasis). Color sets the second axis of hierarchy: titles and subheadings `text-foreground`, descriptions `text-muted-foreground`, meta `text-subtle-foreground`. Reading text (the Reader) is 18/28. Sentence case; no all-caps labels.
+Rules: weight falls as size grows (600 at 18px, 550 for titles, 500 for the hero) and tracking tightens, so the color of the text stays even. Text uses 400, meta 500, emphasis 600. Color sets the second axis of hierarchy: titles and subheadings `text-foreground`, descriptions `text-muted-foreground`, meta `text-subtle-foreground`. Reading text (the Reader) is 18/28. Sentence case; no all-caps labels.
 
 ## 4. Space, radius, motion
 
 - **Spacing:** Tailwind's 4px grid. Controls are 28px (`sm`), 32px (`md`) and 40px (`lg`); the dashboard command field is 48px. Pages: 20px side padding on mobile, 48px from 768px.
 - **Widths:** `max-w-reading` (42rem) for prose; `max-w-page` (72rem) for wide pages.
+- **Public sections:** `py-section` (80 → 160px, fluid). App pages stay denser.
 - **Radius grows with the plane:** `rounded-xs` 4px (badges, kbd), `rounded-sm` 6px (controls, nav items), `rounded-md` 10px (cards, panels, map nodes, menus), `rounded-lg` 14px (the sheet, the palette), `rounded-full` (dots, avatar).
 - **Texture:** `bg-field` (a 20px dot grid) marks instrument surfaces only: the map and blueprints.
 
@@ -163,7 +193,6 @@ Shared, outside `ui/`:
 | `EmptyState` | `components/` | Empty regions with a preview and next actions |
 | `ErrorNotice` | `components/` | A failed load in place of its content: what failed, why (`ApiError`; network errors say to start the backend) and **Try again**. `role="alert"` |
 | `ModuleGlyph` | `components/` | A module's icon on a stage-tinted raised tile |
-| `ArchetypeBlueprint` | `components/` | Schematic of a layout archetype |
 | `LoadingScreen` | `components/` | First-load fallback |
 | `ResearchMap` | `features/research-map/` | The dashboard instrument (below) |
 
@@ -179,7 +208,7 @@ Adding another shadcn component: `pnpm dlx shadcn@4.24.1 add <name>`, then resty
 
 ## 8. Layout archetypes
 
-`AppLayout` provides only the frame (chassis, sidebar, sheet, toolbar, providers). Each page picks one archetype inside the sheet; the archetype per module is in `modules.ts` (`layout`), described by `LAYOUT_LABEL`, drawn by `ArchetypeBlueprint`.
+`AppLayout` provides only the frame (chassis, sidebar, sheet, toolbar, providers). Each page picks one archetype inside the sheet; the archetype per module is in `modules.ts` (`layout`).
 
 ```
 chassis ─────────────────────────────────────────────────────
@@ -312,7 +341,7 @@ Sentence case. Plain verbs that say what happens ("Upload a paper", not "Submit"
   - Compare (primary, small) is disabled under two; boxes disable at five;
   - below the papers, **Comparisons** list each one's papers with their letters, then "Compared <date>: N differences, M similarities".
 - **The paper letter (`PaperMark`)** is the comparison's one bold device:
-  - a 20px tile in Mona Sans, filled (`bg-foreground`) when a paper is involved, hollow (border) when not;
+  - a 20px tile in the display face, filled (`bg-foreground`) when a paper is involved, hollow (border) when not;
   - each statement opens with a strip of all the compared papers' tiles, so *which papers a claim is about* reads before the claim;
   - the legend, matrix headers and evidence columns repeat the tiles.
 - **Statements**, grouped per dimension in the order Conflicting findings, Differences, Similarities, each under a small `type-subheading` with a Lucide icon (`Zap`, `EqualNot`, `Equal`):

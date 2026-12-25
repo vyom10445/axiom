@@ -1,0 +1,103 @@
+# Axiom — Launch readiness (Session 5.1, 2026-12-25)
+
+A snapshot audit at commit `13e7105`, taken before Phase 5's integration work. How each part works is in [ARCHITECTURE.md](ARCHITECTURE.md), and the full deferred list is in [PRODUCT_OVERVIEW.md](PRODUCT_OVERVIEW.md). This file says only what is ready, what isn't, and in what order to fix it.
+
+> **Update, 2026-12-25 (after Session 5.2):** B4, T1–T5, M1 and M2 are fixed (marked below). The user chose the order: landing page first, authentication in Session 5.6. No public deployment before 5.6.
+
+**Verdict:** ready for a **local, guided demo** today. **Not ready for public use**: there are no accounts, no public site and no deployment, and in production mode every user-owned endpoint answers 501 by design. The modules work. What's missing is what goes around and between them.
+
+## What was checked
+
+| Check | Result |
+|---|---|
+| Backend tests, no database | 352 passed, 2 skipped (the opt-in real-model tests) |
+| Backend tests, database | 385 / 385 on an **empty** database; 25 fail on the dev database (B4) |
+| Migrations | build from empty to `a49e24f9868e`; `alembic check` clean |
+| `ruff`, `oxlint`, `tsc`, production build, frontend tests | clean |
+| `pnpm audit --prod` | no known vulnerabilities (Python dependencies not audited) |
+| Every route, dark / light / 390 px, with real data and with an empty account | no console errors, horizontal overflow or unlabelled controls |
+| New user, production bundle, live services | workspace → arXiv search → save with PDF → processed in 16 s (model load included) → Reader → cited answer (3 s) → analysis (5 s) |
+| Earlier browser scripts | 194 checks pass (experiments, execution, agents, graph, Visual Lab, recommendations); 5 scripts can't run (B5) |
+| Isolation | 8 user-owned endpoints answer 404 to another user |
+| Secrets | no `.env` in git history; no key in the frontend bundle |
+
+Not checked: a live OpenAlex search, live *generation* of a comparison or gap analysis (today's runs reused stored ones), screen readers, browsers other than Edge, and load.
+
+## Status by module
+
+**Works** means the built scope works; what was deferred is in the last column.
+
+| Module | Status | Main gap |
+|---|---|---|
+| Discovery | Works | No semantic search or recommendations. OpenAlex needs live testing |
+| Library | Works | PDF upload only (no DOI, BibTeX or URL import), no tags or citation export |
+| Reader | Works | No notes or highlights |
+| Intelligence | Works | Comparison generation needs live testing |
+| Graph | Works | Nothing links to it except the navigation |
+| Gaps | Works | A gap can't be sent to the Experiment Lab or a workspace |
+| Visual Lab | Partial | Five explorations work; charts from papers, diagrams and export aren't built |
+| Experiment Lab | Works on Windows | The worker refuses to run elsewhere (B3); no user code, by decision |
+| Agents | Partial | One workflow; no cancel or approval points |
+| Workspace | **Partial** | Shows a paper count and syntheses only: no experiments, gaps or notes |
+
+| Platform | Status |
+|---|---|
+| API, database, storage, background processing | Works locally, in one process |
+| Semantic search across the Library (`POST /search`) | Works in the API; **no interface** |
+| Design system, themes, responsive layout | Works |
+| Dashboard | Works (recent activity is real since the trust fixes) |
+| Command palette | Partial: finds modules, not papers or workspaces |
+| Authentication, accounts, sign-in | **Not implemented** (development identity only) |
+| Landing page, product showcase, onboarding | **Not implemented** |
+| Per-user limits on AI requests | **Not implemented** |
+| Deployment, CI, committed browser tests | **Not implemented** |
+
+## Issues, by importance
+
+### Blockers for a public launch
+- **B1. No authentication.** Anyone can act as anyone through `X-Dev-User`. The `users` table, `owner_id` on every record and the single `CurrentUser` dependency are ready for it, so routes don't change. PDFs are fetched by pdf.js and by plain links, which can't attach a token header easily: this favours an HttpOnly session cookie over a bearer token. That means CSRF protection and turning `allow_credentials` on. The existing papers belong to `dev@axiom.local` and need a way to move to the first real account.
+- **B2. One shared AI quota.** All users would spend the same free Gemini quota, with no per-user limit. One visitor could use up the day.
+- **B3. Hosting constraints.** The API holds about 770 MB with the embedding model loaded (torch alone is 572 MB on disk). Files are on local disk. Processing and workflows run inside the API process. The Experiment Lab's worker is Windows-only, so on Linux hosting that feature needs a Linux sandbox or must say it's unavailable.
+
+### Quality risks
+- **B4. Fixed** (tests use `axiom_test`, ARCHITECTURE §6.1). ~~Tests share the development database.~~ 25 tests fail because of real rows (17 when Session 4.9 was logged), so a real regression could hide among them. A separate test database fixes it.
+- **B5. Browser tests aren't in the repository.** They live in temporary folders, and five (reader, analysis, compare, gaps, discovery) point at deleted papers or missing fixtures.
+
+### Untrue or outdated statements in the app
+These break the "never present fake functionality" rule, and are small fixes:
+- **T1. Fixed.** Dashboard: "Nothing has happened yet", whatever the user has done.
+- **T2. Fixed.** Dashboard: "PDF, DOI, arXiv ID or BibTeX" (only PDF); Discovery "by topic or meaning" (keywords); Visual Lab "Charts, diagrams and concept maps" (explorations).
+- **T3. Fixed.** Experiment Lab: "Axiom doesn't run code" (it has run templates since Session 4.8).
+- **T4. Fixed** (planned links are dashed; the real links from Intelligence and Gaps were added). Research map: agents act "on every module, with your approval" (no approval points); and five arrows with nothing behind them: Graph → Gaps, Gaps → Experiments, Gaps → Visual Lab, Experiments → Agents, Visual Lab → Workspace.
+- **T5. Fixed.** Workspace: "as those modules arrive" (they have).
+
+### Broken or missing connections
+- **C1.** An experiment can belong to a workspace, but the workspace page never shows it. The API already filters by `workspace_id`.
+- **C2.** Gap → experiment, the natural next step of the story, has no link.
+- **C3.** No page links to the Graph.
+- **C4.** The palette can't open a paper or workspace.
+
+### Minor
+- **M1. Fixed.** `/agents` has no `h1` when empty.
+- **M2. Fixed** (removed). Unused code: `ModulePage`, `module-content.ts` and `ArchetypeBlueprint` (every module has its own page now). `module-content.ts` also holds outdated promises.
+- **M3.** The backend README describes Session 1.x; the root README's status is one very long paragraph.
+- **M4.** No social preview tags, licence or screenshots.
+
+**Duplication:** no duplicated services, models or endpoints. Features repeat small API slices (workspaces, papers) on purpose, because features don't import each other (ARCHITECTURE §5.1).
+
+## Recommended order
+
+| # | Work | Why here |
+|---|---|---|
+| 1 | **Done. Trust fixes:** test database (B4), T1–T5, M1–M2 | Small; every later session needs a green suite |
+| 2 | **Authentication** (B1), per-user AI limits (B2) | Changes routing and the API client: cheaper before new pages exist. Decide the hosting target first, because cookies depend on the domains |
+| 3 | **Landing page** at a public route, with the app behind sign-in | Its calls to action need sign-in to exist |
+| 4 | **Showcase:** real Visual Lab explorations and recorded real results, labelled as such | Needs no account and spends no quota |
+| 5 | **Integration:** C1–C4, a real activity feed, a search interface | Makes the ten modules one product |
+| 6 | **Onboarding** | Guides users through the flows that step 5 finishes |
+| 7 | **UI/UX and accessibility pass** | After the last new screens |
+| 8 | **Browser tests in the repository (B5), documentation, deployment** (B3) | Needs approval for hosting |
+
+## A safe demo today
+
+Workspace "Transformers reading group" → its synthesis → evidence → Reader → Ask (1 AI request) → Graph → Gaps → Visual Lab → an executed experiment. Before starting: run the database, API, frontend and `app.commands.worker`, and ask one question to load the embedding model. The dashboard's activity panel is safe to show.

@@ -27,7 +27,7 @@ export function RecentWorkspaces() {
         tone={STAGE_STYLES.orchestrate.text}
         preview="tiles"
         title="No workspaces yet"
-        description="A workspace gathers the sources, notes, experiments and agent runs for one research question. Shortcuts to yours will appear here."
+        description="A workspace gathers the papers for one research question, ready to compare and synthesize. Shortcuts to yours will appear here."
         actions={
           <Button asChild size="sm" variant="secondary">
             <Link to="/workspace">Create a workspace</Link>

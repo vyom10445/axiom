@@ -48,7 +48,7 @@ export function WorkflowsPage() {
 
   return (
     <ConsoleLayout
-      header={<IndexHeader />}
+      header={<IndexHeader isPageTitle={!workflowId} />}
       ledgerLabel="Research workflows"
       ledger={
         <div className="grid gap-2 p-3">
@@ -92,10 +92,12 @@ function summaryOf(w: Workflow): WorkflowSummary {
   return summary
 }
 
-function IndexHeader() {
+/** With a workflow open, its own title is the page's h1; without one, the module's name is. */
+function IndexHeader({ isPageTitle }: { isPageTitle: boolean }) {
+  const Name = isPageTitle ? 'h1' : 'span'
   return (
     <header className="grid gap-1 border-b border-border bg-sheet px-4 py-4 md:px-6">
-      <span className={cn('type-meta', tone)}>{module.name}</span>
+      <Name className={cn('m-0 type-meta', tone)}>{module.name}</Name>
       <p className="m-0 max-w-reading type-body text-muted-foreground">
         One coordinated workflow over a workspace’s papers, built from Axiom’s own analysis, comparison and gap finding. It never adds findings of its own: each
         sentence cites checked statements, and those cite the papers’ passages.

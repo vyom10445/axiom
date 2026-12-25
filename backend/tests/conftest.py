@@ -1,8 +1,9 @@
 """Shared test setup (pytest loads conftest.py automatically).
 
 - `client`: a TestClient that calls the app in-process (no server, no port).
-- `@pytest.mark.db`: marks tests that need PostgreSQL. If the database isn't
+- `@pytest.mark.db`: marks tests that need PostgreSQL. If the server isn't
   reachable, they're skipped with a hint, and every other test still runs.
+  They use their own database, created and migrated here (tests/database.py).
 - `db_session`: a real Session inside a transaction that is rolled back after the test.
 - `db_client`: a TestClient whose requests use `db_session` (API tests that write).
   Its embedder, LLM and research sources are fakes (`fake_embedder`, `fake_llm`,
@@ -16,10 +17,13 @@ from contextlib import contextmanager
 
 import pytest
 from fastapi.testclient import TestClient
-from sqlalchemy import text
-from sqlalchemy.exc import OperationalError
 from sqlalchemy.orm import Session
 
+from tests.database import prepare_test_database, use_test_database
+
+use_test_database()  # before the app imports below: app.db.session builds its engine when imported
+
+# ruff: noqa: E402
 from app.api.deps import get_discovery, get_embedder, get_llm, get_session_scope
 from app.db.session import engine, get_db
 from app.main import app
@@ -27,26 +31,17 @@ from app.services.discovery import Discovery, TTLCache
 from tests.fakes import FakeEmbedder, FakeLLM, FakeSource
 
 
-def _database_is_reachable() -> bool:
-    try:
-        with engine.connect() as connection:
-            connection.execute(text("SELECT 1"))
-        return True
-    except OperationalError:
-        return False
-
-
 def pytest_configure(config: pytest.Config) -> None:
     config.addinivalue_line("markers", "db: test needs a running PostgreSQL database")
 
 
 def pytest_collection_modifyitems(config: pytest.Config, items: list[pytest.Item]) -> None:
-    if _database_is_reachable():
+    db_items = [item for item in items if "db" in item.keywords]
+    if not db_items or prepare_test_database():
         return
     skip = pytest.mark.skip(reason="PostgreSQL not reachable (start it with .\\scripts\\db.ps1 start)")
-    for item in items:
-        if "db" in item.keywords:
-            item.add_marker(skip)
+    for item in db_items:
+        item.add_marker(skip)
 
 
 @pytest.fixture

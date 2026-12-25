@@ -39,7 +39,7 @@ export function ExperimentsIndexPage() {
         icon={<ModuleGlyph module={module} />}
         meta={<span className={cn('type-meta', tone)}>{getStage(module.stage).name}</span>}
         title={module.name}
-        description="Keep a record of each experiment: what you’re testing, how every run was configured, and the results you report. Compare runs side by side. Axiom doesn’t run code: statuses and results here are the ones you record."
+        description="Keep a record of each experiment: what you’re testing, how every run was configured, and its results. Record runs you did elsewhere, or have Axiom run one of its built-in templates, then compare them side by side. Axiom never runs your own code."
         actions={
           hasAny && !creating ? (
             <Button variant="primary" onClick={() => setCreating(true)}>

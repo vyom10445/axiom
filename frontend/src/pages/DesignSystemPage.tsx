@@ -23,6 +23,7 @@ import { ErrorNotice } from '@/components/ErrorNotice'
 import { ApiError } from '@/lib/api-client'
 import { useDocumentTitle } from '@/hooks/useDocumentTitle'
 import { useState } from 'react'
+import { Link } from 'react-router'
 import { diverging, SERIES, sequential } from '@/components/viz/color'
 import { NumberControl, Readout } from '@/components/viz/controls'
 import { Equation } from '@/components/viz/Equation'
@@ -52,6 +53,7 @@ const SWATCHES = [
 
 /** The type roles from index.css §4, in hierarchy order. Written out in full so Tailwind sees them. */
 const TYPE_ROLES = [
+  { role: 'type-hero', use: 'Public pages, one per page', sample: 'Start from evidence' },
   { role: 'type-display', use: 'Dashboard greeting', sample: 'Good evening' },
   { role: 'type-title', use: 'Page titles (h1)', sample: 'Attention is all you need' },
   { role: 'type-heading', use: 'Section headings (h2)', sample: 'Planned layout' },
@@ -86,6 +88,11 @@ export function DesignSystemPage() {
       <PageHeader
         title="Design system"
         description="The tokens and components every Axiom module is built from. Visible in development only."
+        actions={
+          <Button asChild>
+            <Link to="/brand">Brand</Link>
+          </Button>
+        }
       />
 
       <Section title="Color">

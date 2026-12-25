@@ -46,7 +46,7 @@ axiom/
 │       │   └── visualization-concepts.ts  # concept → visualization table + matcher, pure, tested (§5.15)
 │       ├── layouts/AppLayout.tsx   # Shell: sidebar navigation + <Outlet /> + system status
 │       ├── layouts/{Document,Reader,Canvas,Console}Layout.tsx  # Layout archetypes (console: ledger + main pane, §5.17): width-limited column; full-height desk + side panel (§5.9); stage + panel (§5.14)
-│       ├── pages/                  # Route-level screens: Dashboard, ModulePage (placeholder), NotFound, Error
+│       ├── pages/                  # Route-level screens: Dashboard, NotFound, Error (+ dev-only DesignSystem, Brand)
 │       ├── features/               # One folder per product capability (UI + its API calls)
 │       │   ├── system-status/      #   api.ts (typed endpoints), SystemStatus.tsx
 │       │   ├── workspaces/         #   api.ts, WorkspacesPage, WorkspaceDetailPage, composer, ledger, edit form, delete dialog (§5.6)
@@ -156,7 +156,7 @@ Streaming responses (for example, AI answers appearing token by token) will like
 ```
 BROWSER
  1. User opens /library            → React Router matches the "library" child route; AppLayout renders
-                                     the sidebar, <Outlet/> renders ModulePage. (No server involved.)
+                                     the sidebar, <Outlet/> renders LibraryPage. (No server involved.)
  2. SystemStatus mounts            → useApiQuery(getDatabaseHealth) starts in an effect
  3. features/system-status/api.ts  → apiRequest('/health/db')
  4. lib/api-client.ts              → fetch(VITE_API_BASE_URL + '/api/v1' + '/health/db'), with a 15 s timeout;
@@ -551,6 +551,10 @@ A workflow runs over 2–5 papers of one workspace, lettered A, B, … in the or
 - **Synthesis:** `sections [{key, title, sentences}]` (overview, methods, findings, limitations, open questions); each sentence `{text, statements (ids), invalid_statements, status (supported | unsupported), basis (the weakest cited: stated > pattern > inferred > hypothesis), papers, sources [{letter, number}], problems (no_valid_statements | named_paper_not_cited), uncovered_papers, unmatched_numbers, unmatched_quotes, overclaims, miscounts}`. `statements {id: {source (comparison | gaps | analysis), kind, topic, text, basis, papers, sources, research_question, flags}}`; `passages {letter: [{number, text, section, start_page, end_page, page_label}]}`; `recurring_limitations {across_papers: [gap ids], by_paper: {letter: [ids]}}` (built in code); `coverage`; `sources {comparison_id, gap_analysis_id}`.
 - A step's `error.code` is the service's: an `LLMError` code (`rate_limited`, `quota_exhausted`, `unavailable`, `bad_response`, …), `conflict`, `notfound`, `invalidrequest`, `modelunavailable`, or `internal`.
 
+### 4.22 Recent activity
+
+`GET /api/v1/activity?limit=6` (1–50) → `{items: [{kind, id, title, at}]}`, newest first, the user's own only. `services/activity.py` derives it with one `UNION ALL` over the existing tables: papers, workspaces, analyses, comparisons, gap analyses, experiments, completed runs and completed workflows. There is no event table, so it can't disagree with the records. The limits: deleting a record removes its entry, repeating an analysis moves its entry, and what isn't stored (reading, questions) doesn't appear. `id` is the record to open; for a run that's its experiment. The dashboard shows it (`features/activity/`).
+
 ## 5. Frontend architecture
 
 ### 5.1 Folders and their rules
@@ -574,8 +578,8 @@ Imports use the `@/` alias for `src/` (`@/components/ui/button`). Dependencies p
 - **Library:** React Router 8 (`createBrowserRouter` + `RouterProvider`), using the History API, so URLs are clean (`/library`, not `/#/library`).
 - **Route table** (`app/router.tsx`): one root route renders `AppLayout`; its children are `/` (Dashboard), one route per module generated from `MODULES`, and `*` (NotFound). `errorElement` catches rendering errors.
 - **Module registry** (`app/modules.ts`): the ten modules (id, name, path, summary, icon, layout archetype) defined once. The routes, sidebar navigation and dashboard index are all generated from it.
-- **Built modules:** `BUILT_MODULES` in `router.tsx` gives a built module its own child routes (lazy-loaded). Today: `workspace` → `/workspace` (`WorkspacesPage`) and `/workspace/:workspaceId` (`WorkspaceDetailPage`); `library` → `/library` (`LibraryPage`) and `/library/:paperId` (`PaperDetailPage`); `reader` → `/reader` (`ReaderIndexPage`) and `/reader/:paperId` (`ReaderPage`, `?page=N`); `visual-lab` → `/visual-lab` (`VisualLabIndexPage`) and `/visual-lab/:vizId` (`VisualizationPage`, parameters in the query string, §5.14). The later modules (intelligence, discovery, gaps) are registered the same way. Below a module's page, the module breadcrumb becomes a link back up.
-- **Placeholders:** the one module route not built yet (AI Research Agents) renders the shared `ModulePage` (header with the primary action, an empty state, what the module will do, its planned layout and its connections; copy in `app/module-content.ts`). When a module is built, its route points at `features/<module>/…Page` instead.
+- **Module pages:** `MODULE_ROUTES` in `router.tsx` gives each module its child routes (lazy-loaded). Today: `workspace` → `/workspace` (`WorkspacesPage`) and `/workspace/:workspaceId` (`WorkspaceDetailPage`); `library` → `/library` (`LibraryPage`) and `/library/:paperId` (`PaperDetailPage`); `reader` → `/reader` (`ReaderIndexPage`) and `/reader/:paperId` (`ReaderPage`, `?page=N`); `visual-lab` → `/visual-lab` (`VisualLabIndexPage`) and `/visual-lab/:vizId` (`VisualizationPage`, parameters in the query string, §5.14). The later modules (intelligence, discovery, gaps) are registered the same way. Below a module's page, the module breadcrumb becomes a link back up.
+- **No placeholders:** all ten modules have their own pages, so the shared `ModulePage` and its copy were removed after Session 5.2.
 - **Code splitting:** module routes use the router's `lazy` option, so each page's code loads on first visit. During that load the shell shows a progress bar (`useNavigation().state === 'loading'`); on the very first page load the root's `hydrateFallbackElement` (`LoadingScreen`) is shown. Vendor code is split into its own chunks (see TECH_STACK).
 - **Transitions:** the page area is keyed by path, so each page enters with a short fade; the sheet (the scroll container, not the window) is scrolled to the top on navigation.
 - **Dev-only route:** `/design-system` (the design-system reference) is registered only when `import.meta.env.DEV`, and lazily imported, so it is absent from production bundles (verified).
@@ -595,7 +599,7 @@ Styling is Tailwind CSS 4 utilities over **design tokens** defined once in `src/
 
 The shell (`layouts/AppLayout.tsx`) is built from planes: the sidebar on the chassis (navigation, system status, profile menu), the page on an inset sheet with a toolbar (breadcrumbs, theme). It provides three app-wide services through React context: `TooltipProvider`, `Toaster` (`useToast()`) and `CommandPaletteProvider` (`useCommandPalette()`, owns the Ctrl/⌘ K shortcut). Only the sheet's inner area scrolls: the sheet column is pinned to the viewport height and the sheet uses `overflow: clip`. A skip link jumps to `#main`. Dark is the default theme. The theme is stored on `<html data-theme>` and read through `hooks/useTheme.ts` (`useSyncExternalStore`), so every component sees the same value; an inline script in `index.html` applies it before first paint.
 
-`app/modules.ts` is the single source for modules **and** their relationships: `STAGES`, each module's `stage`, and `MODULE_FLOWS` (the "How the modules connect" diagram from `PRODUCT_OVERVIEW.md` as data). The navigation, breadcrumbs, command palette, research map and module pages all derive from it. If the product overview's diagram changes, change `MODULE_FLOWS`.
+`app/modules.ts` is the single source for modules **and** their relationships: `STAGES`, each module's `stage`, and `MODULE_FLOWS` (how they connect). The navigation, breadcrumbs, command palette and research map all derive from it. A flow marked `planned` is in `PRODUCT_OVERVIEW.md`'s diagram but has nothing behind it: the map draws it dashed and says so. Remove `planned` only when the connection is built.
 
 `AppLayout` owns only the navigation frame (sidebar ≥ 768px; top bar + disclosure menu below). Pages choose one of four **layout archetypes** (document, reader, canvas, console), so the Reader, Graph, Visual Lab and Experiment Lab are not forced into the same page template.
 
@@ -604,7 +608,7 @@ The shell (`layouts/AppLayout.tsx`) is built from planes: the sidebar on the cha
 ```
 1. features/library/api.ts        typed endpoint functions (mirror app/schemas/library.py)
 2. features/library/LibraryPage.tsx (+ components, hooks), using the module's layout archetype and components/ui primitives
-3. app/router.tsx                 point the module's route at LibraryPage instead of ModulePage
+3. app/router.tsx                 the module's child routes in MODULE_ROUTES
 ```
 
 The registry entry, URL and navigation already exist.
@@ -1109,6 +1113,8 @@ WorkflowsPage   header: what the workflow is and that it adds no findings of its
 The application only knows `DATABASE_URL`. Moving to a hosted PostgreSQL (or Docker, later) means changing that one value; the code doesn't change. Any PostgreSQL 13+ with pgvector works.
 
 *Dev-only simplification:* the app connects as the cluster superuser that `initdb` created. That's fine locally, but in production the app will use a least-privilege role, and extension creation will be a separate admin step.
+
+**Tests have their own database.** `tests/database.py` appends `_test` to the name in `DATABASE_URL` (`axiom` → `axiom_test`, same server and credentials) before the app builds its engine, creates that database on first use and migrates it to head on every run. Real rows can't fail a test, and a test can't touch real rows. If a migration under development leaves it stuck, drop it and run the tests again: it's rebuilt. Two test runs at once are safe (an advisory lock around the preparation; every test rolls back).
 
 ### 6.2 Engine, sessions and pooling (`app/db/session.py`, `app/db/base.py`)
 
@@ -2122,7 +2128,6 @@ These are intentionally **not** decided yet. Each will be decided, with its trad
 | Processing updates: polling (Session 2.6) vs. Server-Sent Events / WebSockets | Embeddings or agents (longer-running work). *Research workflows poll every 1.5 s while running (Session 4.9)* |
 | Agent orchestration framework (LangGraph) | When a workflow needs real branching, loops or parallel steps. *Decided (Session 4.9): an explicit state machine in `services/research_workflow.py`, checkpointed in Postgres, §6.21* |
 | Search at scale: `pg_trgm` trigram index or PostgreSQL full-text search instead of `ILIKE` scans | When libraries reach tens of thousands of papers |
-| Tests share the development user with manual runs: a non-empty dev database makes list tests fail. A separate test database (or a per-test user) would isolate them | Before CI |
 | Production file storage (object storage such as S3/MinIO vs. a mounted volume); orphaned-file sweep | Deployment / Library. *Development storage is decided: local disk, §6.6* |
 | Reader: clickable links and citations inside PDFs (pdf.js `AnnotationLayer` + a link service), find in the document, thumbnails / outline, password-protected PDFs | Reader, later sessions. *PDF parsing (PyMuPDF, §6.7) and rendering (PDF.js core API, §5.9) are decided* |
 | Graph store (Apache AGE, Neo4j) for path queries over very large graphs; graph features above: author identity from OpenAlex, external cited works, embedding similarity, extends / contradicts, path finding | When libraries pass ~500 papers or path queries are built. *Decided (Session 4.6): the graph is derived on read from Postgres records, §6.18* |

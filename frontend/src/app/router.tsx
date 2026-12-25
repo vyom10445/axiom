@@ -6,9 +6,9 @@ import { LoadingScreen } from '@/components/LoadingScreen'
 import { NotFoundPage } from '@/pages/NotFoundPage'
 import { MODULES } from './modules'
 
-// Modules that have been built get their own pages instead of the shared
-// placeholder. Each entry is the module's child route table (lazily loaded).
-const BUILT_MODULES: Record<string, RouteObject[]> = {
+// Each module's child route table. Every page is code-split: it loads on first visit,
+// while the shell shows a progress bar.
+const MODULE_ROUTES: Record<string, RouteObject[]> = {
   agents: [
     { index: true, lazy: async () => ({ Component: (await import('@/features/agents/WorkflowsPage')).WorkflowsPage }) },
     { path: ':workflowId', lazy: async () => ({ Component: (await import('@/features/agents/WorkflowsPage')).WorkflowsPage }) },
@@ -68,6 +68,10 @@ const devRoutes: RouteObject[] = import.meta.env.DEV
         path: 'design-system',
         lazy: async () => ({ Component: (await import('@/pages/DesignSystemPage')).DesignSystemPage }),
       },
+      {
+        path: 'brand',
+        lazy: async () => ({ Component: (await import('@/pages/BrandPage')).BrandPage }),
+      },
     ]
   : []
 
@@ -75,13 +79,14 @@ const devRoutes: RouteObject[] = import.meta.env.DEV
  * The route table. Every page renders inside AppLayout (via <Outlet />):
  *
  *   /                        → DashboardPage
- *   /discovery … /agents     → ModulePage (one route per entry in MODULES)
  *   /discovery               → DiscoveryPage (?source=&mode=&q=&sort=&page=)
  *   /library                 → LibraryPage (?workspace=<id> filters); /library/:paperId → PaperDetailPage
  *   /reader                  → ReaderIndexPage; /reader/:paperId(?page=N) → ReaderPage
  *   /workspace               → WorkspacesPage; /workspace/:workspaceId → WorkspaceDetailPage
  *   /experiment-lab          → ExperimentsIndexPage; /experiment-lab/:experimentId(?run=&view=compare&compare=) → ExperimentPage
  *   /design-system           → DesignSystemPage (development only)
+ *   /brand                   → BrandPage (development only)
+ *   (and the other modules: see MODULE_ROUTES)
  *   anything else            → NotFoundPage
  */
 export const router = createBrowserRouter([
@@ -92,20 +97,8 @@ export const router = createBrowserRouter([
     hydrateFallbackElement: <LoadingScreen />,
     children: [
       { index: true, element: <DashboardPage /> },
-      ...MODULES.map((module): RouteObject => {
-        const path = module.path.slice(1) // child paths are relative: "discovery", not "/discovery"
-        const built = BUILT_MODULES[module.id]
-        if (built) return { path, children: built }
-        return {
-          path,
-          // Code-split: each module page loads on first visit (the shell shows
-          // a progress bar meanwhile). Unbuilt modules share one placeholder page.
-          lazy: async () => {
-            const { ModulePage } = await import('@/pages/ModulePage')
-            return { element: <ModulePage module={module} /> }
-          },
-        }
-      }),
+      // Child paths are relative: "discovery", not "/discovery".
+      ...MODULES.map((module): RouteObject => ({ path: module.path.slice(1), children: MODULE_ROUTES[module.id] })),
       ...devRoutes,
       { path: '*', element: <NotFoundPage /> },
     ],
