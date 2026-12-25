@@ -70,7 +70,7 @@ pnpm install
 pnpm dev
 ```
 
-Open <http://localhost:5173>. You'll see the landing page; **Get started** opens the dashboard at `/app`, with a sidebar of all ten modules; the status block at the bottom of the sidebar should show the **API** and **Database** as connected.
+Open <http://localhost:5173>. You'll see the landing page; **Open Axiom** opens the dashboard at `/app`, with a sidebar of all ten modules; the status block at the bottom of the sidebar should show the **API** and **Database** as connected.
 
 ## Common commands
 

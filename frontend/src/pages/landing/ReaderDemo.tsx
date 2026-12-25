@@ -73,6 +73,7 @@ export function ReaderDemo() {
   }
 
   const key = `${question}:${source}`
+  const given = RECORDED_ANSWERS[question].sources
   return (
     <div className="grid lg:h-full lg:min-h-[37rem] lg:grid-cols-[1fr_25rem]">
       <div ref={pageRef} className="relative order-2 grid scroll-mt-20 content-center overflow-hidden bg-muted px-4 py-8 md:px-12 lg:order-1 lg:py-10">
@@ -88,6 +89,19 @@ export function ReaderDemo() {
             </span>
           </PaperExcerpt>
         </div>
+        {/* Every passage the model was given for this answer, in the paper's own order. */}
+        <p className="m-0 mt-10 flex flex-wrap items-center justify-center gap-x-1.5 gap-y-2 type-meta text-muted-foreground">
+          <span className="mr-2">
+            Given {given.length} passages, cited {given.filter((s) => s.cited).length}
+          </span>
+          {[...given]
+            .sort((a, b) => a.start_page - b.start_page || a.start_offset - b.start_offset)
+            .map((s) => (
+              <span key={s.number} className={cn('rounded-xs px-1.5 py-0.5', s.cited ? 'bg-highlight text-highlight-foreground' : 'text-subtle-foreground ring-1 ring-border ring-inset')}>
+                {s.page_label}
+              </span>
+            ))}
+        </p>
       </div>
 
       <div className="order-1 border-b border-border lg:order-2 lg:h-[37rem] lg:min-h-0 lg:overflow-y-auto lg:border-b-0 lg:border-l">

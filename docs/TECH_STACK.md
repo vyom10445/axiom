@@ -48,6 +48,7 @@ API calls use the browser's built-in `fetch`, wrapped once in `src/lib/api-clien
 | `@fontsource-variable/atkinson-hyperlegible-next` | 5.3 | runtime | Self-hosted typeface for all text. Designed so look-alike characters stay distinct, which matters for DOIs, IDs and parameters |
 | `@fontsource-variable/atkinson-hyperlegible-mono` | 5.3 | runtime | Self-hosted monospace (code, parameters, identifiers), same family |
 | `@fontsource-variable/schibsted-grotesk` | 5.x | runtime | Display face (titles, wordmark), OFL licence. Session 5.2: chosen from eight candidates set in Axiom's own words. Compact, crisp, a serifed `I`. The Latin file is 47 kB; Mona Sans's was 98 kB. **Replaced** `@fontsource-variable/mona-sans`, which was removed |
+| `@fontsource-variable/eb-garamond` | 5.3 | runtime | Landing page headlines only (`type-gallery-*`), OFL licence. A revival of 16th-century type beside 16th-century art. 44 kB Latin file, downloaded only when text uses it, so the app never loads it |
 
 Newsreader, Instrument Sans and JetBrains Mono were installed earlier in the session and **removed** when the first visual direction was rejected (they read as Claude's own interface).
 
@@ -365,3 +366,13 @@ The five spec files now import `params.ts` with its extension, so the test confi
 - **Rejected: LangGraph** (and LangChain, which it builds on). Its concepts fit, and they are what the code does: a `StateGraph` with typed state, nodes, conditional edges and a checkpointer that saves the state after each node so a failed run can resume. But this workflow is linear with two kinds of branch (reuse a current result, stop on an error). The checkpoint has to be rows the UI reads anyway, and the LLM calls already go through `services/llm.py`. LangGraph would add a package tree, a second way to call models and a second persistence format, for no capability the code lacks. Revisit when a workflow needs real branching, loops, parallel nodes or human approval points mid-run (ARCHITECTURE §8).
 - **Rejected: an autonomous agent** (an LLM choosing tools in a loop). The steps and their order are known, and each tool already checks its own output. Letting a model pick them would cost more requests, make runs unpredictable, and let it skip a check. The model is used for one bounded step, the synthesis, whose every sentence is checked in code.
 - **Rejected: Celery, RQ or another queue.** As in Session 4.8, the state lives in Postgres. Workflows are few, one per user at a time, and resumable from their saved steps. A durable worker stays a §8 open decision.
+
+## Landing page redesign: the 3D instrument
+
+| Package | Version | Type | Why |
+|---|---|---|---|
+| `three` | 0.188 | runtime | Draws the instrument in the landing page's hero (`pages/landing/instrument/`). Its own build chunk (139 kB gzip), downloaded only by the landing page, after the poster and fonts, and never with reduced motion |
+| `@types/three` | 0.188 | dev | Its types |
+
+- **Rejected: React Three Fiber and drei.** There is one object, driven by one store and one drawing loop. They would add weight and a second way of rendering for no gain.
+- **Rejected: an animation library (GSAP, Motion).** The scroll moment is a pure function of scroll position (`flight.ts`).

@@ -5,9 +5,10 @@
 //   answers.json  three replies of POST /papers/{id}/questions about arXiv:1706.03762
 //                 (the text of uncited passages is left out)
 //   graph.json    GET /graph for a library of four papers (metrics and evidence left out)
-//   runs.json     the gradient-descent template, run in the worker's sandbox: every 10th step
+//   sweep.json    fifteen runs of the gradient-descent template in the worker's sandbox: every
+//                 20th step (all steps of a run that diverged), losses to 4 significant digits
 //
-// graph.json and runs.json are imported by the demos that use them, so they load with them.
+// graph.json and sweep.json are imported by the demos that use them, so they load with them.
 
 import type { PaperAnswer } from '@/features/reader/api'
 import answers from './answers.json'

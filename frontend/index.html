@@ -16,7 +16,15 @@
       try {
         if (localStorage.getItem('axiom-theme') === 'light') document.documentElement.dataset.theme = 'light'
       } catch {}
+      // The landing page is always the dark gallery (index.css, data-surface).
+      if (location.pathname === '/') document.documentElement.dataset.surface = 'gallery'
     </script>
+    <!-- The page's own background before the stylesheet arrives (index.css: --chassis). -->
+    <style>
+      html { background: #08090e }
+      html[data-theme='light'] { background: #e8eaf0 }
+      html[data-surface='gallery'] { background: #0b0a09 }
+    </style>
     <meta name="color-scheme" content="dark light" />
   </head>
   <body>

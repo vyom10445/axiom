@@ -1,34 +1,47 @@
 import { Menu, X } from 'lucide-react'
-import { lazy, useEffect, useState } from 'react'
+import { useEffect, useLayoutEffect, useState } from 'react'
 import { Link, useNavigationType } from 'react-router'
-import { APP_HOME, MODULES } from '@/app/modules'
+import { APP_HOME, getModule, MODULES } from '@/app/modules'
 import { Wordmark } from '@/components/brand/AxiomMark'
-import { ThemeToggle } from '@/components/navigation/ThemeToggle'
 import { Button } from '@/components/ui/button'
 import { TooltipProvider } from '@/components/ui/tooltip'
 import { cn } from '@/lib/utils'
-import { Journey } from './Journey'
-import { PaperExcerpt } from './PaperExcerpt'
-import { Showcase } from './Showcase'
-import { WhenNear } from './WhenNear'
-
-const GraphDemo = lazy(() => import('./GraphDemo'))
-const AttentionDemo = lazy(() => import('./AttentionDemo'))
-const RunsDemo = lazy(() => import('./RunsDemo'))
+import melencolia640avif from './art/melencolia-i-640.avif'
+import melencolia640webp from './art/melencolia-i-640.webp'
+import melencolia960avif from './art/melencolia-i-960.avif'
+import melencolia960webp from './art/melencolia-i-960.webp'
+import { ExperimentWindow } from './ExperimentWindow'
+import { Hands } from './Hands'
+import { Instrument, InstrumentKey } from './Instrument'
+import { ModuleGrid } from './ModuleGrid'
+import { Plate, ProductWindow, Section, Title } from './parts'
+import { ReaderDemo } from './ReaderDemo'
+import { Reveal } from './Reveal'
+import { RunHistory } from './RunHistory'
+import { Steps } from './Steps'
 
 const REPOSITORY = 'https://github.com/vyom10445/axiom'
-const CONTAINER = 'mx-auto w-full max-w-page px-5 md:px-10'
 const LINK = 'rounded-xs text-muted-foreground no-underline transition-colors hover:text-foreground'
 
 /**
- * `/`: the public page. It shows Axiom by running pieces of it: the app's own components,
- * on recorded real results (./recorded) or computed in the browser. It never calls the
- * API, so it works for a visitor with no account and spends no AI quota.
- * Accounts arrive in Session 5.6: until then there is no "Sign in", and "Get started"
- * opens the app.
+ * `/`: the public page, a dark gallery with the product running in it. The page has its own
+ * surface (index.css, data-surface); windows onto the app keep the app's colors.
+ *
+ * It shows Axiom with the app's own components on recorded real results (./recorded). It
+ * never calls the API, so it works for a visitor with no account and spends no AI quota.
+ * Accounts arrive in Session 5.6: until then there is no "Sign in".
  */
 export function LandingPage() {
   const arrivedBy = useNavigationType()
+  // On <html>, so the area beyond the page and anything in a portal (tooltips) belong to it
+  // too. index.html sets it before the first paint; this covers arriving by a link.
+  useLayoutEffect(() => {
+    const root = document.documentElement
+    root.dataset.surface = 'gallery'
+    return () => {
+      delete root.dataset.surface
+    }
+  }, [])
   useEffect(() => {
     document.title = 'Axiom: research, traced to its source'
   }, [])
@@ -49,64 +62,79 @@ export function LandingPage() {
       </a>
       <Header />
       <main id="main" tabIndex={-1} className="overflow-x-clip focus:outline-none">
-        <div className={cn(CONTAINER, 'pt-14 md:pt-24')}>
-          <h1 className="m-0 max-w-[12ch] type-hero text-foreground sm:max-w-none">
-            Every claim, <br className="hidden sm:block" />
-            traced to its page
-          </h1>
-          <p className="mt-6 mb-0 max-w-[38rem] text-lg text-pretty text-muted-foreground md:mt-8 md:text-xl">
-            Axiom is one place to find papers, read them closely, compare what they say, explore the ideas behind them and run experiments. When its AI tells you something, it shows you where that came from.
-          </p>
-          <div className="mt-8 mb-14 flex flex-wrap gap-3 md:mb-20">
-            <Button asChild variant="primary" size="lg">
-              <Link to={APP_HOME}>Get started</Link>
-            </Button>
-            <Button asChild size="lg">
-              <a href="#product">See the product</a>
-            </Button>
-          </div>
-          <Showcase />
-        </div>
+        <Hero />
 
-        <section aria-labelledby="journey-title" className={cn(CONTAINER, 'py-section')}>
-          <h2 id="journey-title" className="m-0 mb-14 max-w-[18ch] type-display text-balance text-foreground md:mb-20">
-            Ten modules, one line of work
-          </h2>
-          <Journey />
-        </section>
+        <Section id="product" labelledBy="experiment-title">
+          {/* Above the beads that pass on their way to the chart. */}
+          <Reveal className="relative z-20 mb-12 grid gap-6 md:mb-16 lg:grid-cols-[1.5fr_1fr] lg:items-end lg:gap-16">
+            <Title id="experiment-title" rest="Keep every result.">
+              Change the settings.
+            </Title>
+            <Lead>You bring the question and draw the conclusion. Axiom runs the settings you queue, keeps every result and marks the best. These fifteen runs are real, replayed faster.</Lead>
+          </Reveal>
+          <Reveal>
+            <ExperimentWindow />
+          </Reveal>
+        </Section>
 
-        <div id="features" className="scroll-mt-16 bg-sheet shadow-sheet">
-          <DiscoverySection />
-          <EvidenceSection />
-          <ConnectionsSection />
-          <LearningSection />
-          <ExperimentSection />
-        </div>
+        <Section id="how" labelledBy="steps-title" className="pt-0 md:pt-0">
+          <Reveal>
+            <Title id="steps-title" rest="One place for the work in between." className="mb-12 md:mb-16">
+              From first paper to finished run.
+            </Title>
+          </Reveal>
+          <Steps />
+        </Section>
 
-        <section aria-labelledby="start-title" className={cn(CONTAINER, 'py-section')}>
-          <h2 id="start-title" className="m-0 type-display text-foreground">
-            Start with one paper
-          </h2>
-          <p className="mt-6 mb-8 max-w-[34rem] text-lg text-pretty text-muted-foreground md:text-xl">Upload a PDF or save one from arXiv, then ask it the question you opened it for.</p>
-          <Button asChild variant="primary" size="lg">
-            <Link to={APP_HOME}>Get started</Link>
-          </Button>
-        </section>
+        <Section labelledBy="reader-title" className="pt-0 md:pt-0">
+          <Reveal className="mb-12 grid gap-6 md:mb-16 lg:grid-cols-[1.5fr_1fr] lg:items-end lg:gap-16">
+            <Title id="reader-title" rest="See the page.">
+              Ask the paper.
+            </Title>
+            <Lead>Each answer is tied to the passages it came from. These are real answers about a real paper, recorded so you can try them here. Choose a numbered marker to see its passage.</Lead>
+          </Reveal>
+          <Reveal>
+            <ProductWindow icon={getModule('reader').icon} title="Attention Is All You Need">
+              <ReaderDemo />
+            </ProductWindow>
+          </Reveal>
+        </Section>
+
+        <HistorySection />
+
+        <Section labelledBy="modules-title" className="pt-0 md:pt-0">
+          <Reveal>
+            <Title id="modules-title" rest="All in one place." className="mb-12 md:mb-16">
+              Ten modules.
+            </Title>
+          </Reveal>
+          <Reveal>
+            <ModuleGrid />
+          </Reveal>
+        </Section>
+
+        <PrincipleSection />
+        <Closing />
       </main>
       <Footer />
     </TooltipProvider>
   )
 }
 
+function Lead({ children }: { children: React.ReactNode }) {
+  return <p className="m-0 max-w-[34rem] text-lg text-pretty text-muted-foreground">{children}</p>
+}
+
 function Header() {
   const [open, setOpen] = useState(false)
+  const close = () => setOpen(false)
   const links = (
     <>
-      <a href="#product" className={LINK} onClick={() => setOpen(false)}>
+      <a href="#product" className={LINK} onClick={close}>
         Product
       </a>
-      <a href="#features" className={LINK} onClick={() => setOpen(false)}>
-        Features
+      <a href="#how" className={LINK} onClick={close}>
+        How it works
       </a>
       <Link to="/visual-lab" className={LINK}>
         Visual Lab
@@ -118,17 +146,16 @@ function Header() {
   )
   return (
     <header className="sticky top-0 z-30 border-b border-border bg-background">
-      <div className={cn(CONTAINER, 'flex h-14 items-center gap-8')}>
+      <div className="mx-auto flex h-16 w-full max-w-gallery items-center gap-10 px-5 md:px-10">
         <Link to="/" aria-label="Axiom, home" className="rounded-sm no-underline">
           <Wordmark />
         </Link>
-        <nav aria-label="Main" className="hidden gap-6 type-body md:flex">
+        <nav aria-label="Main" className="hidden gap-7 type-body md:flex">
           {links}
         </nav>
         <div className="ml-auto flex items-center gap-2">
-          <ThemeToggle />
-          <Button asChild variant="primary">
-            <Link to={APP_HOME}>Get started</Link>
+          <Button asChild>
+            <Link to={APP_HOME}>Open Axiom</Link>
           </Button>
           <Button variant="ghost" size="icon" className="md:hidden" aria-expanded={open} aria-controls="landing-menu" aria-label={open ? 'Close menu' : 'Open menu'} onClick={() => setOpen((o) => !o)}>
             {open ? <X /> : <Menu />}
@@ -144,180 +171,121 @@ function Header() {
   )
 }
 
-function SectionText({ id, title, children, className }: { id: string; title: string; children: React.ReactNode; className?: string }) {
+function Hero() {
   return (
-    <div className={className}>
-      <h2 id={id} className="m-0 max-w-[20ch] type-title text-balance text-foreground">
-        {title}
-      </h2>
-      <p className="mt-4 mb-0 max-w-[34rem] type-lead text-pretty text-muted-foreground">{children}</p>
+    <div className="relative pt-12 md:pt-10">
+      <div className="mx-auto grid w-full max-w-gallery justify-items-center px-5 text-center md:px-10">
+        <h1 className="m-0 max-w-[21ch] type-gallery-hero text-foreground">Close the gap between question and evidence</h1>
+        <p className="mt-6 mb-0 max-w-[36rem] text-lg text-balance text-muted-foreground md:text-xl">
+          Find papers, question them and run experiments in one place. Answers lead back to the page they came from, and runs keep their settings and results.
+        </p>
+        <div className="mt-8 flex flex-wrap justify-center gap-3">
+          <Button asChild variant="primary" size="xl">
+            <Link to={APP_HOME}>Open Axiom</Link>
+          </Button>
+          <Button asChild variant="ghost" size="xl">
+            <a href="#product">See it at work</a>
+          </Button>
+        </div>
+      </div>
+      <Hands enter gap="calc(var(--instrument) * 0.77)" arm="clamp(26rem, 52vw, 52.5rem)" alt="Two hands from Michelangelo’s Creation of Adam, reaching towards each other. Between them stands a bronze instrument of nested rings." className="hero-hands">
+        <Instrument />
+      </Hands>
+      <div className="mx-auto grid w-full max-w-gallery justify-items-center gap-8 px-5 md:px-10">
+        <InstrumentKey />
+        <Plate number="I">Michelangelo, The Creation of Adam, c. 1512, detail</Plate>
+      </div>
     </div>
   )
 }
 
-/** The first results of a real arXiv title search, 25 December 2026, in arXiv's order. */
-const SEARCH = [
-  { id: '1706.03762', title: 'Attention Is All You Need', authors: 'Ashish Vaswani, Noam Shazeer, Niki Parmar and 5 more', year: 2017, saved: true },
-  { id: '2104.04692', title: 'Not All Attention Is All You Need', authors: 'Hongqiu Wu, Hai Zhao, Min Zhang', year: 2021 },
-  { id: '2501.06425', title: 'Tensor Product Attention Is All You Need', authors: 'Yifan Zhang, Yifeng Liu, Huizhuo Yuan and 4 more', year: 2025 },
-  { id: '2501.05730', title: 'Element-wise Attention Is All You Need', authors: 'Guoxin Feng', year: 2025 },
-  { id: '2501.09166', title: 'Attention is All You Need Until You Need Retention', authors: 'M. Murat Yaslioglu', year: 2025 },
-]
-
-function DiscoverySection() {
+function HistorySection() {
   return (
-    <section aria-labelledby="discovery-title" className={cn(CONTAINER, 'grid gap-10 py-section lg:grid-cols-[1fr_1.35fr] lg:gap-16')}>
-      <SectionText id="discovery-title" title="Find the one you meant">
-        Search OpenAlex or arXiv. Axiom marks the papers already in your library, saves new ones with their details, and their PDF when a free copy exists, and keeps them in workspaces.
-      </SectionText>
-      <figure className="m-0">
-        <p className="m-0 mb-3 rounded-sm border border-input bg-card px-3 py-2.5 type-lead text-foreground">attention is all you need</p>
-        <ol role="list" className="m-0 list-none divide-y divide-border p-0">
-          {SEARCH.map((paper) => (
-            <li key={paper.id} className="flex items-baseline justify-between gap-4 py-3.5">
-              <div className="min-w-0">
-                <a href={`https://arxiv.org/abs/${paper.id}`} className="rounded-xs type-lead font-semibold text-foreground no-underline hover:underline">
-                  {paper.title}
-                </a>
-                <p className="m-0 type-body text-muted-foreground">
-                  {paper.authors}, {paper.year}
-                </p>
-              </div>
-              {paper.saved && <span className="shrink-0 type-meta text-stage-collect">In your library</span>}
-            </li>
-          ))}
-        </ol>
-        <figcaption className="mt-3 type-meta text-subtle-foreground">The first five of 71 results from arXiv, searched by title through Axiom on 25 December 2026.</figcaption>
-      </figure>
-    </section>
-  )
-}
-
-function EvidenceSection() {
-  return (
-    <section aria-labelledby="evidence-title" className="border-t border-border">
-      <div className={cn(CONTAINER, 'py-section')}>
-        <SectionText id="evidence-title" title="Compare papers without losing who said what">
-          Axiom reads each paper into its problem, methods, data, findings and limitations. A comparison then has to cite every paper it speaks for.
-        </SectionText>
-        <figure className="m-0 mt-14">
-          <p className="m-0 max-w-[44rem] font-display text-2xl font-semibold text-balance text-foreground">
-            “Paper A and Paper C both evaluate their translation models on the WMT 2014 English-to-French dataset.”
-          </p>
-          <div aria-hidden="true" className="ml-1 h-8 w-[1.5px] bg-primary" />
-          <div className="relative grid gap-4 pt-6 md:grid-cols-2 md:gap-6">
-            <span aria-hidden="true" className="absolute top-0 left-1 h-6 w-[calc(50%+0.75rem)] rounded-tr-md border-primary md:border-t-[1.5px] md:border-r-[1.5px]" />
-            <span aria-hidden="true" className="absolute top-0 left-1 h-6 w-[1.5px] bg-primary" />
-            <PaperExcerpt
-              excerpt={{
-                section: 'Paper A',
-                marked: 'We evaluate the proposed approach on the task of English-to-French translation. We use the bilingual, parallel corpora provided by ACL WMT ’14.',
-                source: 'Neural Machine Translation by Jointly Learning to Align and Translate, page 4',
-              }}
+    <Section
+      labelledBy="history-title"
+      className="grid gap-12 pt-0 md:pt-0 lg:grid-cols-[minmax(0,1fr)_minmax(0,38rem)] lg:items-center lg:gap-16"
+    >
+      <div className="grid gap-6 max-lg:order-1 lg:col-span-2">
+        <Title id="history-title" rest="They are how you know where the edge is.">
+          The runs that broke still count.
+        </Title>
+        <Lead>Momentum was the best optimizer here, and tripling its learning rate destroyed it. Axiom keeps both runs, with their settings and their log.</Lead>
+      </div>
+      <Reveal className="max-lg:order-3">
+        <figure className="m-0 max-lg:max-w-[30rem] lg:-ml-10">
+          <picture>
+            <source type="image/avif" srcSet={`${melencolia640avif} 640w, ${melencolia960avif} 960w`} sizes="(min-width: 80rem) 36rem, (min-width: 64rem) 44vw, 30rem" />
+            <img
+              src={melencolia960webp}
+              srcSet={`${melencolia640webp} 640w, ${melencolia960webp} 960w`}
+              sizes="(min-width: 80rem) 36rem, (min-width: 64rem) 44vw, 30rem"
+              width={960}
+              height={760}
+              alt="Dürer’s engraving of a winged figure sitting among measuring tools, head on hand, a compass idle in her lap."
+              loading="lazy"
+              className="block h-auto w-full"
             />
-            <PaperExcerpt
-              excerpt={{
-                section: 'Paper C',
-                marked: 'For English-French, we used the significantly larger WMT 2014 English-French dataset consisting of 36M sentences',
-                after: 'and split tokens into a 32000 word-piece vocabulary [38].',
-                source: 'Attention Is All You Need, page 7',
-              }}
-            />
-          </div>
+          </picture>
+          <figcaption className="mt-2 grid gap-3 lg:pl-10">
+            <p className="m-0 max-w-[24rem] font-gallery text-xl text-pretty text-muted-foreground">She has every instrument, and she is stuck. That is part of the work too.</p>
+            <Plate number="II">Albrecht Dürer, Melencolia I, 1514, detail</Plate>
+          </figcaption>
         </figure>
-        <div className="mt-12 grid gap-x-10 gap-y-2 md:grid-cols-[12rem_1fr]">
-          <p className="m-0 type-subheading text-warning">Set aside by Axiom</p>
-          <div className="max-w-reading">
-            <p className="m-0 type-lead text-muted-foreground">“Paper A and Paper C both aim to design and evaluate new neural network-based sequence transduction models specifically for machine translation tasks. (an interpretation, not stated)”</p>
-            <p className="mt-2 mb-0 type-body text-foreground">The AI wrote this too, in the same comparison. It names two papers and cites only one, so it isn’t shown as a finding.</p>
-          </div>
-        </div>
-      </div>
-    </section>
+      </Reveal>
+      <Reveal className="max-lg:order-2">
+        <RunHistory />
+      </Reveal>
+    </Section>
   )
 }
 
-function ConnectionsSection() {
+/** The page's one light room. The sentence is real output that Axiom refused to show as a finding. */
+function PrincipleSection() {
   return (
-    <section aria-labelledby="connections-title" className="border-t border-border">
-      <div className={cn(CONTAINER, 'py-section')}>
-        <div className="mb-12 grid gap-10 lg:grid-cols-2 lg:gap-16">
-          <SectionText id="connections-title" title="See what connects, and what’s missing">
-            Citations, methods, datasets and authors become a graph you can explore. This one was built from four papers. Two papers are only joined directly when one cites the other.
-          </SectionText>
-          <div className="border-l-2 border-stage-create pl-5">
-            <h3 className="m-0 type-heading text-foreground">A gap Axiom found in the same four papers</h3>
-            <p className="mt-2 mb-0 type-lead text-muted-foreground">Can local and restricted attention mechanisms reduce computational complexity while maintaining translation and sequence transduction performance on large inputs?</p>
-            <p className="mt-3 mb-0 type-body text-foreground">Stated by a paper: Attention Is All You Need, page 10. A gap describes the papers you chose, not the whole field.</p>
-          </div>
-        </div>
-        <WhenNear className="min-h-[31rem] lg:min-h-[37rem]">
-          <GraphDemo />
-        </WhenNear>
-      </div>
-    </section>
+    <div data-surface="ivory" className="bg-background text-foreground">
+      <Section labelledBy="principle-title" className="grid gap-12 lg:grid-cols-[1fr_1.5fr] lg:gap-16">
+        <h2 id="principle-title" className="m-0 type-gallery-title">
+          No source, <br />
+          no finding.
+        </h2>
+        <figure className="m-0">
+          <blockquote className="m-0 font-gallery text-2xl text-pretty md:text-3xl">
+            “<Named>Paper A</Named> and <Named>Paper C</Named> both aim to design and evaluate new neural network-based sequence transduction models specifically for machine translation tasks.”
+          </blockquote>
+          <figcaption className="mt-8 grid gap-2 border-t border-border pt-6 text-lg text-pretty text-muted-foreground">
+            <span className="font-semibold text-foreground">Set aside by Axiom</span>
+            Its AI wrote this while comparing three papers, and called it an interpretation. The sentence names two of them and cites only one, so it was kept apart and never shown as a finding.
+          </figcaption>
+        </figure>
+      </Section>
+    </div>
   )
 }
 
-function LearningSection() {
-  return (
-    <section aria-labelledby="learning-title" className="border-t border-border">
-      <div className={cn(CONTAINER, 'py-section')}>
-        <SectionText id="learning-title" title="Take the idea apart" className="mb-14">
-          Choose a word to see which others it attends to. The Visual Lab has five explorations like this, from gradient descent to a whole Transformer, and Axiom suggests one when a paper uses the idea.
-        </SectionText>
-        <WhenNear className="min-h-[24rem] md:min-h-[12rem]">
-          <AttentionDemo />
-        </WhenNear>
-        <p className="mt-8 mb-0 max-w-reading type-meta text-subtle-foreground">
-          A toy example with weights set by hand so each step can be checked, not a trained model.{' '}
-          <Link to="/visual-lab/self-attention" className="rounded-xs text-primary no-underline hover:underline">
-            See every query, key and value
-          </Link>
-        </p>
-      </div>
-    </section>
-  )
+function Named({ children }: { children: React.ReactNode }) {
+  return <span className="underline decoration-1 underline-offset-[0.18em]">{children}</span>
 }
 
-/** The steps of a real workflow over the four papers, 24 December 2026. */
-const WORKFLOW = [
-  { step: 'Analyze four papers', result: 'Reused: all four analyses were current' },
-  { step: 'Compare their findings and methods', result: 'Reused' },
-  { step: 'Find recurring limitations and gaps', result: 'Reused' },
-  { step: 'Write the synthesis', result: '7 supported sentences from 10 checked statements, with 1 AI request' },
-]
-
-function ExperimentSection() {
+function Closing() {
   return (
-    <section aria-labelledby="experiment-title" className="border-t border-border">
-      <div className={cn(CONTAINER, 'py-section')}>
-        <SectionText id="experiment-title" title="Test it, then pull it together" className="mb-14">
-          Record the runs you did elsewhere, or have Axiom run one of its built-in templates, and compare them on one chart. When a workspace is ready, one workflow carries its papers through to a synthesis.
-        </SectionText>
-        <div className="grid gap-14 lg:grid-cols-[1.35fr_1fr] lg:gap-16">
-          <div className="min-w-0">
-            <h3 className="m-0 mb-4 type-heading text-foreground">Three optimizers, one curved valley</h3>
-            <WhenNear className="min-h-[24rem]">
-              <RunsDemo />
-            </WhenNear>
-            <p className="m-0 mt-3 type-meta text-subtle-foreground">Real runs of Axiom’s gradient-descent template on the Rosenbrock function, 600 steps each. Axiom doesn’t run your own code.</p>
-          </div>
-          <div>
-            <h3 className="m-0 mb-5 type-heading text-foreground">One workflow, four papers</h3>
-            <ol role="list" className="m-0 grid list-none p-0">
-              {WORKFLOW.map(({ step, result }, i) => (
-                <li key={step} className="relative grid gap-0.5 pb-7 pl-7 last:pb-0">
-                  {i < WORKFLOW.length - 1 && <span aria-hidden="true" className="absolute top-3 bottom-[-0.75rem] left-[3.25px] w-[1.5px] bg-border" />}
-                  <span aria-hidden="true" className="absolute top-2 left-0 size-2 rounded-full bg-stage-orchestrate" />
-                  <span className="type-lead font-semibold text-foreground">{step}</span>
-                  <span className="type-body text-muted-foreground">{result}</span>
-                </li>
-              ))}
-            </ol>
-          </div>
-        </div>
+    <section aria-labelledby="start-title" className="relative py-section">
+      <div className="relative z-10 mx-auto grid max-w-[34rem] justify-items-center px-5 text-center">
+        <h2 id="start-title" className="m-0 type-gallery-title text-foreground">
+          Start with a question
+        </h2>
+        <p className="mt-5 mb-8 text-lg text-balance text-muted-foreground">Upload a PDF or save one from arXiv, then ask it what you opened it for.</p>
+        <Button asChild variant="primary" size="xl">
+          <Link to={APP_HOME}>Open Axiom</Link>
+        </Button>
       </div>
+      {/* One light leaves the hand that asks and reaches the other: the gap, crossed once. */}
+      <Reveal className="closing-gap max-lg:mt-14 lg:absolute lg:inset-x-0 lg:top-1/2 lg:-mt-[min(11.45vw,11.5rem)]">
+        <Hands gap="var(--gap-width)" arm="clamp(22rem, 52vw, 52.5rem)">
+          <span aria-hidden="true" className="crossing">
+            <span />
+          </span>
+        </Hands>
+      </Reveal>
     </section>
   )
 }
@@ -325,10 +293,21 @@ function ExperimentSection() {
 function Footer() {
   return (
     <footer className="border-t border-border">
-      <div className={cn(CONTAINER, 'grid gap-10 py-14 md:grid-cols-[1fr_auto_auto] md:gap-20')}>
-        <div className="grid content-start gap-4">
+      <div className="mx-auto grid w-full max-w-gallery gap-10 px-5 py-14 md:grid-cols-[1fr_auto] md:gap-x-20 md:px-10 lg:grid-cols-[1fr_auto_auto]">
+        <div className="grid content-start gap-4 md:max-lg:col-span-2">
           <Wordmark />
-          <p className="m-0 max-w-[24rem] type-body text-muted-foreground">Axiom is in development. There are no accounts yet, and dashed links on the research map are still to be built.</p>
+          <p className="m-0 max-w-[24rem] type-body text-muted-foreground">Axiom is in development, and there are no accounts yet.</p>
+          <p className="m-0 max-w-[24rem] type-body text-subtle-foreground">
+            Art: Michelangelo, photographed by{' '}
+            <a href="https://commons.wikimedia.org/wiki/File:Sistine_Chapel_ceiling,_Creation_of_Adam.jpg" className={cn(LINK, 'underline underline-offset-2')}>
+              Burkhard Mücke
+            </a>
+            ; Dürer, from{' '}
+            <a href="https://www.metmuseum.org/art/collection/search/336228" className={cn(LINK, 'underline underline-offset-2')}>
+              The Metropolitan Museum of Art
+            </a>
+            . Public domain, cropped and regraded.
+          </p>
         </div>
         <nav aria-label="Modules">
           <h2 className="m-0 mb-3 type-subheading text-foreground">Modules</h2>

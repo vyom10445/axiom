@@ -1,7 +1,7 @@
 import { cn } from '@/lib/utils'
 import { NumbersTable } from './NumbersTable'
 
-export type Bar = { id: string; label: string; value: number; note?: string; emphasis?: boolean }
+export type Bar = { id: string; label: string; value: number; note?: string; emphasis?: boolean; /** Steps back, so the others stand out. */ quiet?: boolean; /** Drawn at the bar's end, so a bar of no length still shows where it is. */ mark?: React.ReactNode }
 
 /**
  * Ranked horizontal bars with their labels and values in text (never only the bar's length):
@@ -16,12 +16,17 @@ export function BarList({ title, bars, max = 1, format = (v) => v.toFixed(2), th
         {bars.map((bar) => {
           const below = threshold !== undefined && bar.value < threshold
           return (
-            <li key={bar.id} className={cn('grid grid-cols-[minmax(0,9rem)_1fr_3rem] items-center gap-3 rounded-xs px-1 py-0.5 hover:bg-accent', bar.emphasis && 'bg-accent')}>
+            <li key={bar.id} className={cn('grid grid-cols-[minmax(0,9rem)_1fr_3rem] items-center gap-3 rounded-xs px-1 py-0.5 transition-opacity duration-300 hover:bg-accent', bar.emphasis && 'bg-accent', bar.quiet && 'opacity-35')}>
               <span className={cn('truncate type-meta', bar.emphasis ? 'font-semibold text-foreground' : 'text-muted-foreground')} title={bar.note ?? bar.label}>
                 {bar.label}
               </span>
               <span className="relative h-3">
                 <span className={cn('absolute inset-y-0 left-0 rounded-r-xs', below ? 'border border-data-1 bg-transparent' : 'bg-data-1')} style={{ width: pct(bar.value) }} />
+                {bar.mark && (
+                  <span className="absolute top-1/2 flex -translate-x-1/2 -translate-y-1/2" style={{ left: pct(bar.value) }}>
+                    {bar.mark}
+                  </span>
+                )}
                 {threshold !== undefined && <span aria-hidden="true" className="absolute -inset-y-1 border-l border-dashed border-foreground" style={{ left: pct(threshold) }} />}
               </span>
               <span className="text-right type-meta text-foreground tabular-nums">{format(bar.value)}</span>

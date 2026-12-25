@@ -48,7 +48,7 @@ Not checked: a live OpenAlex search, live *generation* of a comparison or gap an
 | Dashboard | Works (recent activity is real since the trust fixes) |
 | Command palette | Partial: finds modules, not papers or workspaces |
 | Authentication, accounts, sign-in | **Not implemented** (development identity only) |
-| Landing page and product showcase | **Done** (Session 5.3): `/`, on real components and recorded real results, shown as a 3D deck (5.4). No sign-in (5.6) or legal pages yet |
+| Landing page and product showcase | **Done** (Session 5.3): `/`, on real components and recorded real results; being redesigned as a dark gallery (static page done, 3D instrument to come). No sign-in (5.6) or legal pages yet |
 | Onboarding | **Not implemented** |
 | Per-user limits on AI requests | **Not implemented** |
 | Deployment, CI, committed browser tests | **Not implemented** |

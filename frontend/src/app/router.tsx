@@ -69,6 +69,10 @@ const devRoutes: RouteObject[] = import.meta.env.DEV
         path: 'brand',
         lazy: async () => ({ Component: (await import('@/pages/BrandPage')).BrandPage }),
       },
+      {
+        path: 'instrument',
+        lazy: async () => ({ Component: (await import('@/pages/InstrumentPage')).InstrumentPage }),
+      },
     ]
   : []
 
@@ -84,6 +88,7 @@ const devRoutes: RouteObject[] = import.meta.env.DEV
  *   /experiment-lab          → ExperimentsIndexPage; /experiment-lab/:experimentId(?run=&view=compare&compare=) → ExperimentPage
  *   /design-system           → DesignSystemPage (development only)
  *   /brand                   → BrandPage (development only)
+ *   /instrument              → InstrumentPage (development only): the landing page's 3D object
  *   (and the other modules: see MODULE_ROUTES)
  *   anything else            → NotFoundPage
  */

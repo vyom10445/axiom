@@ -59,3 +59,6 @@ CLAUDE.md
 
 # --- Claude Code personal settings (shared settings.json is fine to commit) ---
 .claude/settings.local.json
+
+# Landing page design notes: large originals and third-party reference screenshots (local only)
+/axiom-design/

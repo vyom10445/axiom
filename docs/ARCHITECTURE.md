@@ -1094,21 +1094,26 @@ WorkflowsPage   header: what the workflow is and that it adds no findings of its
 - **Honesty:** only supported sentences are shown as the synthesis; unsupported ones are set aside with their reason. A sentence resting on a hypothesis says so. "Recurring limitations" says plainly when the gap analysis found none shared.
 - **Verified (CDP):** 22 checks: the workspace's picker (letters, reuse, quota, too few), starting a real run (progress, everything but the synthesis reused, one AI request), the ledger, evidence with Reader links, the Reader opening the page, light theme, 390 px (no overflow, evidence brought into view), replayed failed / interrupted / empty states (`Fetch.fulfillRequest`), no console errors.
 
-### 5.19 Landing page (Session 5.3)
+### 5.19 Landing page (Session 5.3, redesigned after 5.4)
 
-`pages/landing/`, at `/`. It is a page, not a feature, so it may import several features.
+`pages/landing/`, at `/`. It is a page, not a feature, so it may import several features. Its look is DESIGN_SYSTEM §1c.
 
-- **It never calls the API.** A demo is either computed in the browser (gradient descent, self-attention) or replays **recorded real output** from `recorded/` (three paper answers, a four-paper graph, three sandboxed runs; `recorded/index.ts` says where each came from). Visitors need no account and spend no AI quota. Never write or improve recorded data by hand: record it again.
-- **It runs the app's own components:** `AnswerView`, `ResearchMap`, `SurfacePlot` + `PlaybackBar`, `GraphCanvas` (`embedded`: a plain wheel or one finger scrolls the page), `LineChart`, `attend()`. If the app changes, the landing page changes with it.
-- **What is typeset for the page:** the paper excerpts (verbatim, with footnote marks left out; the highlight is ours), the search results, the comparison and the workflow steps. The page's note says the app opens the PDF at the cited page, because highlighting inside the PDF isn't built.
-- **Loading:** the landing page, `AppLayout` and the dashboard are separate lazy chunks. `WhenNear` mounts a demo 600px before it scrolls into view and reserves its height. First load is about 176 KB of compressed JavaScript, without D3, pdf.js or KaTeX.
-- **The showcase is a deck** (`Showcase.tsx`, Session 5.4): three windows holding the real Reader, map and Visual Lab demos, with CSS transforms only (no 3D library: the windows are live DOM, which WebGL could only picture).
-  - The front window's transform is `none`. `SurfacePlot` reads positions with `getBoundingClientRect`, which is wrong on a tilted element, so **never tilt a window that is in use**. `straighten()` stands the leaning deck up on the first pointer or focus.
-  - The windows behind are `inert`: a click brings one forward, and the tabs are the keyboard route.
-  - Below 1024px (`useMediaQuery`) only the chosen window is mounted. D3 loads when the page is idle, or when the Visual Lab is chosen.
-  - The pointer is written to `--px` / `--py` (registered, not inherited), once a frame, without React state.
+- **It never calls the API.** Everything shown is **recorded real output** from `recorded/` or computed in the browser (the attention preview). `recorded/index.ts` says where each file came from. Never write or improve recorded data by hand: record it again.
+- **`sweep.json`** is fifteen runs of the `gradient_descent` template (three optimizers, five learning rates) through `run_job`, the worker's sandbox. `sweep.ts` derives everything from it; "best" comes from the app's `compareMetric`. Nine runs finished and six diverged.
+- **Surfaces.** `index.html` sets `data-surface="gallery"` before the first paint when the path is `/`; `LandingPage` sets it on arrival by a link and removes it on leaving. A surface redeclares the raw palette *and* the semantic tokens, because a custom property that uses `var()` is resolved where it is declared, not where it is used.
+- **It runs the app's own components** where they fit: `AnswerView`, `BarList`, `LineChart`, `GraphCanvas`. The Experiment Lab windows (`ExperimentWindow`, `RunHistory`) are laid out for this page from those parts.
+- **One experiment, one store.** `timeline.ts` is pure: `frameAt(ms)` gives the state (`idle` → `running` → `converging` → `found`), the characters typed and the runs queued and landed. `experiment-store.ts` is the clock: it advances only while a viewer is at least 40% on screen (`usePlayWhileVisible`) and nobody paused it. The 3D instrument reads the same store.
+- **The live demo's honesty:** a person types the question (the Hypothesis field), presses "Queue the run" and types the conclusion (the best run's Notes). Axiom only runs, records and marks the best. Runs go in fives, the app's limit. `timeline.test.ts` checks that limit, that each effect follows its cause, and that the note is true of `sweep.json`.
+- **No layout shift:** rows, bars and the "No final value" line have their full size from the start. The moving part is `inert` and hidden from screen readers, with a sentence before it and a table after it.
+- **The run history** moves only when the visitor does (click, drag, arrow keys). Differences from the best run come from the app's `parameterTable`.
+- **Hands.** Two image layers placed outward from the gap by `--gap` and `--arm` (`index.css`, `hands`). The instrument stands in the hero's gap; on phones one hand reaches down to it and the other up.
+- **The instrument** (`instrument/`, plain three.js). `dials.ts` holds the `gradient_descent` template's real parameter ranges (tested against `sweep.json`); `instrument.ts` draws it and only eases towards the store's frame; `Instrument.tsx` decides when it draws: never off screen, never while paused. Ring = a setting, bead = a run, dim bead = diverged, core = best result; `InstrumentKey` says so under it. Its glows add light without opacity, so they don't darken the paintings.
+- **The scroll moment** (`flight.ts`, pure, tested). Scroll position in, bead places out, nothing remembered, so it reverses exactly. The beads are page elements, not canvas, so they don't lag behind the scroll; they land on `[data-run-point]` in the chart. `setTravel` holds the experiment finished meanwhile.
+- **Loading the 3D:** a still picture first (`poster-*`), then three.js once the picture and fonts are in. With reduced motion or no WebGL the picture stays and three.js isn't used (with reduced motion, not even downloaded). Remake the posters from `/instrument` (dev only) when the object changes. `preloadLandingPage` in `vite.config.ts` puts the landing chunk's names into `index.html`, for `/` only.
+- **Loading:** `WhenNear` mounts the chart, the graph and the attention preview 600px early and reserves their height, so D3 isn't in the first load.
 - **Scrolling:** this page scrolls the window, the app's pages scroll inside their sheet. The page resets the window itself on arrival by link and on leaving.
-- **Until Session 5.6** there is no "Sign in" and "Get started" opens `/app`.
+- **Two tracks, not joined:** papers and experiments don't connect in Axiom yet, so the page doesn't suggest they do. It never claims that a question starts a run, or that Axiom writes conclusions from runs.
+- **Until Session 5.6** there is no "Sign in"; the buttons say "Open Axiom" and lead to `/app`.
 
 ## 6. Database
 

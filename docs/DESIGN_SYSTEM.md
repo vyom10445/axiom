@@ -16,7 +16,7 @@ Inspirations named by the product owner: Linear (density, the command palette), 
 
 ## 1b. Brand (Session 5.2)
 
-**One idea: every claim can be traced to its source.** The brand shows that instead of saying it. The public site and the app share one design system; there is no separate marketing theme.
+**One idea: every claim can be traced to its source.** The brand shows that instead of saying it. Sign-in, onboarding and the app share one design system. The landing page is the one exception, written down in §1c.
 
 **The mark** (`components/brand/`). An "A" in two pieces: **⊢**, the logician's turnstile, and one long stroke. ⊢ means "derivable"; with nothing on its left it states an axiom.
 - One color, taken from the text around it. No stage hue, signal color, gradient, outline or shadow.
@@ -31,7 +31,7 @@ Inspirations named by the product owner: Linear (density, the command palette), 
 
 | Surface | Plane | Type | Trace | Stage hues | Motion |
 |---|---|---|---|---|---|
-| Landing page | Chassis; feature sections on one sheet; `py-section` apart | One `type-hero`, `type-display` for the modules and the closing, then `type-title` | The showcase's excerpt, and the two compared passages | Only with modules | One sweep, and the trace to it; the modules' line draws with the scroll (`draw-with-scroll`); otherwise in answer to the user |
+| Landing page | See §1c | | | | |
 | Sign in, sign up | Form on the sheet, claim on the chassis (hidden on phones) | `type-title` | Yes, beside the form | No | None |
 | Onboarding | Sheet | `type-display` per step | Its line is the progress line | No | The line advances with each step |
 | Application | Chassis, sheet, raised | `type-title` and below | No: real citations do this job | Wayfinding | As in §4 |
@@ -39,6 +39,17 @@ Inspirations named by the product owner: Linear (density, the command palette), 
 **Layout of public pages:** left-aligned, `max-w-page`, sections separated by space rather than boxes. Show the real product, not illustrations. No eyebrow labels, gradient text, glows, floating shapes, rows of identical cards, invented numbers or testimonials.
 
 **Voice:** plain and specific. Say what Axiom does; don't call it powerful. Never promise what [LAUNCH_READINESS.md](LAUNCH_READINESS.md) lists as missing.
+
+## 1c. The landing page's exception: the gallery
+
+A dark room with paintings on the wall and the product running in it. These rules hold on `/` only.
+
+- **Surfaces** (`data-surface`, `index.css`). `gallery` on `<html>`: warm black, always dark, even for a visitor who saved the light theme. `product` on a window that shows the app: the app's own dark values. `ivory`: one light section per page.
+- **Color.** Gesso (`--ink`) is the text and the main button. **Verdigris (`text-found`, `bg-found`) means "best recorded" and nothing else.** Signal blue, stage hues and the highlighter stay inside product windows.
+- **Type.** EB Garamond for ideas: `type-gallery-hero` (one), `type-gallery-title`. Atkinson for everything else; Schibsted stays in the wordmark and product windows. A heading can have two tones: the claim, then grey.
+- **Paintings.** Crops, masks and tone only: never generated, repainted or inverted. Each has a plate (`type-plate`, the only capitals in Axiom), and credits are in `pages/landing/art/ART-CREDITS.md`. Never put text over a bright part. The two hands never touch. Each must say something about research where it hangs, or it goes: the gap (hero), a thinker stuck among her tools (failed runs), the gap crossed by one light (closing).
+- **Motion.** `Reveal`: opacity and 16px, 700ms, once. The one loop is the live experiment, shown by the instrument and the demo together: cause on the left, effect on the right, a pause button, and it stops off screen. New rows use `lands`. Reduced motion shows the final state.
+- **Content** is real or absent: recorded output, no customers, quotes or statistics that don't exist.
 
 ## 2. Tokens
 

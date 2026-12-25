@@ -18,9 +18,12 @@
 @import '@fontsource-variable/atkinson-hyperlegible-next/wght.css';
 @import '@fontsource-variable/atkinson-hyperlegible-next/wght-italic.css';
 @import '@fontsource-variable/atkinson-hyperlegible-mono/wght.css';
+/* The landing page's headlines only (type-gallery-*): a revival of 16th-century type. The
+   browser fetches a font file when text uses it, so the app never downloads this one. */
+@import '@fontsource-variable/eb-garamond/wght.css';
 
 /* `light:` variant for the rare component that needs a theme-specific tweak. */
-@custom-variant light (&:where([data-theme='light'], [data-theme='light'] *));
+@custom-variant light (&:where([data-theme='light']:not([data-surface]), [data-theme='light']:not([data-surface]) *));
 
 /* -----------------------------------------------------------------------------
    1. Raw palette. The only place hex values appear.
@@ -28,7 +31,8 @@
       chassis / sheet / raised / raised-hover / overlay, checked with a WCAG
       script (text ≥ 4.5:1, control boundaries ≥ 3:1). See DESIGN_SYSTEM.md.
    -------------------------------------------------------------------------- */
-:root {
+:root,
+[data-surface] {
   /* Surfaces, darkest to lightest: each plane one step up. */
   --chassis: #08090e; /* the frame: navigation lives here */
   --well: #0b0d12; /* recessed: readouts, tracks, code */
@@ -59,6 +63,10 @@
   --success-ink: #4cc38a; /* ≥ 7.4 */
   --warning-ink: #e3a73b; /* ≥ 7.7 */
   --danger-ink: #ff7a6e; /* ≥ 6.4 */
+
+  /* Landing page only. Verdigris means one thing, "best recorded" (evidence found): never a
+     button or a link. 9.5 on the gallery's black, 8.9 on the app's. */
+  --verdigris: #6fc3ae;
 
   /* Stage hues: what part of the research process a module belongs to. All ≥ 6.8. */
   --collect: #3ccfbd;
@@ -94,7 +102,7 @@
 }
 
 /* Light theme ("Daylight"). Same roles, retuned values. */
-[data-theme='light'] {
+[data-theme='light']:not([data-surface]) {
   --chassis: #e8eaf0;
   --well: #f2f3f7;
   --sheet: #fcfcfd;
@@ -143,13 +151,51 @@
   --scrim: rgb(18 21 42 / 0.28);
 }
 
+/* The landing page ("the gallery"): a warm, darker room around the same product. Set as
+   data-surface on <html> by LandingPage, always dark: the paintings are graded for black.
+     gallery  the page itself
+     product  a window showing the real app: the app's own dark values, unchanged
+     ivory    the one light section
+   A surface repeats the raw palette, so every token below resolves again inside it. */
+[data-surface='gallery'] {
+  --chassis: #0b0a09;
+  --well: #12110f;
+  --sheet: #12110f;
+  --raised: #191815;
+  --raised-hover: #22201c;
+  --overlay: #22201c;
+  --rule: rgb(240 230 210 / 0.11);
+  --rule-strong: #7a7366; /* 3.8 on overlay, 4.2 on chassis */
+  --ink: #f3eee4; /* gesso: 17.1 / 14.1 */
+  --graphite: #b0a99c; /* 8.5 / 7.0 */
+  --pencil: #8f887b; /* 5.6 / 4.6 */
+  --signal: #f3eee4; /* the page's buttons are gesso, so color is left for evidence */
+  --signal-hover: #ffffff;
+  --signal-pressed: #d9d2c4;
+  --on-signal: #0b0a09;
+  --elev-raised: 0 0 0 1px rgb(240 230 210 / 0.11), inset 0 1px 0 rgb(240 230 210 / 0.07);
+  --elev-raised-hover: 0 0 0 1px rgb(240 230 210 / 0.2), inset 0 1px 0 rgb(240 230 210 / 0.1);
+}
+
+[data-surface='ivory'] {
+  color-scheme: light;
+  --chassis: #ede6d8;
+  --rule: rgb(20 18 14 / 0.18);
+  --rule-strong: #7a7263;
+  --ink: #14120e;
+  --graphite: #4a4438;
+  --pencil: #635c4e;
+  --signal: #14120e;
+}
+
 /* -----------------------------------------------------------------------------
    2. Semantic tokens. Names follow shadcn/ui's conventions so components added
       with `shadcn add` pick up Axiom's theme automatically.
       Watch out: in shadcn, "accent" means a subtle HOVER background, not the
       brand color. Axiom's action color (signal) is "primary".
    -------------------------------------------------------------------------- */
-:root {
+:root,
+[data-surface] {
   color-scheme: dark;
 
   --background: var(--chassis);
@@ -180,7 +226,7 @@
   --ring: var(--signal);
 }
 
-[data-theme='light'] {
+[data-theme='light']:not([data-surface]) {
   color-scheme: light;
 }
 
@@ -237,6 +283,7 @@
   --color-div-neg: var(--div-neg);
   --color-div-mid: var(--div-mid);
   --color-div-pos: var(--div-pos);
+  --color-found: var(--verdigris);
   --color-transparent: transparent;
   --color-current: currentColor;
 
@@ -244,6 +291,7 @@
      (everything else), font-mono (code, parameters, identifiers only). */
   --font-display: 'Schibsted Grotesk Variable', 'Atkinson Hyperlegible Next Variable', ui-sans-serif, sans-serif;
   --font-sans: 'Atkinson Hyperlegible Next Variable', ui-sans-serif, system-ui, sans-serif;
+  --font-gallery: 'EB Garamond Variable', 'Iowan Old Style', Georgia, serif;
   --font-mono: 'Atkinson Hyperlegible Mono Variable', ui-monospace, Consolas, monospace;
 
   /* Raw type scale. Prefer the type-* roles in section 4: they pair each size
@@ -290,6 +338,7 @@
   /* Widths: prose stays under ~72 characters; pages cap at 72rem. */
   --container-reading: 42rem;
   --container-page: 72rem;
+  --container-gallery: 80rem; /* the landing page: room for a full product window */
 
   /* Space between the sections of a public page: py-section. App pages stay denser. */
   --spacing-section: clamp(5rem, 3rem + 8vw, 10rem);
@@ -452,6 +501,36 @@
   font-size: 0.75rem;
   line-height: 1rem;
   font-variant-numeric: tabular-nums;
+}
+
+/* The landing page's three roles. Old voice for ideas (Garamond, regular weight, sentence
+   case), the app's own voice for everything else. */
+@utility type-gallery-hero {
+  font-family: var(--font-gallery);
+  font-weight: 400;
+  font-size: clamp(2.875rem, 1.2rem + 6.4vw, 6.5rem);
+  line-height: 0.98;
+  letter-spacing: -0.028em;
+  text-wrap: balance;
+}
+
+@utility type-gallery-title {
+  font-family: var(--font-gallery);
+  font-weight: 400;
+  font-size: clamp(2.25rem, 1.4rem + 2.9vw, 4rem);
+  line-height: 1.04;
+  letter-spacing: -0.018em;
+  text-wrap: balance;
+}
+
+/* A catalogue plate under a painting: the only capitals in Axiom. */
+@utility type-plate {
+  font-family: var(--font-mono);
+  font-weight: 400;
+  font-size: 0.75rem;
+  line-height: 1.125rem;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
 }
 
 /* -----------------------------------------------------------------------------
@@ -624,133 +703,6 @@
   }
 }
 
-/* A vertical line that draws as its list scrolls past. Tied to the scroll position, so it
-   never moves on its own. Without support, or with reduced motion, it is simply there. */
-@keyframes draw-down {
-  from {
-    transform: scaleY(0);
-  }
-}
-
-@utility draw-with-scroll {
-  @supports (animation-timeline: view()) {
-    @media (prefers-reduced-motion: no-preference) {
-      animation: draw-down linear both;
-      animation-timeline: view();
-      animation-range: entry 40% exit 0%;
-    }
-  }
-}
-
-/* ---- The deck (landing page showcase) ----
-   Three windows: one in front, flat; one turned away at each side, set back.
-
-   - Only transform and opacity change, so the browser moves layers it has already painted
-     instead of repainting them. No filter or backdrop-filter; no will-change (a transition gets
-     its layer while it runs, and gives it back).
-   - `perspective()` is part of each window's own transform. A shared 3D space
-     (preserve-3d) would make the windows cut through each other as they change places.
-   - The front window's transform is `none`, not a zero rotation: text is drawn at full
-     sharpness, and pointer positions are exact.
-   - --px / --py (the pointer, -1 to 1) don't inherit, so changing them restyles the window
-     itself and not the few hundred elements inside it. */
-@property --px {
-  syntax: '<number>';
-  inherits: false;
-  initial-value: 0;
-}
-@property --py {
-  syntax: '<number>';
-  inherits: false;
-  initial-value: 0;
-}
-
-@utility deck-window {
-  z-index: 1;
-  transition: transform 650ms var(--ease-out);
-
-  &[data-slot='front'] {
-    z-index: 3;
-  }
-  &[data-slot='left'],
-  &[data-slot='right'] {
-    cursor: pointer;
-    transform: perspective(1800px) translate3d(calc(var(--side) * 15.5% + var(--px) * -10px), calc(var(--py) * -6px), -200px)
-      rotateY(calc(var(--side) * -16deg + var(--px) * 1.5deg));
-  }
-  &[data-slot='left'] {
-    --side: -1;
-  }
-  &[data-slot='right'] {
-    --side: 1;
-  }
-  &[data-slot='left']:hover,
-  &[data-slot='right']:hover {
-    transform: perspective(1800px) translate3d(calc(var(--side) * 17.5%), 0, -170px) rotateY(calc(var(--side) * -11deg));
-  }
-  /* The window that was in front fades above the one coming forward, then takes its place
-     at the back. Without this the two would swap in a single frame. */
-  &[data-leaving] {
-    animation: deck-leave 650ms var(--ease-out);
-  }
-}
-
-@keyframes deck-leave {
-  0% {
-    z-index: 4;
-    opacity: 1;
-  }
-  45% {
-    z-index: 4;
-    opacity: 0;
-  }
-  46% {
-    z-index: 1;
-    opacity: 0;
-  }
-  100% {
-    z-index: 1;
-    opacity: 1;
-  }
-}
-
-/* Distance dims: the windows at the back sink toward the page. */
-@utility deck-shade {
-  opacity: 0;
-  transition: opacity 450ms var(--ease-out);
-  [data-slot='left'] > &,
-  [data-slot='right'] > & {
-    opacity: 0.45;
-  }
-  [data-slot]:not([data-slot='front']):hover > & {
-    opacity: 0.15;
-  }
-}
-
-/* At the top of the page the deck leans back; scrolling to it stands it up. */
-@keyframes stand-up {
-  from {
-    transform: perspective(1600px) translateZ(-80px) rotateX(11deg);
-  }
-  to {
-    transform: none;
-  }
-}
-
-@utility deck-lean {
-  isolation: isolate; /* the windows' z-indexes stay in here */
-  transform-origin: 50% 0;
-  @supports (animation-timeline: scroll()) {
-    @media (min-width: 64rem) and (prefers-reduced-motion: no-preference) {
-      &:not([data-straight]) {
-        animation: stand-up linear both;
-        animation-timeline: scroll(root);
-        animation-range: 0px 360px;
-      }
-    }
-  }
-}
-
 /* A page laid on top of the stack, when a citation brings up its passage. */
 @keyframes page-lay {
   from {
@@ -826,4 +778,185 @@
   );
   background-size: 200% 100%;
   animation: shimmer 1.6s linear infinite;
+}
+
+/* ---- The landing page (pages/landing) ---- */
+
+/* Content that settles in once as it is reached (Reveal.tsx sets data-shown). Hidden only
+   when motion is welcome: with reduced motion it is simply there. */
+@utility reveal {
+  @media (prefers-reduced-motion: no-preference) {
+    transition:
+      opacity 700ms cubic-bezier(0.16, 1, 0.3, 1) var(--reveal-delay, 0ms),
+      translate 700ms cubic-bezier(0.16, 1, 0.3, 1) var(--reveal-delay, 0ms);
+    &:not([data-shown], :focus-within) {
+      opacity: 0;
+      translate: 0 16px;
+    }
+  }
+}
+
+/* The two hands of the Creation of Adam, placed from the gap outward: --gap is the empty
+   space between the fingertips, --arm the width of Adam's layer. The numbers are the
+   layers' places in the fresco (art/hands-layout.json), so the hands keep the heights
+   Michelangelo gave them however far apart they stand. */
+@utility hands {
+  position: relative;
+  height: calc(var(--arm) * 329 / 747);
+  overflow-x: clip;
+  & [data-hand] img {
+    position: absolute;
+    max-width: none;
+    height: auto;
+  }
+  & [data-hand='adam'] img {
+    top: calc(var(--arm) * 82 / 747);
+    right: calc(50% + var(--gap) / 2);
+    width: var(--arm);
+  }
+  & [data-hand='god'] img {
+    top: 0;
+    left: calc(50% + var(--gap) / 2);
+    width: calc(var(--arm) * 622 / 747);
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    &[data-enter] [data-hand] img {
+      animation: hand-in 1100ms 250ms cubic-bezier(0.16, 1, 0.3, 1) backwards;
+    }
+    & [data-hand='adam'] {
+      --from: -24px;
+    }
+    & [data-hand='god'] {
+      --from: 24px;
+    }
+  }
+}
+
+/* The hero: the instrument stands between the fingertips, which almost touch its outer ring.
+   --instrument is the side of its square canvas; the ring takes up about four fifths of it.
+   On phones the gap would be too small, so one hand reaches down to it and the other up. */
+@utility hero-hands {
+  --instrument: clamp(22rem, min(35vw, 58svh), 42rem);
+  --reach: calc(var(--arm) * 329 / 747);
+  margin-top: calc((var(--instrument) * 0.86 - var(--reach)) / 2 + 1.5rem);
+  margin-bottom: calc((var(--instrument) * 0.86 - var(--reach)) / 2 + 1rem);
+  @media (width < 48rem) {
+    --instrument: min(23rem, 100vw);
+    height: calc(var(--instrument) + 9.5rem);
+    margin-block: 1.5rem 1rem;
+    & [data-hand='adam'] img {
+      top: 0;
+      right: 52%;
+    }
+    & [data-hand='god'] img {
+      top: auto;
+      bottom: 0;
+      left: 48%;
+    }
+  }
+}
+
+@utility instrument {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: var(--instrument);
+  height: var(--instrument);
+  translate: -48.5% -50%; /* the leaning rings hang a little to the left */
+  /* The still picture has the page's black in it, which must not cover the hands. */
+  @media (prefers-reduced-motion: reduce) {
+    mix-blend-mode: lighten;
+  }
+  & > * {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+  }
+}
+
+@keyframes hand-in {
+  from {
+    opacity: 0;
+    transform: translateX(var(--from));
+  }
+}
+
+/* The closing gap. Two nested spans, so across and up-and-over ease separately: on wide
+   screens the light goes over the words, below that it goes straight across. */
+@utility closing-gap {
+  --gap-width: clamp(8rem, 44vw, 54rem);
+  --over: -1rem;
+  @media (width >= 64rem) {
+    --over: -11rem;
+  }
+}
+
+@utility crossing {
+  position: absolute;
+  top: 50%;
+  left: calc(50% - var(--gap-width) / 2 + 0.5rem);
+  translate: calc(var(--gap-width) - 1.25rem) 0;
+  & > span {
+    display: block;
+    width: 0.5rem;
+    height: 0.5rem;
+    border-radius: 50%;
+    background: var(--ink);
+    box-shadow: 0 0 1.25rem 0.25rem rgb(243 238 228 / 0.45);
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .reveal[data-shown] & {
+      animation: cross 2600ms 700ms cubic-bezier(0.45, 0, 0.55, 1) backwards;
+      & > span {
+        animation: arc 2600ms 700ms backwards;
+      }
+    }
+  }
+}
+
+@keyframes cross {
+  from {
+    translate: 0 0;
+  }
+}
+
+@keyframes arc {
+  from {
+    transform: none;
+    animation-timing-function: cubic-bezier(0.2, 0.6, 0.4, 1);
+  }
+  50% {
+    transform: translateY(var(--over));
+    animation-timing-function: cubic-bezier(0.6, 0, 0.8, 0.4);
+  }
+}
+
+/* A result arriving in a list: it drops into its place, which was already reserved. */
+@keyframes land {
+  from {
+    opacity: 0;
+    transform: translateY(-10px);
+  }
+}
+
+@utility lands {
+  animation: land 320ms cubic-bezier(0.16, 1, 0.3, 1) backwards;
+}
+
+/* Pointing at one cell of a group quiets the others. */
+@utility dim-siblings {
+  & > * {
+    transition: opacity 160ms var(--ease-out);
+  }
+  @media (hover: hover) {
+    &:has(> :hover) > :not(:hover) {
+      opacity: 0.5;
+    }
+  }
+}
+
+/* A preview that dissolves into the page instead of ending at an edge. */
+@utility fade-out-b {
+  mask-image: linear-gradient(to bottom, #000 82%, transparent);
 }
