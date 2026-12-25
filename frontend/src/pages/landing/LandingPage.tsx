@@ -283,7 +283,7 @@ function Closing() {
         </Button>
       </div>
       {/* One light leaves the hand that asks and reaches the other: the gap, crossed once. */}
-      <Reveal className="closing-gap max-lg:mt-14 lg:absolute lg:inset-x-0 lg:top-1/2 lg:-mt-[min(11.45vw,11.5rem)]">
+      <Reveal className="closing-gap max-lg:mt-14 lg:absolute lg:inset-x-0 lg:top-1/2 lg:-mt-[min(12.65vw,12.75rem)]">
         <Hands gap="var(--gap-width)" arm="clamp(22rem, 52vw, 52.5rem)">
           <span aria-hidden="true" className="crossing">
             <span />
@@ -303,8 +303,8 @@ function Footer() {
           <p className="m-0 max-w-[24rem] type-body text-muted-foreground">Axiom is in development, and there are no accounts yet.</p>
           <p className="m-0 max-w-[24rem] type-body text-subtle-foreground">
             Art: Michelangelo, photographed by{' '}
-            <a href="https://commons.wikimedia.org/wiki/File:Sistine_Chapel_ceiling,_Creation_of_Adam.jpg" className={cn(LINK, 'underline underline-offset-2')}>
-              Burkhard Mücke
+            <a href="https://commons.wikimedia.org/wiki/File:%27Adam%27s_Creation_Sistine_Chapel_ceiling%27_by_Michelangelo_JBU33cut.jpg" className={cn(LINK, 'underline underline-offset-2')}>
+              Jörg Bittner Unna
             </a>
             ; Dürer, from{' '}
             <a href="https://www.metmuseum.org/art/collection/search/336228" className={cn(LINK, 'underline underline-offset-2')}>

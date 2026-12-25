@@ -809,7 +809,7 @@
    Michelangelo gave them however far apart they stand. */
 @utility hands {
   position: relative;
-  height: calc(var(--arm) * 329 / 747);
+  height: calc(var(--arm) * 430 / 884);
   overflow-x: clip;
   & [data-hand] img {
     position: absolute;
@@ -817,14 +817,14 @@
     height: auto;
   }
   & [data-hand='adam'] img {
-    top: calc(var(--arm) * 82 / 747);
+    top: calc(var(--arm) * 124 / 884);
     right: calc(50% + var(--gap) / 2);
     width: var(--arm);
   }
   & [data-hand='god'] img {
     top: 0;
     left: calc(50% + var(--gap) / 2);
-    width: calc(var(--arm) * 622 / 747);
+    width: calc(var(--arm) * 734 / 884);
   }
   @media (prefers-reduced-motion: no-preference) {
     &[data-enter] [data-hand] img {
@@ -844,7 +844,7 @@
    On phones the gap would be too small, so one hand reaches down to it and the other up. */
 @utility hero-hands {
   --instrument: clamp(22rem, min(35vw, 58svh), 42rem);
-  --reach: calc(var(--arm) * 329 / 747);
+  --reach: calc(var(--arm) * 430 / 884);
   margin-top: calc((var(--instrument) * 0.86 - var(--reach)) / 2 + 1.5rem);
   margin-bottom: calc((var(--instrument) * 0.86 - var(--reach)) / 2 + 1rem);
   @media (width < 48rem) {
