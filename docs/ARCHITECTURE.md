@@ -74,7 +74,8 @@ axiom/
 │   │   ├── db/session.py           # engine (pool), SessionLocal, get_db dependency, session_scope (background work)
 │   │   ├── api/router.py           # api_router: mounts every route module under /api/v1
 │   │   ├── api/deps.py             # Shared dependency aliases: DbSession, SettingsDep, CurrentUser, StorageDep, SessionScopeDep
-│   │   ├── api/dev_identity.py     # DEVELOPMENT-ONLY acting user (not authentication; 501 in production)
+│   │   ├── api/identity.py         # Session cookie → CurrentUser; TrustedOriginMiddleware (CSRF) (§4.23)
+│   │   ├── api/routes/auth.py      # /auth: signup, signin, signout, me (§4.23)
 │   │   ├── api/errors.py           # Domain errors → HTTP (404, 409, 413, 415, 422, 503; LLM and source errors by code)
 │   │   ├── api/routes/health.py    # GET /api/v1/health, /health/db, /health/llm
 │   │   ├── api/routes/workspaces.py # Workspace CRUD (§4.4)
@@ -262,7 +263,7 @@ There's no repository pattern, dependency-injection framework, or microservices 
 
 **Transactions.** Each service function that writes is one unit of work and commits it. `get_db` still closes the session, and anything uncommitted is rolled back.
 
-**Development-only identity (`api/dev_identity.py`).** This is **not authentication.** `CurrentUser` (in `deps.py`) resolves to the local user `dev@axiom.local`, created on first use (`INSERT ... ON CONFLICT DO NOTHING`, so it's race-safe), or to the email in an `X-Dev-User` header (used by tests to act as a second user). Anyone can send that header, so with `APP_ENV=production` every user-owned endpoint returns **501 Not Implemented**. CORS doesn't allow `X-Dev-User`, so browser code can only act as the default user. When authentication is built, only the function behind `CurrentUser` changes, and this file is deleted.
+**Identity.** `CurrentUser` (in `deps.py`) is the signed-in user, from the session cookie (§4.23). Until Session 5.6 it came from a development-only header; as planned, replacing the function behind the alias changed no route.
 
 **Workspace endpoints** (`api/routes/workspaces.py`):
 
@@ -382,7 +383,7 @@ Error codes: `model_unavailable` (the model couldn't be loaded, e.g. no network 
 |---|---|---|
 | `GET /api/v1/health/llm` | 200 `{provider, model, configured}`. `configured` = a key is set. Never calls the provider (no quota spent), so it can't tell whether the key works; never returns the key | none |
 
-There is deliberately **no public "send a prompt" endpoint**: without authentication, anyone reaching the API could spend the free quota. LLM features come with the sessions that use them (RAG next). When they raise `LLMError`, `api/errors.py` answers by its code, with the body `{"detail": <safe message>, "code": <code>}`:
+There is deliberately **no "send a prompt" endpoint**: every account shares one free quota, and there are no limits per user yet. LLM features come with the sessions that use them (RAG next). When they raise `LLMError`, `api/errors.py` answers by its code, with the body `{"detail": <safe message>, "code": <code>}`:
 
 | Code | Status | Meaning |
 |---|---|---|
@@ -555,6 +556,39 @@ A workflow runs over 2–5 papers of one workspace, lettered A, B, … in the or
 
 `GET /api/v1/activity?limit=6` (1–50) → `{items: [{kind, id, title, at}]}`, newest first, the user's own only. `services/activity.py` derives it with one `UNION ALL` over the existing tables: papers, workspaces, analyses, comparisons, gap analyses, experiments, completed runs and completed workflows. There is no event table, so it can't disagree with the records. The limits: deleting a record removes its entry, repeating an analysis moves its entry, and what isn't stored (reading, questions) doesn't appear. `id` is the record to open; for a run that's its experiment. The dashboard shows it (`features/activity/`).
 
+### 4.23 Accounts and sessions (Session 5.6)
+
+| Endpoint | Does | Answers |
+|---|---|---|
+| `POST /auth/signup` `{email, display_name, password}` | Creates the account and signs in | 201, 409 (email taken), 422, 429 |
+| `POST /auth/signin` `{email, password}` | Starts a session | 200, 401 `invalid_credentials`, 429 |
+| `POST /auth/signout` | Deletes the session and the cookie | 204, always |
+| `GET /auth/me` | The signed-in user `{id, email, display_name}` | 200, 401 `not_signed_in` |
+
+**One request, end to end:**
+
+```
+browser ── Cookie: axiom_session=<token> ──▶ CORS ▶ TrustedOriginMiddleware (writes: is Origin ours?)
+   ▶ get_current_user: SHA-256(token) → user_sessions ⋈ users, not expired        no → 401
+   ▶ route (CurrentUser) ▶ service: … WHERE owner_id = user.id                    not theirs → 404
+```
+
+The first check is authentication (who), the last is authorization (may they).
+
+**Decision: server-side sessions in a cookie.** The alternatives were a signed token (JWT) in browser storage, which any injected script can steal, can't be revoked before it expires and isn't sent by a plain PDF link; and an external provider, which means a dependency holding the users' identities. The price is one indexed lookup per request and the need for CSRF protection.
+
+- **Token:** 256 random bits, only in an `HttpOnly`, `SameSite=Lax`, `Path=/` cookie; never in a response body. In production the cookie is `Secure` and named `__Host-axiom_session`, which browsers only accept over HTTPS and never from another subdomain.
+- **`user_sessions`** (`user_id` CASCADE, `token_hash` unique, `created_at`, `last_used_at`, `expires_at`) keeps the token's SHA-256, so a leaked table signs nobody in. A session ends after 7 days unused or 30 days in all; `last_used_at` is written at most every 10 minutes. Every sign-in makes a new token and deletes the browser's old session and that user's expired ones.
+- **Passwords** (`services/passwords.py`): Argon2id with argon2-cffi's defaults (64 MiB, 3 passes), 12 to 128 characters, no composition rules. At most four hash at once, so sign-ins can't exhaust memory. `users.password_hash` is NULL for a user nobody can sign in as.
+- **Same answer, same work:** a wrong password, an unknown email and an account without a password give an identical 401 after a hash check (against a decoy when there is no hash). Sign-up does say when an email is taken; hiding that needs email.
+- **CSRF:** `SameSite=Lax` stops other sites' writes; `TrustedOriginMiddleware` also refuses any write whose `Origin` isn't in `CORS_ORIGINS` (403 `untrusted_origin`), before the body is read. It covers what SameSite doesn't: other subdomains, and signing someone in to an attacker's account. So `curl` needs `-H "Origin: http://localhost:5173"`, and trying writes in `/docs` needs `http://localhost:8000` added to `CORS_ORIGINS` in development.
+- **Throttling** (`services/throttle.py`, in memory): 10 sign-ins per address and email, 50 per address, in 15 minutes; 10 sign-ups per address an hour. Counted before the check, taken back on success. Never per email alone: that would let anyone lock an owner out. Resets on restart; behind a proxy uvicorn needs `--proxy-headers`.
+- **Closed by default:** `api/router.py` puts every module under one `protected` router. `/execution` and `/health/llm`, which had no user before, are inside it.
+- **422 on `/auth/*` never echoes the input**, which would contain the password.
+- **Terminal** (`app.commands.account`): `claim` turns a user without a password into an account with the same id (the records from before accounts); `set-password` replaces a password and signs out every browser.
+
+**Known limits:** no password reset or email verification (no email yet). An upload without a session is refused only after its body arrives (up to 50 MiB to a temporary file): FastAPI reads the body before running dependencies. The site and the API must share a parent domain when hosted, or `SameSite=Lax` keeps the cookie from being sent.
+
 ## 5. Frontend architecture
 
 ### 5.1 Folders and their rules
@@ -576,7 +610,7 @@ Imports use the `@/` alias for `src/` (`@/components/ui/button`). Dependencies p
 ### 5.2 Routing
 
 - **Library:** React Router 8 (`createBrowserRouter` + `RouterProvider`), using the History API, so URLs are clean (`/library`, not `/#/library`).
-- **Route table** (`app/router.tsx`): `/` is the public landing page (§5.19). A second, pathless root route renders `AppLayout`; its children are `/app` (Dashboard, `APP_HOME` in `modules.ts`), one route per module generated from `MODULES`, and `*` (NotFound). `errorElement` catches rendering errors.
+- **Route table** (`app/router.tsx`): `/` is the public landing page (§5.19). `/signin` and `/signup` are public too (§5.20). A pathless root route renders `SessionGate`, then `AppLayout`; its children are `/app` (Dashboard, `APP_HOME` in `modules.ts`), one route per module generated from `MODULES`, and `*` (NotFound). `errorElement` catches rendering errors.
 - **Module registry** (`app/modules.ts`): the ten modules (id, name, path, summary, icon, layout archetype) defined once. The routes, sidebar navigation and dashboard index are all generated from it.
 - **Module pages:** `MODULE_ROUTES` in `router.tsx` gives each module its child routes (lazy-loaded). Today: `workspace` → `/workspace` (`WorkspacesPage`) and `/workspace/:workspaceId` (`WorkspaceDetailPage`); `library` → `/library` (`LibraryPage`) and `/library/:paperId` (`PaperDetailPage`); `reader` → `/reader` (`ReaderIndexPage`) and `/reader/:paperId` (`ReaderPage`, `?page=N`); `visual-lab` → `/visual-lab` (`VisualLabIndexPage`) and `/visual-lab/:vizId` (`VisualizationPage`, parameters in the query string, §5.14). The later modules (intelligence, discovery, gaps) are registered the same way. Below a module's page, the module breadcrumb becomes a link back up.
 - **No placeholders:** all ten modules have their own pages, so the shared `ModulePage` and its copy were removed after Session 5.2.
@@ -1113,7 +1147,16 @@ WorkflowsPage   header: what the workflow is and that it adds no findings of its
 - **Loading:** `WhenNear` mounts the chart, the graph and the attention preview 600px early and reserves their height, so D3 isn't in the first load.
 - **Scrolling:** this page scrolls the window, the app's pages scroll inside their sheet. The page resets the window itself on arrival by link and on leaving.
 - **Two tracks, not joined:** papers and experiments don't connect in Axiom yet, so the page doesn't suggest they do. It never claims that a question starts a run, or that Axiom writes conclusions from runs.
-- **Until Session 5.6** there is no "Sign in"; the buttons say "Open Axiom" and lead to `/app`.
+- **Accounts (Session 5.6):** the buttons lead to `/signup` and `/signin`. The page never calls the API, so it can't know who is signed in; those two pages send a signed-in visitor on to the app.
+
+### 5.20 Accounts (Session 5.6)
+
+- **`features/auth/SessionGate`** wraps every app route: `GET /auth/me`, then the app, or `/signin?next=<where they were going>`. It is a convenience, not security: the API checks every request. "The API can't be reached" is its own screen with a retry, because signing in wouldn't help.
+- **`app/session-context.ts`**: `useSession()` gives `{user, signOut}` to anything inside the shell. Signing out reloads the page, which drops everything that user had in memory.
+- **A session that ends midway:** `api-client.ts` sees every failure; a 401 with `not_signed_in` tells the gate (`onSignedOut`), which leads to sign-in with "Your session ended" and back afterwards. When a tab becomes visible the gate asks again, and reloads if another tab signed in as someone else.
+- **Cookies across origins:** `fetch` uses `credentials: 'include'`, the upload `withCredentials`, pdf.js `withCredentials`. No script ever reads the token.
+- **`app/session-path.ts`** (pure, tested): `safeNext` accepts only a path inside Axiom, so a link can't send someone to another site after signing in.
+- **Pages:** `SignInPage` and `SignUpPage` in `AuthLayout` (form on the sheet, `TracedClaim` beside it from 1024px). Errors sit at their field, focus goes to the first one, and labels, hints and errors are linked for screen readers.
 
 ## 6. Database
 
@@ -1219,7 +1262,7 @@ Every entity table has `id` (UUID), `created_at` and `updated_at` (`timestamptz`
 
 - **The file is a separate table, not columns on `papers`** (Session 2.4). Many papers have no file (DOI/arXiv/BibTeX imports); extraction and embedding state will belong to the file. `owner_id` is repeated on `paper_files` because a UNIQUE constraint can't span tables, and duplicate detection is per user.
 
-**Deferred (each to the session that needs it):** credentials and sessions (authentication is an open decision), reading status, tags, collections, notes, normalized authors and citations (Research Graph), workspace members and roles (collaboration).
+**Deferred (each to the session that needs it):** reading status, tags, collections, notes, normalized authors and citations (Research Graph), workspace members and roles (collaboration).
 
 ### 6.5 pgvector and semantic retrieval
 
@@ -2120,7 +2163,8 @@ experiments  (the question: hypothesis, method, dataset, metrics with goals; opt
 
 - Secrets are never committed; they live in `.env` files (git-ignored), with a committed `.env.example`.
 - **Frontend env vars are public.** Anything prefixed `VITE_` is compiled into the browser bundle, so secrets live only in `backend/.env`.
-- CORS uses an explicit origin allow-list (no `*`), and `allow_credentials` stays off until authentication is designed.
+- CORS uses an explicit origin allow-list (no `*`) with credentials allowed, for the session cookie. Writes also need an `Origin` from that list (CSRF, §4.23).
+- Every endpoint needs a session unless it is listed as open: `/health`, `/health/db` and `/auth/signup|signin|signout` (Session 5.6; a test walks the OpenAPI description). Passwords are Argon2id hashes; session tokens are stored only as SHA-256.
 - API docs (`/docs`, `/api/v1/openapi.json`) are disabled when `APP_ENV=production`.
 - All input is validated at the API boundary (Pydantic models).
 - Database access goes through SQLAlchemy with parameterized queries, never string-built SQL.
@@ -2143,7 +2187,7 @@ These are intentionally **not** decided yet. Each will be decided, with its trad
 | A second LLM provider or a local fallback (e.g. Ollama) for when the free tier is exhausted or overloaded; paid-tier billing (changes Google's data terms) | When free-tier limits or data terms become a problem (needs approval). *Decided: Gemini free tier via `services/llm.py` (Session 3.5, §6.11); embeddings: bge-small-en-v1.5 (§6.9)* |
 | Q&A, analysis, comparison and gap quality: per-paper entailment (cross-paper attribution leaks, §6.15; gaps pairing different limitations that share a word, §6.17), table-aware extraction (flattened tables cause wrong column readings; font-encoded dashes), an entailment check, a stronger model (full Flash was overloaded on the free tier) | When answers or analyses about tables or synthesis need it (§6.12, §6.14) |
 | Vector index (HNSW, with pgvector 0.8 iterative scans for filtered queries); sizing chunks with the embedding model's own tokenizer; re-ranking and hybrid (keyword + vector) search | When a Library reaches ~100k chunks (exact search ≈ 0.3 s there) or answer quality needs it. *Retrieval is exact since Session 3.4, §6.10* |
-| Authentication approach | Workspace / multi-user features |
+| Password reset and email verification; accounts from other providers; signing out other browsers from the app | Sending email (needs a provider and approval). *Decided (Session 5.6): own accounts, server-side sessions in an HttpOnly cookie, §4.23* |
 | Background job processing (PDF parsing, embeddings, agents): durable queue, worker process isolation, automatic retries | Library ingestion / embeddings. *Interim (Sessions 2.5, 3.3): FastAPI `BackgroundTasks` + claim/lease on `paper_files`, §6.7, §6.9. Research workflows (Session 4.9) are background tasks too, with state per step and resume, §6.21. Embedding adds ~770 MB and CPU load to the API process: a stronger reason to move work into a worker* |
 | OCR for scanned PDFs (Tesseract is system software: needs approval) | Library ingestion |
 | Processing updates: polling (Session 2.6) vs. Server-Sent Events / WebSockets | Embeddings or agents (longer-running work). *Research workflows poll every 1.5 s while running (Session 4.9)* |

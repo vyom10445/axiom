@@ -1,7 +1,7 @@
 """User service.
 
-Only what the development identity needs for now. Registration, credentials and
-profiles arrive with the authentication session.
+Accounts are created by services/auth.py. `ensure_user` makes a user without a password:
+for tests and scripts, never for a request.
 """
 
 from sqlalchemy import select

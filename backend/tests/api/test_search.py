@@ -11,14 +11,14 @@ import pytest
 from fastapi.testclient import TestClient
 
 from app.api.deps import get_storage
-from app.api.dev_identity import DEV_USER_HEADER
 from app.core.config import get_settings
 from app.main import app
 from app.storage import LocalFileStorage
 from tests.fakes import make_research_pdf, make_scanned_pdf
+from tests.identity import TEST_USER_HEADER
 
 URL = "/api/v1/search"
-ALAN = {DEV_USER_HEADER: "alan@example.org"}
+ALAN = {TEST_USER_HEADER: "alan@example.org"}
 
 
 @pytest.fixture
@@ -148,5 +148,5 @@ def test_an_unavailable_model_is_a_503(api: TestClient, fake_embedder) -> None:
         {"query": "q", "unknown": True},
     ],
 )
-def test_invalid_requests_are_422(client: TestClient, body: dict) -> None:
-    assert client.post(URL, json=body).status_code == 422
+def test_invalid_requests_are_422(signed_in_client: TestClient, body: dict) -> None:
+    assert signed_in_client.post(URL, json=body).status_code == 422

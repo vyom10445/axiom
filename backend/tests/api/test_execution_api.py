@@ -7,14 +7,14 @@ import uuid
 import pytest
 from fastapi.testclient import TestClient
 
-from app.api.dev_identity import DEV_USER_HEADER
 from app.services import experiment_execution
+from tests.identity import TEST_USER_HEADER
 
 URL = "/api/v1/experiments"
 
 
 def user() -> dict[str, str]:
-    return {DEV_USER_HEADER: f"exec-{uuid.uuid4().hex[:12]}@example.org"}
+    return {TEST_USER_HEADER: f"exec-{uuid.uuid4().hex[:12]}@example.org"}
 
 
 def experiment(client: TestClient, me: dict) -> dict:

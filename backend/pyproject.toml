@@ -5,6 +5,7 @@ description = "Axiom API server (FastAPI)."
 requires-python = ">=3.14"
 dependencies = [
     "alembic>=1.20.1",
+    "argon2-cffi>=25.1.0",
     "fastapi>=0.168.1",
     "httpx2>=2.18.1",
     "pgvector>=0.5.1",

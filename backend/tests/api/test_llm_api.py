@@ -16,11 +16,11 @@ from tests.fakes import FakeLLM
 
 
 @pytest.mark.parametrize("configured", [True, False])
-def test_llm_status_reports_configuration_without_calling_the_provider(client: TestClient, configured: bool) -> None:
+def test_llm_status_reports_configuration_without_calling_the_provider(signed_in_client: TestClient, configured: bool) -> None:
     fake = FakeLLM(model="gemini-x", configured=configured)
     app.dependency_overrides[get_llm] = lambda: fake
     try:
-        response = client.get("/api/v1/health/llm")
+        response = signed_in_client.get("/api/v1/health/llm")
     finally:
         app.dependency_overrides.clear()
 
@@ -29,12 +29,12 @@ def test_llm_status_reports_configuration_without_calling_the_provider(client: T
     assert fake.calls == []  # no quota spent on health checks
 
 
-def test_the_real_client_status_never_reveals_the_key(client: TestClient) -> None:
+def test_the_real_client_status_never_reveals_the_key(signed_in_client: TestClient) -> None:
     key = "AIza-secret-test-key"
     real = GeminiClient(api_key=SecretStr(key), model="gemini-x")
     app.dependency_overrides[get_llm] = lambda: real
     try:
-        response = client.get("/api/v1/health/llm")
+        response = signed_in_client.get("/api/v1/health/llm")
     finally:
         app.dependency_overrides.clear()
 

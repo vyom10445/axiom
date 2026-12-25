@@ -3,6 +3,9 @@
 Registered once in create_app(), so routes don't need a try/except around every
 service call, and the same error always produces the same status code:
 
+    NotSignedInError          → 401 Unauthorized, code `not_signed_in`
+    InvalidCredentialsError   → 401 Unauthorized, code `invalid_credentials`
+    TooManyAttemptsError      → 429 Too Many Requests + Retry-After
     NotFoundError             → 404 Not Found
     ConflictError             → 409 Conflict
     FileTooLargeError         → 413 Content Too Large
@@ -35,14 +38,17 @@ from fastapi.responses import JSONResponse
 from app.services.errors import (
     ConflictError,
     FileTooLargeError,
+    InvalidCredentialsError,
     InvalidFileError,
     InvalidRequestError,
     LLMError,
     ModelUnavailableError,
     NotFoundError,
+    NotSignedInError,
     ServiceError,
     SourceError,
     StorageError,
+    TooManyAttemptsError,
     UnsupportedFileTypeError,
 )
 
@@ -118,16 +124,19 @@ def _json_safe(value: object) -> object:
     return value
 
 
-def validation_error_response(error: RequestValidationError) -> JSONResponse:
+def validation_error_response(error: RequestValidationError, *, echo_input: bool = True) -> JSONResponse:
     """FastAPI's 422 body (`{detail: [{type, loc, msg, input, …}]}`), safe to encode.
 
     Python's json module reads `NaN` and `Infinity` in a request body, and the error
     echoes the refused `input` back. Encoding that echo then fails (JSON has no NaN), so
     FastAPI's default handler turned a refused NaN into a 500.
+
+    `echo_input=False` leaves the input out: on /auth it would contain a password.
     """
+    problems = [p if echo_input else {k: p[k] for k in ("type", "loc", "msg")} for p in error.errors()]
     return JSONResponse(
         status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
-        content={"detail": _json_safe(jsonable_encoder(error.errors()))},
+        content={"detail": _json_safe(jsonable_encoder(problems))},
     )
 
 
@@ -141,6 +150,25 @@ def install_error_handlers(app: FastAPI) -> None:
             return JSONResponse(status_code=status_code, content={"detail": error.message})
 
         app.add_exception_handler(error_class, handler)
+
+    # Two reasons for a 401 that a client must tell apart: "your session ended" and "wrong password".
+    for auth_error, code in ((NotSignedInError, "not_signed_in"), (InvalidCredentialsError, "invalid_credentials")):
+
+        def handle_auth_error(request: Request, error: Exception, code: str = code) -> JSONResponse:
+            assert isinstance(error, ServiceError)
+            return JSONResponse(status_code=status.HTTP_401_UNAUTHORIZED, content={"detail": error.message, "code": code})
+
+        app.add_exception_handler(auth_error, handle_auth_error)
+
+    def handle_too_many_attempts(request: Request, error: Exception) -> JSONResponse:
+        assert isinstance(error, TooManyAttemptsError)
+        return JSONResponse(
+            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+            content={"detail": error.message, "code": "too_many_attempts"},
+            headers={"Retry-After": str(error.retry_after)},
+        )
+
+    app.add_exception_handler(TooManyAttemptsError, handle_too_many_attempts)
 
     def handle_llm_error(request: Request, error: Exception) -> JSONResponse:
         assert isinstance(error, LLMError)
@@ -156,6 +184,6 @@ def install_error_handlers(app: FastAPI) -> None:
 
     def handle_validation_error(request: Request, error: Exception) -> JSONResponse:
         assert isinstance(error, RequestValidationError)
-        return validation_error_response(error)
+        return validation_error_response(error, echo_input=not request.url.path.startswith("/api/v1/auth/"))
 
     app.add_exception_handler(RequestValidationError, handle_validation_error)

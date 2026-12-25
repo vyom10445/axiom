@@ -24,6 +24,29 @@ class ConflictError(ServiceError):
     """The request clashes with existing data (e.g. a duplicate name)."""
 
 
+class NotSignedInError(ServiceError):
+    """No valid session: never signed in, signed out, or expired."""
+
+    def __init__(self) -> None:
+        super().__init__("Sign in to continue.")
+
+
+class InvalidCredentialsError(ServiceError):
+    """Wrong email or password. It never says which: that would reveal who has an account."""
+
+    def __init__(self) -> None:
+        super().__init__("That email and password don't match an account.")
+
+
+class TooManyAttemptsError(ServiceError):
+    """Too many sign-in or sign-up attempts. `retry_after` is in seconds."""
+
+    def __init__(self, *, retry_after: int) -> None:
+        minutes = -(-retry_after // 60)
+        super().__init__(f"Too many attempts. Try again in {minutes} minute{'' if minutes == 1 else 's'}.")
+        self.retry_after = retry_after
+
+
 class InvalidRequestError(ServiceError):
     """The request is well-formed but contradicts stored data, so the schema couldn't catch
     it (e.g. a completion time before the run's stored start time)."""

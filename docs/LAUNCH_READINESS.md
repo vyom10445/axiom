@@ -3,8 +3,10 @@
 A snapshot audit at commit `13e7105`, taken before Phase 5's integration work. How each part works is in [ARCHITECTURE.md](ARCHITECTURE.md), and the full deferred list is in [PRODUCT_OVERVIEW.md](PRODUCT_OVERVIEW.md). This file says only what is ready, what isn't, and in what order to fix it.
 
 > **Update, 2026-12-25 (after Session 5.2):** B4, T1–T5, M1 and M2 are fixed (marked below). The user chose the order: landing page first, authentication in Session 5.6. No public deployment before 5.6.
+>
+> **Update, 2026-12-26 (Session 5.6):** B1 is fixed.
 
-**Verdict:** ready for a **local, guided demo** today. **Not ready for public use**: there are no accounts, no public site and no deployment, and in production mode every user-owned endpoint answers 501 by design. The modules work. What's missing is what goes around and between them.
+**Verdict:** ready for a **local, guided demo** today. **Not ready for public use**: there is no deployment, one shared AI quota with no limit per user (B2), and no password reset. The modules work. What's missing is what goes around and between them.
 
 ## What was checked
 
@@ -47,7 +49,7 @@ Not checked: a live OpenAlex search, live *generation* of a comparison or gap an
 | Design system, themes, responsive layout | Works |
 | Dashboard | Works (recent activity is real since the trust fixes) |
 | Command palette | Partial: finds modules, not papers or workspaces |
-| Authentication, accounts, sign-in | **Not implemented** (development identity only) |
+| Authentication, accounts, sign-in | **Done** (Session 5.6). No password reset or email verification: Axiom can't send email yet |
 | Landing page and product showcase | **Done** (Session 5.3): `/`, on real components and recorded real results; being redesigned as a dark gallery (static page done, 3D instrument to come). No sign-in (5.6) or legal pages yet |
 | Onboarding | **Not implemented** |
 | Per-user limits on AI requests | **Not implemented** |
@@ -56,7 +58,7 @@ Not checked: a live OpenAlex search, live *generation* of a comparison or gap an
 ## Issues, by importance
 
 ### Blockers for a public launch
-- **B1. No authentication.** Anyone can act as anyone through `X-Dev-User`. The `users` table, `owner_id` on every record and the single `CurrentUser` dependency are ready for it, so routes don't change. PDFs are fetched by pdf.js and by plain links, which can't attach a token header easily: this favours an HttpOnly session cookie over a bearer token. That means CSRF protection and turning `allow_credentials` on. The existing papers belong to `dev@axiom.local` and need a way to move to the first real account.
+- **B1. Fixed (Session 5.6). No authentication.** Accounts with server-side sessions (ARCHITECTURE §4.23); every module's endpoints need one. Records made before accounts move with `app.commands.account claim`. Still needed before a public launch: password reset and email verification, throttling that survives a restart, and a proxy limit on uploads (an unauthenticated upload is refused only after its body arrives).
 - **B2. One shared AI quota.** All users would spend the same free Gemini quota, with no per-user limit. One visitor could use up the day.
 - **B3. Hosting constraints.** The API holds about 770 MB with the embedding model loaded (torch alone is 572 MB on disk). Files are on local disk. Processing and workflows run inside the API process. The Experiment Lab's worker is Windows-only, so on Linux hosting that feature needs a Linux sandbox or must say it's unavailable.
 
@@ -91,7 +93,7 @@ These break the "never present fake functionality" rule, and are small fixes:
 | # | Work | Why here |
 |---|---|---|
 | 1 | **Done. Trust fixes:** test database (B4), T1–T5, M1–M2 | Small; every later session needs a green suite |
-| 2 | **Authentication** (B1), per-user AI limits (B2) | Changes routing and the API client: cheaper before new pages exist. Decide the hosting target first, because cookies depend on the domains |
+| 2 | **Done: authentication** (B1). Still to do: per-user AI limits (B2) | Changes routing and the API client: cheaper before new pages exist. Decide the hosting target first, because cookies depend on the domains |
 | 3 | **Landing page** at a public route, with the app behind sign-in | Its calls to action need sign-in to exist |
 | 4 | **Showcase:** real Visual Lab explorations and recorded real results, labelled as such | Needs no account and spends no quota |
 | 5 | **Integration:** C1–C4, a real activity feed, a search interface | Makes the ten modules one product |

@@ -62,3 +62,6 @@ CLAUDE.md
 
 # Landing page design notes: large originals and third-party reference screenshots (local only)
 /axiom-design/
+
+# --- Database backups (pg_dump): private user data ---
+/backups/

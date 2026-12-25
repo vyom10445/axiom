@@ -10,8 +10,11 @@
   `fake_discovery`): API tests never load the model or call the network.
   Background tasks (text extraction) use it too, and TestClient runs them before
   `client.post(...)` returns, so a test sees their result on its next request.
+  It is already signed in, as the user in the X-Test-User header (tests/identity.py).
+- `auth_client`: the same with real authentication: no cookie, no user.
 """
 
+import uuid
 from collections.abc import Iterator
 from contextlib import contextmanager
 
@@ -24,11 +27,17 @@ from tests.database import prepare_test_database, use_test_database
 use_test_database()  # before the app imports below: app.db.session builds its engine when imported
 
 # ruff: noqa: E402
-from app.api.deps import get_discovery, get_embedder, get_llm, get_session_scope
+from app.api.deps import get_discovery, get_embedder, get_llm, get_session_scope, get_throttle
+from app.api.identity import get_current_user
 from app.db.session import engine, get_db
 from app.main import app
+from app.models import User
 from app.services.discovery import Discovery, TTLCache
+from app.services.throttle import Throttle
 from tests.fakes import FakeEmbedder, FakeLLM, FakeSource
+from tests.identity import current_test_user
+
+ORIGIN = {"Origin": "http://localhost:5173"}  # what a browser sends from the frontend; writes need it
 
 
 def pytest_configure(config: pytest.Config) -> None:
@@ -83,10 +92,10 @@ def fake_discovery() -> Discovery:
 
 
 @pytest.fixture
-def db_client(
+def auth_client(
     db_session: Session, fake_embedder: FakeEmbedder, fake_llm: FakeLLM, fake_discovery: Discovery
 ) -> Iterator[TestClient]:
-    """A TestClient whose requests all use `db_session`, so API writes are rolled back too."""
+    """A TestClient on `db_session` (API writes are rolled back too), with real authentication."""
 
     @contextmanager
     def test_session_scope() -> Iterator[Session]:
@@ -100,11 +109,27 @@ def db_client(
     app.dependency_overrides[get_llm] = lambda: fake_llm
     # Nor OpenAlex or arXiv: their budgets and terms aren't for tests.
     app.dependency_overrides[get_discovery] = lambda: fake_discovery
-    yield TestClient(app)
+    throttle = Throttle()  # its own counts, so tests don't use up each other's attempts
+    app.dependency_overrides[get_throttle] = lambda: throttle
+    yield TestClient(app, headers=ORIGIN)
     app.dependency_overrides.clear()
 
 
 @pytest.fixture
+def db_client(auth_client: TestClient) -> TestClient:
+    """`auth_client`, already signed in: for tests that aren't about signing in."""
+    app.dependency_overrides[get_current_user] = current_test_user
+    return auth_client
+
+
+@pytest.fixture
 def client() -> Iterator[TestClient]:
-    yield TestClient(app)
+    yield TestClient(app, headers=ORIGIN)
     app.dependency_overrides.clear()  # undo any per-test dependency overrides
+
+
+@pytest.fixture
+def signed_in_client(client: TestClient) -> TestClient:
+    """`client` as some signed-in user, without a database: for requests refused before any query."""
+    app.dependency_overrides[get_current_user] = lambda: User(id=uuid.uuid7(), email="tester@example.org", display_name="Tester")
+    return client

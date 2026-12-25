@@ -34,6 +34,7 @@ def test_cors_allows_frontend_origin(client: TestClient) -> None:
     response = client.get("/api/v1/health", headers={"Origin": FRONTEND_ORIGIN})
 
     assert response.headers.get("access-control-allow-origin") == FRONTEND_ORIGIN
+    assert response.headers.get("access-control-allow-credentials") == "true"  # the session cookie
 
 
 def test_cors_preflight_from_frontend_origin(client: TestClient) -> None:

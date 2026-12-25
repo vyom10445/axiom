@@ -9,15 +9,15 @@ import pytest
 from fastapi.testclient import TestClient
 
 from app.api.deps import get_storage
-from app.api.dev_identity import DEV_USER_HEADER
 from app.core.config import get_settings
 from app.main import app
 from app.services.errors import LLMError
 from app.services.paper_analysis import ASPECTS
 from app.storage import LocalFileStorage
 from tests.fakes import make_research_pdf, make_scanned_pdf
+from tests.identity import TEST_USER_HEADER
 
-ALAN = {DEV_USER_HEADER: "alan@example.org"}
+ALAN = {TEST_USER_HEADER: "alan@example.org"}
 
 
 def model_json(**sections) -> str:

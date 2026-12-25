@@ -5,12 +5,10 @@ import uuid
 import pytest
 from fastapi.testclient import TestClient
 
-from app.api.dev_identity import DEV_USER_EMAIL, DEV_USER_HEADER
-from app.core.config import get_settings
-from app.main import app
+from tests.identity import TEST_USER_HEADER
 
 URL = "/api/v1/workspaces"
-ALAN = {DEV_USER_HEADER: "alan@example.org"}
+ALAN = {TEST_USER_HEADER: "alan@example.org"}
 
 
 def create(client: TestClient, name: str = "Thesis", **extra) -> dict:
@@ -184,31 +182,6 @@ def test_other_users_cannot_see_or_change_a_workspace(db_client: TestClient) -> 
     assert db_client.delete(url, headers=ALAN).status_code == 404
     assert db_client.get(URL, headers=ALAN).json()["total"] == 0
     assert db_client.get(url).json() == workspace  # the owner still has it, unchanged
-
-
-@pytest.mark.db
-def test_default_identity_is_the_local_dev_user(db_client: TestClient) -> None:
-    default = create(db_client, "A")
-    explicit = db_client.post(URL, json={"name": "B"}, headers={DEV_USER_HEADER: DEV_USER_EMAIL.upper()}).json()
-
-    assert default["owner_id"] == explicit["owner_id"]  # same user; the header email is normalized
-
-
-@pytest.mark.db
-def test_invalid_dev_user_header_is_400(db_client: TestClient) -> None:
-    response = db_client.get(URL, headers={DEV_USER_HEADER: "not-an-email"})
-    assert response.status_code == 400
-
-
-def test_production_refuses_user_owned_endpoints(client: TestClient) -> None:
-    # No database needed: the identity dependency refuses before any query runs.
-    production = get_settings().model_copy(update={"app_env": "production"})
-    app.dependency_overrides[get_settings] = lambda: production
-
-    for method, path in [("GET", URL), ("POST", URL), ("GET", f"{URL}/{uuid.uuid7()}")]:
-        response = client.request(method, path, json={"name": "x"} if method == "POST" else None)
-        assert response.status_code == 501
-        assert "not implemented" in response.json()["detail"]
 
 
 def test_openapi_documents_the_workspace_routes(client: TestClient) -> None:

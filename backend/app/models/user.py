@@ -1,8 +1,6 @@
 """The `users` table: the owner of workspaces and papers.
 
-Authentication is not designed yet (an open decision), so this table holds only
-identity. Credentials (a password hash, or an external identity-provider id) get
-added by a migration in the authentication session.
+Signed-in browsers are in `user_sessions`; hashing is in services/passwords.py.
 """
 
 from typing import TYPE_CHECKING
@@ -30,6 +28,9 @@ class User(UUIDPrimaryKeyMixin, TimestampMixin, Base):
     # 320 = the longest valid address (64-char local part + @ + 255-char domain).
     email: Mapped[str] = mapped_column(String(320), unique=True)
     display_name: Mapped[str] = mapped_column(String(120))
+    # An Argon2id hash, never the password. NULL = nobody can sign in as this user (the
+    # local user from before accounts, until `app.commands.account claim`).
+    password_hash: Mapped[str | None] = mapped_column(String(255))
 
     # One-to-many: a user owns many workspaces and many papers. The foreign key
     # lives on the "many" side (workspaces.owner_id, papers.owner_id).

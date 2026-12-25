@@ -2,6 +2,7 @@ import { createBrowserRouter, type RouteObject } from 'react-router'
 import { ErrorPage } from '@/pages/ErrorPage'
 import { LoadingScreen } from '@/components/LoadingScreen'
 import { APP_HOME, MODULES } from './modules'
+import { SIGN_IN, SIGN_UP } from './session-path'
 
 // Each module's child route table. Every page is code-split: it loads on first visit,
 // while the shell shows a progress bar.
@@ -77,9 +78,10 @@ const devRoutes: RouteObject[] = import.meta.env.DEV
   : []
 
 /**
- * The route table. `/` is the public landing page; every other page renders inside
- * AppLayout (via <Outlet />):
+ * The route table. `/`, `/signin` and `/signup` are public. Every other page needs someone
+ * signed in (SessionGate) and renders inside AppLayout (via <Outlet />):
  *
+ *   /signin, /signup         → SignInPage, SignUpPage (?next=<path to open afterwards>)
  *   /app                     → DashboardPage
  *   /discovery               → DiscoveryPage (?source=&mode=&q=&sort=&page=)
  *   /library                 → LibraryPage (?workspace=<id> filters); /library/:paperId → PaperDetailPage
@@ -100,17 +102,35 @@ export const router = createBrowserRouter([
     hydrateFallbackElement: <LoadingScreen />,
   },
   {
-    // No path of its own: the shell around every app page. Loaded on demand, like the
-    // landing page, so neither side downloads the other.
-    lazy: async () => ({ Component: (await import('@/layouts/AppLayout')).AppLayout }),
+    path: SIGN_IN,
+    lazy: async () => ({ Component: (await import('@/features/auth/SignInPage')).SignInPage }),
+    errorElement: <ErrorPage />,
+    hydrateFallbackElement: <LoadingScreen />,
+  },
+  {
+    path: SIGN_UP,
+    lazy: async () => ({ Component: (await import('@/features/auth/SignUpPage')).SignUpPage }),
+    errorElement: <ErrorPage />,
+    hydrateFallbackElement: <LoadingScreen />,
+  },
+  {
+    // No path of their own: the session check, then the shell around every app page. Loaded
+    // on demand, like the landing page, so neither side downloads the other. A route added
+    // to these children is protected without doing anything.
+    lazy: async () => ({ Component: (await import('@/features/auth/SessionGate')).SessionGate }),
     errorElement: <ErrorPage />,
     hydrateFallbackElement: <LoadingScreen />,
     children: [
-      { path: APP_HOME, lazy: async () => ({ Component: (await import('@/pages/DashboardPage')).DashboardPage }) },
-      // Child paths are relative: "discovery", not "/discovery".
-      ...MODULES.map((module): RouteObject => ({ path: module.path.slice(1), children: MODULE_ROUTES[module.id] })),
-      ...devRoutes,
-      { path: '*', lazy: async () => ({ Component: (await import('@/pages/NotFoundPage')).NotFoundPage }) },
+      {
+        lazy: async () => ({ Component: (await import('@/layouts/AppLayout')).AppLayout }),
+        children: [
+          { path: APP_HOME, lazy: async () => ({ Component: (await import('@/pages/DashboardPage')).DashboardPage }) },
+          // Child paths are relative: "discovery", not "/discovery".
+          ...MODULES.map((module): RouteObject => ({ path: module.path.slice(1), children: MODULE_ROUTES[module.id] })),
+          ...devRoutes,
+          { path: '*', lazy: async () => ({ Component: (await import('@/pages/NotFoundPage')).NotFoundPage }) },
+        ],
+      },
     ],
   },
 ])

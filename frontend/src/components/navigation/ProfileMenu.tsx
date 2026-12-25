@@ -1,5 +1,7 @@
-import { ChevronsUpDown, Command, LogIn, Moon, Palette, Sun, UserRound } from 'lucide-react'
+import { ChevronsUpDown, Command, LogOut, Moon, Palette, Sun, UserRound } from 'lucide-react'
+import { useSession } from '@/app/session-context'
 import { useNavigate } from 'react-router'
+import { useToast } from '@/components/feedback/toast-context'
 import { MOD_KEY, useCommandPalette } from '@/components/command/command-palette-context'
 import {
   DropdownMenu,
@@ -13,14 +15,23 @@ import { Kbd } from '@/components/ui/kbd'
 import { useTheme } from '@/hooks/useTheme'
 
 /**
- * The account slot at the foot of the sidebar. Authentication isn't built yet,
- * so it says so plainly ("Local session") instead of showing a fake user, and
- * holds the preferences that don't depend on an account.
+ * The account slot at the foot of the sidebar: who is signed in, preferences and signing out.
  */
 export function ProfileMenu() {
   const { theme, toggleTheme } = useTheme()
   const palette = useCommandPalette()
   const navigate = useNavigate()
+  const toast = useToast()
+  const { user, signOut } = useSession()
+
+  async function leave() {
+    try {
+      await signOut()
+    } catch {
+      // Say so: on a shared computer, believing you're signed out is the worse mistake.
+      toast({ title: "You're still signed in", description: "Axiom couldn't be reached. Try signing out again.", tone: 'danger' })
+    }
+  }
 
   return (
     <DropdownMenu>
@@ -29,8 +40,8 @@ export function ProfileMenu() {
           <UserRound aria-hidden="true" />
         </span>
         <span className="min-w-0 flex-1">
-          <span className="block truncate type-subheading text-foreground">Local session</span>
-          <span className="block truncate type-meta text-subtle-foreground">Not signed in</span>
+          <span className="block truncate type-subheading text-foreground">{user.display_name}</span>
+          <span className="block truncate type-meta text-subtle-foreground">{user.email}</span>
         </span>
         <ChevronsUpDown aria-hidden="true" className="size-4 shrink-0 text-subtle-foreground transition-colors group-hover:text-foreground" />
       </DropdownMenuTrigger>
@@ -52,12 +63,9 @@ export function ProfileMenu() {
           </DropdownMenuItem>
         )}
         <DropdownMenuSeparator />
-        <DropdownMenuItem disabled>
-          <LogIn />
-          <span className="flex flex-col">
-            Sign in
-            <span className="type-meta text-subtle-foreground">Accounts aren't available yet</span>
-          </span>
+        <DropdownMenuItem onSelect={leave}>
+          <LogOut />
+          Sign out
         </DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenu>

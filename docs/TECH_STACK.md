@@ -376,3 +376,8 @@ The five spec files now import `params.ts` with its extension, so the test confi
 
 - **Rejected: React Three Fiber and drei.** There is one object, driven by one store and one drawing loop. They would add weight and a second way of rendering for no gain.
 - **Rejected: an animation library (GSAP, Motion).** The scroll moment is a pure function of scroll position (`flight.ts`).
+
+## Session 5.6: Accounts
+
+- **`argon2-cffi` 25.1** (MIT), the one new dependency: Argon2id password hashing, the first choice of RFC 9106 and OWASP. Python's standard library has `scrypt` but no Argon2, and leaves salt storage, encoding and upgrades to us; bcrypt cuts passwords at 72 bytes and needs little memory, which helps attackers with GPUs. It brings `argon2-cffi-bindings`, `cffi` and `pycparser`.
+- **Not added:** a JWT library (sessions are random tokens in the database), an auth framework or provider, `email-validator` (a pattern catches typing mistakes; only a sent message proves an address), a CSRF package (an `Origin` check is 20 lines), Redis (one process counts attempts in memory).

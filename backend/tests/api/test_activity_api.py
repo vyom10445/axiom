@@ -8,7 +8,6 @@ from fastapi.testclient import TestClient
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.api.dev_identity import DEV_USER_HEADER
 from app.models import (
     Experiment,
     ExperimentRun,
@@ -20,13 +19,14 @@ from app.models import (
     User,
     Workspace,
 )
+from tests.identity import TEST_USER_HEADER
 
 URL = "/api/v1/activity"
 START = datetime(2026, 1, 1, tzinfo=UTC)
 
 
 def user() -> dict[str, str]:
-    return {DEV_USER_HEADER: f"act-{uuid.uuid4().hex[:12]}@example.org"}
+    return {TEST_USER_HEADER: f"act-{uuid.uuid4().hex[:12]}@example.org"}
 
 
 def at(hour: int) -> datetime:
@@ -71,7 +71,7 @@ def test_a_new_user_has_no_activity(db_client: TestClient) -> None:
 def test_every_kind_of_record_appears_newest_first(db_client: TestClient, db_session: Session) -> None:
     me = user()
     db_client.get(URL, headers=me)  # creates the user
-    ids = fill(db_session, me[DEV_USER_HEADER])
+    ids = fill(db_session, me[TEST_USER_HEADER])
 
     items = db_client.get(URL, params={"limit": 50}, headers=me).json()["items"]
     assert [(i["kind"], i["id"], i["title"]) for i in items] == [
@@ -92,7 +92,7 @@ def test_every_kind_of_record_appears_newest_first(db_client: TestClient, db_ses
 def test_another_users_activity_is_never_shown(db_client: TestClient, db_session: Session) -> None:
     other = user()
     db_client.get(URL, headers=other)
-    fill(db_session, other[DEV_USER_HEADER])
+    fill(db_session, other[TEST_USER_HEADER])
     assert db_client.get(URL, headers=user()).json() == {"items": []}
 
 

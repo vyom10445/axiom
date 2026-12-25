@@ -81,7 +81,7 @@ export function AppLayout() {
               </Link>
               <SearchTrigger />
               <SideNav onNavigate={() => setMenuOpen(false)} />
-              <div className="mt-auto grid gap-3 border-t border-border pt-3">
+              <div className="mt-auto grid grid-cols-1 gap-3 border-t border-border pt-3">
                 <SystemStatus />
                 <ProfileMenu />
               </div>

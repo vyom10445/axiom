@@ -355,6 +355,11 @@
    3. Base styles
    -------------------------------------------------------------------------- */
 @layer base {
+  /* Edge draws its own "show password" eye; ours (features/auth/fields.tsx) works in every browser. */
+  input::-ms-reveal {
+    display: none;
+  }
+
   html {
     background: var(--background);
     color: var(--foreground);

@@ -2,9 +2,8 @@
 
 Writing `db: DbSession` in a route is the same as
 `db: Annotated[Session, Depends(get_db)]`, just shorter and consistent everywhere.
-`CurrentUser` is the acting user. Today it comes from the development-only
-identity (app/api/dev_identity.py); when authentication exists, only the function
-behind this alias changes, and no route has to.
+`CurrentUser` is the signed-in user, from the session cookie (app/api/identity.py); without
+a valid session the request ends in a 401. `ThrottleDep` counts sign-in attempts.
 `StorageDep` is the private file storage, rooted at STORAGE_DIR; tests swap it for
 one in a temporary directory. `SessionScopeDep` is the session factory that
 background tasks use; tests swap it so background work joins the test transaction.
@@ -24,7 +23,7 @@ from fastapi import Depends
 from pydantic import SecretStr
 from sqlalchemy.orm import Session
 
-from app.api.dev_identity import get_current_user
+from app.api.identity import get_current_user
 from app.core.config import Settings, get_settings
 from app.db.session import get_db, session_scope
 from app.models import User
@@ -33,11 +32,20 @@ from app.services.discovery import Discovery, TTLCache
 from app.services.embeddings import Embedder, SentenceTransformerEmbedder
 from app.services.llm import GeminiClient, LLMClient
 from app.services.openalex import OpenAlexClient
+from app.services.throttle import Throttle
 from app.storage import LocalFileStorage
 
 DbSession = Annotated[Session, Depends(get_db)]
 SettingsDep = Annotated[Settings, Depends(get_settings)]
 CurrentUser = Annotated[User, Depends(get_current_user)]
+
+
+@cache  # one per process: attempts are counted across requests
+def get_throttle() -> Throttle:
+    return Throttle()
+
+
+ThrottleDep = Annotated[Throttle, Depends(get_throttle)]
 
 
 def get_storage(settings: SettingsDep) -> LocalFileStorage:

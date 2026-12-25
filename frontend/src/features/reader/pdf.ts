@@ -61,6 +61,7 @@ class BundledDataFactory {
 export function loadPdf(url: string): PDFDocumentLoadingTask {
   return getDocument({
     url,
+    withCredentials: true, // the session cookie: the API checks who owns the paper
     BinaryDataFactory: BundledDataFactory,
     // Our PDFs are uploads: never run scripts or XFA forms from them.
     enableXfa: false,

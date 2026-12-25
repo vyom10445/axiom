@@ -9,14 +9,14 @@ import pytest
 from fastapi.testclient import TestClient
 
 from app.api.deps import get_storage
-from app.api.dev_identity import DEV_USER_HEADER
 from app.core.config import get_settings
 from app.main import app
 from app.services.errors import LLMError
 from app.storage import LocalFileStorage
 from tests.fakes import make_research_pdf, make_scanned_pdf
+from tests.identity import TEST_USER_HEADER
 
-ALAN = {DEV_USER_HEADER: "alan@example.org"}
+ALAN = {TEST_USER_HEADER: "alan@example.org"}
 
 
 @pytest.fixture
@@ -143,5 +143,5 @@ def test_a_rate_limit_reaches_the_client_as_429_with_retry_after(api: TestClient
     [{}, {"question": "  "}, {"question": "ab"}, {"question": "x" * 1001}, {"question": "What?", "top_k": 0},
      {"question": "What?", "top_k": 21}, {"question": "What?", "history": []}],
 )  # fmt: skip
-def test_invalid_questions_are_422(client: TestClient, body: dict) -> None:
-    assert client.post(url(str(uuid.uuid7())), json=body).status_code == 422
+def test_invalid_questions_are_422(signed_in_client: TestClient, body: dict) -> None:
+    assert signed_in_client.post(url(str(uuid.uuid7())), json=body).status_code == 422

@@ -6,6 +6,7 @@ GET /api/v1/health/db  - readiness: the API can reach PostgreSQL; reports pgvect
 GET /api/v1/health/llm - the language model's configuration (provider, model, key
                          set or not). Never calls the provider: free-tier quota is
                          too scarce to spend on health checks. The key is never returned.
+                         Needs a signed-in user; the other two are open.
 
 Routes stay thin: receive validated input (via dependencies), call a service,
 translate the result or failure into HTTP. Logic lives in app/services/.
@@ -25,6 +26,7 @@ from app.services import health as health_service
 logger = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/health", tags=["health"])
+llm_router = APIRouter(prefix="/health", tags=["health"])  # signed-in users only (app/api/router.py)
 
 
 @router.get("", response_model=HealthResponse)
@@ -58,6 +60,6 @@ def database_health(db: DbSession) -> DatabaseHealthResponse:
     )
 
 
-@router.get("/llm", response_model=LLMStatusResponse)
+@llm_router.get("/llm", response_model=LLMStatusResponse)
 def llm_status(llm: LLMDep) -> LLMStatusResponse:
     return LLMStatusResponse(provider=llm.provider, model=llm.model, configured=llm.configured)

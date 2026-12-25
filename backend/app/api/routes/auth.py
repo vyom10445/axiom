@@ -1,0 +1,72 @@
+"""Accounts and sessions under /api/v1/auth. The only user routes open to everyone.
+
+    POST /auth/signup    create an account and sign in  → 201 | 409 | 422 | 429
+    POST /auth/signin    start a session                → 200 | 401 | 429
+    POST /auth/signout   end this session               → 204, always
+    GET  /auth/me        who is signed in               → 200 | 401
+
+The session token travels only in an HttpOnly cookie, never in a body: page scripts never see it.
+"""
+
+from fastapi import APIRouter, Request, Response, status
+
+from app.api.deps import CurrentUser, DbSession, SettingsDep, ThrottleDep
+from app.api.identity import clear_session_cookie, session_token, set_session_cookie
+from app.schemas.auth import SignInRequest, SignUpRequest, UserRead
+from app.schemas.common import ErrorResponse
+from app.services import auth as auth_service
+
+router = APIRouter(prefix="/auth", tags=["auth"])
+
+MINUTE, HOUR = 60, 3600
+TOO_MANY = {status.HTTP_429_TOO_MANY_REQUESTS: {"model": ErrorResponse, "description": "Too many attempts; see Retry-After"}}
+UNAUTHORIZED = {status.HTTP_401_UNAUTHORIZED: {"model": ErrorResponse}}
+CONFLICT = {status.HTTP_409_CONFLICT: {"model": ErrorResponse, "description": "The email has an account"}}
+
+
+def _address(request: Request) -> str:
+    # Behind a reverse proxy this is the proxy, unless uvicorn runs with --proxy-headers.
+    return request.client.host if request.client else "unknown"
+
+
+@router.post("/signup", status_code=status.HTTP_201_CREATED, response_model=UserRead, responses={**CONFLICT, **TOO_MANY})
+def sign_up(
+    body: SignUpRequest, request: Request, response: Response, db: DbSession, settings: SettingsDep, throttle: ThrottleDep
+) -> UserRead:
+    throttle.attempt(f"signup:{_address(request)}", limit=10, window=HOUR)
+    user, token = auth_service.sign_up(
+        db, email=body.email, display_name=body.display_name, password=body.password.get_secret_value()
+    )
+    auth_service.sign_out(db, session_token(request, settings))  # the browser's previous session, if any
+    set_session_cookie(response, settings, token)
+    return UserRead.model_validate(user)
+
+
+@router.post("/signin", response_model=UserRead, responses={**UNAUTHORIZED, **TOO_MANY})
+def sign_in(
+    body: SignInRequest, request: Request, response: Response, db: DbSession, settings: SettingsDep, throttle: ThrottleDep
+) -> UserRead:
+    # Per address: one machine trying many accounts. Per address *and* email: many passwords
+    # for one account. Not per email alone, or anyone could lock its owner out.
+    by_address = f"signin:{_address(request)}"
+    by_account = f"{by_address}:{auth_service.normalize_email(body.email)}"
+    throttle.attempt(by_address, limit=50, window=15 * MINUTE)
+    throttle.attempt(by_account, limit=10, window=15 * MINUTE)
+    user, token = auth_service.sign_in(db, email=body.email, password=body.password.get_secret_value())
+    throttle.forgive(by_address)
+    throttle.forgive(by_account)
+    auth_service.sign_out(db, session_token(request, settings))
+    set_session_cookie(response, settings, token)
+    return UserRead.model_validate(user)
+
+
+@router.post("/signout", status_code=status.HTTP_204_NO_CONTENT)
+def sign_out(request: Request, response: Response, db: DbSession, settings: SettingsDep) -> None:
+    auth_service.sign_out(db, session_token(request, settings))
+    clear_session_cookie(response, settings)
+
+
+@router.get("/me", response_model=UserRead, responses=UNAUTHORIZED)
+def current_user(user: CurrentUser, response: Response) -> UserRead:
+    response.headers["Cache-Control"] = "no-store"
+    return UserRead.model_validate(user)

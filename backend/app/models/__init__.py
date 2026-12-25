@@ -16,6 +16,7 @@ like relationship("Paper").
                  └─1:1─▶ paper_openalex_records (OpenAlex's topics, keywords and references; Research Graph)
     users ─1:N─▶ experiments ─1:N─▶ experiment_runs ─1:N─▶ experiment_metrics (Experiment Lab records;
                    └─ optional links to a workspace and a paper, SET NULL)
+    users ─1:N─▶ user_sessions (signed-in browsers; only the hash of each token; Session 5.6)
     execution_workers (running worker processes and their heartbeats; Session 4.8)
     research_workflows (a workspace's papers → analyses, comparison, gaps, synthesis; step states; Session 4.9)
 """
@@ -31,6 +32,7 @@ from app.models.paper_openalex_record import PaperOpenAlexRecord
 from app.models.paper_page import PaperPage
 from app.models.research_workflow import ResearchWorkflow
 from app.models.user import User
+from app.models.user_session import UserSession
 from app.models.workspace import Workspace, workspace_papers
 
 __all__ = [
@@ -48,6 +50,7 @@ __all__ = [
     "PaperPage",
     "ResearchWorkflow",
     "User",
+    "UserSession",
     "Workspace",
     "gap_analysis_papers",
     "paper_comparison_papers",

@@ -6,6 +6,9 @@
 //   apiRequest  JSON requests, with fetch()
 //   apiUpload   multipart uploads that report progress, with XMLHttpRequest
 //   apiUrl      the absolute URL of an endpoint, for links the browser opens itself
+//
+// Who is signed in travels in an HttpOnly cookie. The API is another origin (another port in
+// development), where browsers send cookies only if the request asks for it: `credentials`.
 
 const API_PREFIX = '/api/v1'
 const DEFAULT_TIMEOUT_MS = 15_000
@@ -16,11 +19,14 @@ const DEFAULT_TIMEOUT_MS = 15_000
  */
 export class ApiError extends Error {
   readonly status: number
+  /** The API's machine-readable reason, when it gives one (e.g. `not_signed_in`). */
+  readonly code: string | null
 
-  constructor(message: string, status: number) {
+  constructor(message: string, status: number, code: string | null = null) {
     super(message)
     this.name = 'ApiError'
     this.status = status
+    this.code = code
   }
 
   get isNetworkError(): boolean {
@@ -60,14 +66,31 @@ function detailMessage(body: unknown): string | null {
   return null
 }
 
-async function errorMessage(response: Response): Promise<string> {
+const signedOutListeners = new Set<() => void>()
+
+/** Be told when the API answers that there's no valid session. Returns the unsubscribe function. */
+export function onSignedOut(listener: () => void): () => void {
+  signedOutListeners.add(listener)
+  return () => {
+    signedOutListeners.delete(listener)
+  }
+}
+
+/** The error for a refused request. The one place that sees every failure, so it also reports a lost session. */
+function failure(status: number, statusText: string, body: unknown): ApiError {
+  const code = body && typeof body === 'object' && 'code' in body && typeof body.code === 'string' ? body.code : null
+  if (status === 401 && code === 'not_signed_in') for (const listener of signedOutListeners) listener()
+  return new ApiError(detailMessage(body) ?? `${status} ${statusText}`.trim(), status, code)
+}
+
+async function responseError(response: Response): Promise<ApiError> {
   let body: unknown = null
   try {
     body = await response.json()
   } catch {
     // Not JSON: use the status line below.
   }
-  return detailMessage(body) ?? `${response.status} ${response.statusText}`.trim()
+  return failure(response.status, response.statusText, body)
 }
 
 /**
@@ -90,6 +113,7 @@ export async function apiRequest<T>(path: string, options: RequestOptions = {}):
   try {
     response = await fetch(apiUrl(path), {
       method,
+      credentials: 'include',
       headers: {
         Accept: 'application/json',
         ...(body !== undefined && { 'Content-Type': 'application/json' }),
@@ -107,7 +131,7 @@ export async function apiRequest<T>(path: string, options: RequestOptions = {}):
   }
 
   if (!response.ok) {
-    throw new ApiError(await errorMessage(response), response.status)
+    throw await responseError(response)
   }
   if (response.status === 204) {
     return undefined as T
@@ -154,6 +178,7 @@ export function apiUpload<T>(path: string, form: FormData, { onProgress, signal 
 
     const xhr = new XMLHttpRequest()
     xhr.open('POST', url)
+    xhr.withCredentials = true // the session cookie, like fetch's `credentials`
     xhr.setRequestHeader('Accept', 'application/json')
     xhr.upload.addEventListener('progress', (event) => {
       if (event.lengthComputable) onProgress?.({ loaded: event.loaded, total: event.total })
@@ -166,7 +191,7 @@ export function apiUpload<T>(path: string, form: FormData, { onProgress, signal 
         // Not JSON: handled below.
       }
       if (xhr.status >= 200 && xhr.status < 300) resolve(body as T)
-      else reject(new ApiError(detailMessage(body) ?? `${xhr.status} ${xhr.statusText}`.trim(), xhr.status))
+      else reject(failure(xhr.status, xhr.statusText, body))
     })
     // Like fetch(), XHR can't tell us *why* no response arrived (server down, CORS,
     // offline, or the server closing the connection early on an oversized body).

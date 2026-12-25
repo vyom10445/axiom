@@ -1,7 +1,8 @@
 import { Menu, X } from 'lucide-react'
 import { useEffect, useLayoutEffect, useState } from 'react'
 import { Link, useNavigationType } from 'react-router'
-import { APP_HOME, getModule, MODULES } from '@/app/modules'
+import { getModule, MODULES } from '@/app/modules'
+import { SIGN_IN, SIGN_UP } from '@/app/session-path'
 import { Wordmark } from '@/components/brand/AxiomMark'
 import { Button } from '@/components/ui/button'
 import { TooltipProvider } from '@/components/ui/tooltip'
@@ -30,7 +31,7 @@ const LINK = 'rounded-xs text-muted-foreground no-underline transition-colors ho
  *
  * It shows Axiom with the app's own components on recorded real results (./recorded). It
  * never calls the API, so it works for a visitor with no account and spends no AI quota.
- * Accounts arrive in Session 5.6: until then there is no "Sign in".
+ * So it can't know whether someone is signed in: /signin and /signup send them on to the app.
  */
 export function LandingPage() {
   const arrivedBy = useNavigationType()
@@ -158,8 +159,11 @@ function Header() {
           {links}
         </nav>
         <div className="ml-auto flex items-center gap-2">
+          <Button asChild variant="ghost">
+            <Link to={SIGN_IN}>Sign in</Link>
+          </Button>
           <Button asChild>
-            <Link to={APP_HOME}>Open Axiom</Link>
+            <Link to={SIGN_UP}>Create account</Link>
           </Button>
           <Button variant="ghost" size="icon" className="md:hidden" aria-expanded={open} aria-controls="landing-menu" aria-label={open ? 'Close menu' : 'Open menu'} onClick={() => setOpen((o) => !o)}>
             {open ? <X /> : <Menu />}
@@ -185,7 +189,7 @@ function Hero() {
         </p>
         <div className="mt-8 flex flex-wrap justify-center gap-3">
           <Button asChild variant="primary" size="xl">
-            <Link to={APP_HOME}>Open Axiom</Link>
+            <Link to={SIGN_UP}>Create an account</Link>
           </Button>
           <Button asChild variant="ghost" size="xl">
             <a href="#product">See it at work</a>
@@ -279,7 +283,7 @@ function Closing() {
         </h2>
         <p className="mt-5 mb-8 text-lg text-balance text-muted-foreground">Upload a PDF or save one from arXiv, then ask it what you opened it for.</p>
         <Button asChild variant="primary" size="xl">
-          <Link to={APP_HOME}>Open Axiom</Link>
+          <Link to={SIGN_UP}>Create an account</Link>
         </Button>
       </div>
       {/* One light leaves the hand that asks and reaches the other: the gap, crossed once. */}
@@ -300,7 +304,7 @@ function Footer() {
       <div className="mx-auto grid w-full max-w-gallery gap-10 px-5 py-14 md:grid-cols-[1fr_auto] md:gap-x-20 md:px-10 lg:grid-cols-[1fr_auto_auto]">
         <div className="grid content-start gap-4 md:max-lg:col-span-2">
           <Wordmark />
-          <p className="m-0 max-w-[24rem] type-body text-muted-foreground">Axiom is in development, and there are no accounts yet.</p>
+          <p className="m-0 max-w-[24rem] type-body text-muted-foreground">Axiom is in development.</p>
           <p className="m-0 max-w-[24rem] type-body text-subtle-foreground">
             Art: Michelangelo, photographed by{' '}
             <a href="https://commons.wikimedia.org/wiki/File:%27Adam%27s_Creation_Sistine_Chapel_ceiling%27_by_Michelangelo_JBU33cut.jpg" className={cn(LINK, 'underline underline-offset-2')}>

@@ -32,7 +32,7 @@ Inspirations named by the product owner: Linear (density, the command palette), 
 | Surface | Plane | Type | Trace | Stage hues | Motion |
 |---|---|---|---|---|---|
 | Landing page | See §1c | | | | |
-| Sign in, sign up | Form on the sheet, claim on the chassis (hidden on phones) | `type-title` | Yes, beside the form | No | None |
+| Sign in, sign up | Form on the sheet, claim on the chassis (hidden on phones) | `type-title` | Yes, beside the form | No | Only the trace's mark |
 | Onboarding | Sheet | `type-display` per step | Its line is the progress line | No | The line advances with each step |
 | Application | Chassis, sheet, raised | `type-title` and below | No: real citations do this job | Wayfinding | As in §4 |
 
@@ -174,7 +174,7 @@ Rules: weight falls as size grows (600 at 18px, 460 for titles, 440 for the disp
 | Current location | Nav item lifts onto the raised plane, semibold; breadcrumbs name stage and module |
 | Selected (map) | 2px ring in the module's stage hue (`ringStrong`), `aria-pressed="true"` |
 | Previewed (map hover/focus) | 1px stage ring, connected edges lit, unrelated modules dimmed to 35% |
-| Disabled | 50% opacity, `not-allowed`, no hover change; menu items say why ("Accounts aren't available yet") |
+| Disabled | 50% opacity, `not-allowed`, no hover change; menu items say why |
 | Loading | Skeleton (`skeleton` utility), `Button loading`, route progress bar, status dot pulse |
 | Invalid | `aria-invalid="true"`: red border and outline, message linked by `aria-describedby` |
 
@@ -206,7 +206,7 @@ Shared, outside `ui/`:
 | `AxiomMark`, `Wordmark` | `components/brand/` | Logomark and name |
 | `CommandPaletteProvider` | `components/command/` | Ctrl/⌘ K palette. `useCommandPalette()`, `MOD_KEY` in `command-palette-context.ts` |
 | `Toaster` | `components/feedback/` | Toasts. `useToast()` in `toast-context.ts` |
-| `SideNav`, `NavItem`, `Toolbar`, `SearchTrigger`, `ProfileMenu` | `components/navigation/` | Navigation by stage; sheet toolbar (breadcrumbs, theme); sidebar search; account placeholder and preferences |
+| `SideNav`, `NavItem`, `Toolbar`, `SearchTrigger`, `ProfileMenu` | `components/navigation/` | Navigation by stage; sheet toolbar (breadcrumbs, theme); sidebar search; who is signed in, preferences, sign out |
 | `PageHeader` | `components/` | Context (icon + meta) → title → description, plus contextual actions |
 | `EmptyState` | `components/` | Empty regions with a preview and next actions |
 | `ErrorNotice` | `components/` | A failed load in place of its content: what failed, why (`ApiError`; network errors say to start the backend) and **Try again**. `role="alert"` |

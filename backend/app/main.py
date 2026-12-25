@@ -9,6 +9,7 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from app import __version__
 from app.api.errors import install_error_handlers
+from app.api.identity import TrustedOriginMiddleware
 from app.api.router import API_V1_PREFIX, api_router
 from app.core.config import get_settings
 
@@ -33,22 +34,25 @@ def create_app() -> FastAPI:
         max_body_size=DEFAULT_MAX_BODY_BYTES,
     )
 
+    # The middleware added last runs first, so CORS wraps this one.
+    app.add_middleware(TrustedOriginMiddleware, allowed_origins=settings.cors_origin_list)
+
     # CORS: tells browsers which other origins (e.g. the Vite dev server on
     # http://localhost:5173) may read responses from this API.
     app.add_middleware(
         CORSMiddleware,
         allow_origins=settings.cors_origin_list,
-        allow_credentials=False,  # no cookies/auth yet; enable deliberately when auth is designed
+        allow_credentials=True,  # the session cookie; safe only because the origins are listed, never "*"
         allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE"],
         # Range: the Reader's PDF renderer (pdf.js) asks for byte ranges of a PDF.
-        allow_headers=["Content-Type", "Authorization", "Range"],
+        allow_headers=["Content-Type", "Range"],
         # Cross-origin JavaScript sees only a few "safelisted" response headers. pdf.js
         # reads Accept-Ranges to learn that ranges work (otherwise it downloads the
         # whole file first) and Content-Range on the 206 answers.
         expose_headers=["Accept-Ranges", "Content-Range"],
     )
 
-    install_error_handlers(app)  # domain errors from services → 404 / 409 / 413 / 415 / 422 / 503
+    install_error_handlers(app)  # domain errors from services → 401 / 404 / 409 / 413 / 415 / 422 / 503
     app.include_router(api_router)
 
     return app

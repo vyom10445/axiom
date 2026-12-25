@@ -12,12 +12,12 @@ import pytest
 from fastapi.testclient import TestClient
 
 from app.api.deps import get_storage
-from app.api.dev_identity import DEV_USER_HEADER
 from app.core.config import get_settings
 from app.main import app
 from app.services.errors import SourceError
 from app.storage import LocalFileStorage
 from tests.fakes import analysis_json, found, item, make_research_pdf, work_links
+from tests.identity import TEST_USER_HEADER
 
 URL = "/api/v1/graph"
 
@@ -28,7 +28,7 @@ def api(db_client: TestClient, tmp_path: Path) -> Iterator[TestClient]:
     settings = get_settings().model_copy(update={"chunk_size_tokens": 60, "chunk_overlap_tokens": 10, "analysis_min_similarity": -1.0})
     app.dependency_overrides[get_storage] = lambda: storage
     app.dependency_overrides[get_settings] = lambda: settings
-    db_client.headers[DEV_USER_HEADER] = f"graph-{uuid.uuid4().hex[:8]}@example.org"
+    db_client.headers[TEST_USER_HEADER] = f"graph-{uuid.uuid4().hex[:8]}@example.org"
     yield db_client
 
 
@@ -139,7 +139,7 @@ def test_workspace_scope(api: TestClient) -> None:
 def test_other_users_records_are_not_found(api: TestClient) -> None:
     paper = add_paper(api, "Mine")
     workspace = api.post("/api/v1/workspaces", json={"name": "Mine"}).json()
-    other = {DEV_USER_HEADER: "someone-else@example.org"}
+    other = {TEST_USER_HEADER: "someone-else@example.org"}
 
     assert api.post(f"/api/v1/papers/{paper}/openalex", headers=other).status_code == 404
     assert api.get(URL, params={"workspace_id": workspace["id"]}, headers=other).status_code == 404
