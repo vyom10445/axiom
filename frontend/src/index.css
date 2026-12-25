@@ -86,6 +86,8 @@
   --elev-raised: 0 0 0 1px rgb(255 255 255 / 0.07), inset 0 1px 0 rgb(255 255 255 / 0.05), 0 1px 2px rgb(0 0 0 / 0.4), 0 4px 12px -6px rgb(0 0 0 / 0.6);
   --elev-raised-hover: 0 0 0 1px rgb(255 255 255 / 0.11), inset 0 1px 0 rgb(255 255 255 / 0.07), 0 2px 4px rgb(0 0 0 / 0.4), 0 10px 24px -10px rgb(0 0 0 / 0.7);
   --elev-overlay: 0 0 0 1px rgb(255 255 255 / 0.09), inset 0 1px 0 rgb(255 255 255 / 0.06), 0 24px 64px -12px rgb(0 0 0 / 0.8);
+  /* A window standing clear of the page: contact, body and a wide floor shadow. */
+  --elev-float: 0 0 0 1px rgb(255 255 255 / 0.1), inset 0 1px 0 rgb(255 255 255 / 0.1), 0 2px 6px rgb(0 0 0 / 0.5), 0 24px 48px -16px rgb(0 0 0 / 0.8), 0 70px 90px -50px rgb(0 0 0 / 0.95);
   /* The sheet's ambient light: a faint lift at the top edge, fading out. */
   --sheet-light: radial-gradient(110% 380px at 50% 0%, rgb(255 255 255 / 0.028), transparent 70%);
   --scrim: rgb(3 4 8 / 0.62);
@@ -136,6 +138,7 @@
   --elev-raised: 0 0 0 1px rgb(18 21 42 / 0.08), 0 1px 2px rgb(18 21 42 / 0.06), 0 3px 8px -3px rgb(18 21 42 / 0.08);
   --elev-raised-hover: 0 0 0 1px rgb(18 21 42 / 0.12), 0 2px 4px rgb(18 21 42 / 0.06), 0 8px 20px -8px rgb(18 21 42 / 0.16);
   --elev-overlay: 0 0 0 1px rgb(18 21 42 / 0.08), 0 4px 8px -2px rgb(18 21 42 / 0.08), 0 24px 56px -12px rgb(18 21 42 / 0.28);
+  --elev-float: 0 0 0 1px rgb(18 21 42 / 0.08), inset 0 1px 0 rgb(255 255 255 / 0.9), 0 2px 6px rgb(18 21 42 / 0.06), 0 24px 48px -16px rgb(18 21 42 / 0.22), 0 70px 90px -50px rgb(18 21 42 / 0.38);
   --sheet-light: none;
   --scrim: rgb(18 21 42 / 0.28);
 }
@@ -276,6 +279,7 @@
   --shadow-raised: var(--elev-raised);
   --shadow-raised-hover: var(--elev-raised-hover);
   --shadow-overlay: var(--elev-overlay);
+  --shadow-float: var(--elev-float);
 
   /* Motion: short and decisive. One curve for state changes, one for entrances. */
   --ease-out: cubic-bezier(0.2, 0, 0, 1);
@@ -603,6 +607,161 @@
   padding-block: 0.1em;
   @media (prefers-reduced-motion: no-preference) {
     animation: mark-in 900ms 350ms var(--ease-out) backwards;
+  }
+}
+
+/* A line drawn from its start: the trace from an answer to its passage (landing page). */
+@keyframes trace-in {
+  from {
+    transform: scaleX(0);
+  }
+}
+
+@utility trace-in {
+  transform-origin: right;
+  @media (prefers-reduced-motion: no-preference) {
+    animation: trace-in 500ms var(--ease-out) backwards;
+  }
+}
+
+/* A vertical line that draws as its list scrolls past. Tied to the scroll position, so it
+   never moves on its own. Without support, or with reduced motion, it is simply there. */
+@keyframes draw-down {
+  from {
+    transform: scaleY(0);
+  }
+}
+
+@utility draw-with-scroll {
+  @supports (animation-timeline: view()) {
+    @media (prefers-reduced-motion: no-preference) {
+      animation: draw-down linear both;
+      animation-timeline: view();
+      animation-range: entry 40% exit 0%;
+    }
+  }
+}
+
+/* ---- The deck (landing page showcase) ----
+   Three windows: one in front, flat; one turned away at each side, set back.
+
+   - Only transform and opacity change, so the browser moves layers it has already painted
+     instead of repainting them. No filter or backdrop-filter; no will-change (a transition gets
+     its layer while it runs, and gives it back).
+   - `perspective()` is part of each window's own transform. A shared 3D space
+     (preserve-3d) would make the windows cut through each other as they change places.
+   - The front window's transform is `none`, not a zero rotation: text is drawn at full
+     sharpness, and pointer positions are exact.
+   - --px / --py (the pointer, -1 to 1) don't inherit, so changing them restyles the window
+     itself and not the few hundred elements inside it. */
+@property --px {
+  syntax: '<number>';
+  inherits: false;
+  initial-value: 0;
+}
+@property --py {
+  syntax: '<number>';
+  inherits: false;
+  initial-value: 0;
+}
+
+@utility deck-window {
+  z-index: 1;
+  transition: transform 650ms var(--ease-out);
+
+  &[data-slot='front'] {
+    z-index: 3;
+  }
+  &[data-slot='left'],
+  &[data-slot='right'] {
+    cursor: pointer;
+    transform: perspective(1800px) translate3d(calc(var(--side) * 15.5% + var(--px) * -10px), calc(var(--py) * -6px), -200px)
+      rotateY(calc(var(--side) * -16deg + var(--px) * 1.5deg));
+  }
+  &[data-slot='left'] {
+    --side: -1;
+  }
+  &[data-slot='right'] {
+    --side: 1;
+  }
+  &[data-slot='left']:hover,
+  &[data-slot='right']:hover {
+    transform: perspective(1800px) translate3d(calc(var(--side) * 17.5%), 0, -170px) rotateY(calc(var(--side) * -11deg));
+  }
+  /* The window that was in front fades above the one coming forward, then takes its place
+     at the back. Without this the two would swap in a single frame. */
+  &[data-leaving] {
+    animation: deck-leave 650ms var(--ease-out);
+  }
+}
+
+@keyframes deck-leave {
+  0% {
+    z-index: 4;
+    opacity: 1;
+  }
+  45% {
+    z-index: 4;
+    opacity: 0;
+  }
+  46% {
+    z-index: 1;
+    opacity: 0;
+  }
+  100% {
+    z-index: 1;
+    opacity: 1;
+  }
+}
+
+/* Distance dims: the windows at the back sink toward the page. */
+@utility deck-shade {
+  opacity: 0;
+  transition: opacity 450ms var(--ease-out);
+  [data-slot='left'] > &,
+  [data-slot='right'] > & {
+    opacity: 0.45;
+  }
+  [data-slot]:not([data-slot='front']):hover > & {
+    opacity: 0.15;
+  }
+}
+
+/* At the top of the page the deck leans back; scrolling to it stands it up. */
+@keyframes stand-up {
+  from {
+    transform: perspective(1600px) translateZ(-80px) rotateX(11deg);
+  }
+  to {
+    transform: none;
+  }
+}
+
+@utility deck-lean {
+  isolation: isolate; /* the windows' z-indexes stay in here */
+  transform-origin: 50% 0;
+  @supports (animation-timeline: scroll()) {
+    @media (min-width: 64rem) and (prefers-reduced-motion: no-preference) {
+      &:not([data-straight]) {
+        animation: stand-up linear both;
+        animation-timeline: scroll(root);
+        animation-range: 0px 360px;
+      }
+    }
+  }
+}
+
+/* A page laid on top of the stack, when a citation brings up its passage. */
+@keyframes page-lay {
+  from {
+    opacity: 0;
+    transform: perspective(1200px) translate3d(0, -14px, 60px) rotateX(5deg);
+  }
+}
+
+@utility page-lay {
+  @media (prefers-reduced-motion: no-preference) {
+    animation: page-lay 380ms var(--ease-out) backwards;
   }
 }
 

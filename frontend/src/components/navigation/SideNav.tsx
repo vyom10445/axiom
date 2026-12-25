@@ -1,5 +1,5 @@
 import { LayoutDashboard } from 'lucide-react'
-import { MODULES, STAGE_STYLES, STAGES } from '@/app/modules'
+import { APP_HOME, MODULES, STAGE_STYLES, STAGES } from '@/app/modules'
 import { cn } from '@/lib/utils'
 import { NavItem } from './NavItem'
 
@@ -9,7 +9,7 @@ export function SideNav({ onNavigate }: { onNavigate?: () => void }) {
     <nav aria-label="Main" className="flex flex-col gap-5">
       <ul className="m-0 flex list-none flex-col gap-0.5 p-0">
         <li>
-          <NavItem to="/" end icon={LayoutDashboard} onNavigate={onNavigate}>
+          <NavItem to={APP_HOME} end icon={LayoutDashboard} onNavigate={onNavigate}>
             Dashboard
           </NavItem>
         </li>

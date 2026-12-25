@@ -1,6 +1,7 @@
 import { Menu, X } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { Link, Outlet, useLocation, useNavigation } from 'react-router'
+import { APP_HOME } from '@/app/modules'
 import { Wordmark } from '@/components/brand/AxiomMark'
 import { CommandPaletteProvider } from '@/components/command/CommandPalette'
 import { Toaster } from '@/components/feedback/Toaster'
@@ -53,7 +54,7 @@ export function AppLayout() {
           <div className="min-h-dvh md:grid md:h-dvh md:grid-cols-[15.5rem_1fr]">
             {/* Small screens: top bar */}
             <header className="sticky top-0 z-20 flex h-12 items-center justify-between bg-background px-4 md:hidden">
-              <Link to="/" className="rounded-sm no-underline">
+              <Link to={APP_HOME} className="rounded-sm no-underline">
                 <Wordmark />
               </Link>
               <Button
@@ -75,7 +76,7 @@ export function AppLayout() {
                 menuOpen ? 'flex motion-safe:animate-[page-in_180ms_var(--ease-out)]' : 'hidden',
               )}
             >
-              <Link to="/" className="hidden w-fit rounded-sm px-2 no-underline md:block">
+              <Link to={APP_HOME} className="hidden w-fit rounded-sm px-2 no-underline md:block">
                 <Wordmark />
               </Link>
               <SearchTrigger />

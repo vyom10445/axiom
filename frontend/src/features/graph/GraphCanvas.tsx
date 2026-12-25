@@ -18,6 +18,8 @@ type GraphCanvasProps = {
   onSelect: (id: string | null) => void
   /** Zoom to fit the graph whenever this changes (a new scope or focus), not on every filter. */
   fitKey: string
+  /** Inside a scrolling page: a plain wheel or one finger scrolls the page; Ctrl + wheel or a pinch zooms. */
+  embedded?: boolean
 }
 
 const MIN_ZOOM = 0.15
@@ -32,7 +34,7 @@ const LABEL_ROOM = 220 // px, at most 30% of the stage: a paper label is at most
  * Labels are culled: papers always, everything else when it's selected, hovered or
  * linked to the selection, or when zoomed in far enough to have room.
  */
-export function GraphCanvas({ nodes, edges, positions, selected, onSelect, fitKey }: GraphCanvasProps) {
+export function GraphCanvas({ nodes, edges, positions, selected, onSelect, fitKey, embedded = false }: GraphCanvasProps) {
   const [sizeRef, size] = useElementSize<HTMLDivElement>()
   const svgRef = useRef<SVGSVGElement>(null)
   const zoomRef = useRef<ZoomBehavior<SVGSVGElement, unknown> | null>(null)
@@ -45,12 +47,19 @@ export function GraphCanvas({ nodes, edges, positions, selected, onSelect, fitKe
     const behavior = zoom<SVGSVGElement, unknown>()
       .scaleExtent([MIN_ZOOM, MAX_ZOOM])
       .on('zoom', (event: { transform: ZoomTransform }) => setTransform(event.transform))
+    if (embedded) {
+      behavior.filter((event: WheelEvent | MouseEvent | TouchEvent) => {
+        if (event.type === 'wheel') return event.ctrlKey
+        if ('touches' in event) return event.touches.length > 1
+        return !event.ctrlKey && !(event as MouseEvent).button
+      })
+    }
     zoomRef.current = behavior
     select(svg).call(behavior).on('dblclick.zoom', null)
     return () => {
       select(svg).on('.zoom', null)
     }
-  }, [])
+  }, [embedded])
 
   const fit = useCallback(() => {
     const svg = svgRef.current
@@ -107,8 +116,8 @@ export function GraphCanvas({ nodes, edges, positions, selected, onSelect, fitKe
         width={size.width}
         height={size.height}
         role="img"
-        aria-label={`The graph: ${nodes.length} nodes, ${edges.length} links. Choose a node in the panel to read about it.`}
-        className="block cursor-grab touch-none select-none active:cursor-grabbing"
+        aria-label={`The graph: ${nodes.length} nodes, ${edges.length} links.${embedded ? '' : ' Choose a node in the panel to read about it.'}`}
+        className={cn('block cursor-grab select-none active:cursor-grabbing', embedded ? 'touch-pan-y' : 'touch-none')}
         onClick={(event) => {
           if (event.target === event.currentTarget) onSelect(null)
         }}

@@ -31,7 +31,7 @@ Inspirations named by the product owner: Linear (density, the command palette), 
 
 | Surface | Plane | Type | Trace | Stage hues | Motion |
 |---|---|---|---|---|---|
-| Landing page | Chassis, sections `py-section` apart | One `type-hero`, then `type-title` | Yes, once | Only with modules | One sweep; otherwise in answer to the user |
+| Landing page | Chassis; feature sections on one sheet; `py-section` apart | One `type-hero`, `type-display` for the modules and the closing, then `type-title` | The showcase's excerpt, and the two compared passages | Only with modules | One sweep, and the trace to it; the modules' line draws with the scroll (`draw-with-scroll`); otherwise in answer to the user |
 | Sign in, sign up | Form on the sheet, claim on the chassis (hidden on phones) | `type-title` | Yes, beside the form | No | None |
 | Onboarding | Sheet | `type-display` per step | Its line is the progress line | No | The line advances with each step |
 | Application | Chassis, sheet, raised | `type-title` and below | No: real citations do this job | Wayfinding | As in §4 |
@@ -137,6 +137,9 @@ Rules: weight falls as size grows (600 at 18px, 550 for titles, 500 for the hero
 | Overlays | Palette `overlay-in`; menus, tooltips `pop-in`; toasts `toast-in` with `--ease-spring` | 120–220ms |
 | Theme switch | Cross-fade via the View Transitions API, where supported | browser default |
 | Research map | Edges draw in once; on hover/focus/selection connections light up with a travelling signal | 800ms once; 1.1s loop while active |
+| Landing showcase | The deck (`deck-lean`, `deck-window`, `page-lay`): leans 11° at the top of the page and stands up with the scroll; windows change places when chosen; those behind follow the pointer by at most 10px | 650ms; scroll-tied |
+
+**Depth in 3D** belongs to the landing showcase only (`shadow-float` with it). The surface being used is always flat; what is behind it may turn. Animate only `transform` and `opacity`, never `filter`.
 
 **Nothing moves on its own** except loading indicators and the one draw-in on the dashboard. `prefers-reduced-motion` turns every animation and transition off (and the theme switch becomes instant).
 

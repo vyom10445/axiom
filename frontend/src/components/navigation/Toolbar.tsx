@@ -1,12 +1,11 @@
-import { ChevronRight, Moon, Search, Sun } from 'lucide-react'
+import { ChevronRight, Search } from 'lucide-react'
 import { Link, useLocation } from 'react-router'
-import { getStage, MODULES, STAGE_STYLES } from '@/app/modules'
+import { APP_HOME, getStage, MODULES, STAGE_STYLES } from '@/app/modules'
 import { MOD_KEY, useCommandPalette } from '@/components/command/command-palette-context'
 import { Button } from '@/components/ui/button'
 import { Kbd } from '@/components/ui/kbd'
-import { Tooltip } from '@/components/ui/tooltip'
-import { useTheme } from '@/hooks/useTheme'
 import { cn } from '@/lib/utils'
+import { ThemeToggle } from './ThemeToggle'
 
 /** Where you are: Axiom › stage › module, derived from the URL and the module registry. */
 function Breadcrumbs() {
@@ -17,11 +16,11 @@ function Breadcrumbs() {
     <nav aria-label="Breadcrumb" className="min-w-0">
       <ol className="m-0 flex list-none items-center gap-1.5 p-0 type-body">
         <li>
-          <Link to="/" className="rounded-xs text-muted-foreground no-underline hover:text-foreground">
+          <Link to={APP_HOME} className="rounded-xs text-muted-foreground no-underline hover:text-foreground">
             Axiom
           </Link>
         </li>
-        {pathname === '/' && (
+        {pathname === APP_HOME && (
           <>
             <li aria-hidden="true" className="text-subtle-foreground [&_svg]:size-3.5">
               <ChevronRight />
@@ -64,7 +63,6 @@ function Breadcrumbs() {
 
 /** The sheet's top bar: breadcrumbs on the left; search and theme on the right. */
 export function Toolbar() {
-  const { theme, toggleTheme } = useTheme()
   const palette = useCommandPalette()
 
   return (
@@ -74,14 +72,7 @@ export function Toolbar() {
         <Button variant="ghost" size="icon" aria-label="Search" aria-keyshortcuts="Control+K Meta+K" className="md:hidden" onClick={palette.open}>
           <Search />
         </Button>
-        <Tooltip label={theme === 'dark' ? 'Light theme' : 'Dark theme'}>
-          <Button variant="ghost" size="icon" aria-label={theme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'} onClick={toggleTheme}>
-            {/* Keyed so the new icon turns in when the theme changes. */}
-            <span key={theme} className="grid place-items-center motion-safe:animate-[pop-in_200ms_var(--ease-spring)]">
-              {theme === 'dark' ? <Sun /> : <Moon />}
-            </span>
-          </Button>
-        </Tooltip>
+        <ThemeToggle />
       </div>
     </div>
   )

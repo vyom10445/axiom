@@ -48,7 +48,8 @@ Not checked: a live OpenAlex search, live *generation* of a comparison or gap an
 | Dashboard | Works (recent activity is real since the trust fixes) |
 | Command palette | Partial: finds modules, not papers or workspaces |
 | Authentication, accounts, sign-in | **Not implemented** (development identity only) |
-| Landing page, product showcase, onboarding | **Not implemented** |
+| Landing page and product showcase | **Done** (Session 5.3): `/`, on real components and recorded real results, shown as a 3D deck (5.4). No sign-in (5.6) or legal pages yet |
+| Onboarding | **Not implemented** |
 | Per-user limits on AI requests | **Not implemented** |
 | Deployment, CI, committed browser tests | **Not implemented** |
 
@@ -81,7 +82,7 @@ These break the "never present fake functionality" rule, and are small fixes:
 - **M1. Fixed.** `/agents` has no `h1` when empty.
 - **M2. Fixed** (removed). Unused code: `ModulePage`, `module-content.ts` and `ArchetypeBlueprint` (every module has its own page now). `module-content.ts` also holds outdated promises.
 - **M3.** The backend README describes Session 1.x; the root README's status is one very long paragraph.
-- **M4.** No social preview tags, licence or screenshots.
+- **M4.** No licence or screenshots. Social preview text tags were added in 5.3; a preview image needs the public address.
 
 **Duplication:** no duplicated services, models or endpoints. Features repeat small API slices (workspaces, papers) on purpose, because features don't import each other (ARCHITECTURE §5.1).
 

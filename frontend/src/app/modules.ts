@@ -64,6 +64,9 @@ export const MODULE_FLOWS: readonly ModuleFlow[] = [
   { from: 'agents', to: 'workspace' },
 ]
 
+/** The dashboard. `/` is the public landing page. */
+export const APP_HOME = '/app'
+
 const byId = new Map(MODULES.map((m) => [m.id, m]))
 
 export function getModule(id: string): ModuleDefinition {

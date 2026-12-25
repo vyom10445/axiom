@@ -2,7 +2,7 @@ import { LayoutDashboard, Moon, Palette, Search, Sun, type LucideIcon } from 'lu
 import { Dialog } from 'radix-ui'
 import { useCallback, useEffect, useId, useMemo, useState } from 'react'
 import { useNavigate } from 'react-router'
-import { getStage, MODULES, STAGE_STYLES } from '@/app/modules'
+import { APP_HOME, getStage, MODULES, STAGE_STYLES } from '@/app/modules'
 import { Kbd } from '@/components/ui/kbd'
 import { useTheme } from '@/hooks/useTheme'
 import { cn } from '@/lib/utils'
@@ -79,7 +79,7 @@ function PaletteBody({ close }: { close: () => void }) {
   const commands = useMemo<Command[]>(() => {
     const go = (path: string) => () => navigate(path)
     const list: Command[] = [
-      { id: 'home', label: 'Dashboard', hint: 'Overview and research map', group: 'Go to', icon: LayoutDashboard, keywords: 'home overview map', run: go('/') },
+      { id: 'home', label: 'Dashboard', hint: 'Overview and research map', group: 'Go to', icon: LayoutDashboard, keywords: 'home overview map', run: go(APP_HOME) },
       ...MODULES.map((m) => ({
         id: m.id,
         label: m.name,

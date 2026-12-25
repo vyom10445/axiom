@@ -1,10 +1,7 @@
 import { createBrowserRouter, type RouteObject } from 'react-router'
-import { AppLayout } from '@/layouts/AppLayout'
-import { DashboardPage } from '@/pages/DashboardPage'
 import { ErrorPage } from '@/pages/ErrorPage'
 import { LoadingScreen } from '@/components/LoadingScreen'
-import { NotFoundPage } from '@/pages/NotFoundPage'
-import { MODULES } from './modules'
+import { APP_HOME, MODULES } from './modules'
 
 // Each module's child route table. Every page is code-split: it loads on first visit,
 // while the shell shows a progress bar.
@@ -76,9 +73,10 @@ const devRoutes: RouteObject[] = import.meta.env.DEV
   : []
 
 /**
- * The route table. Every page renders inside AppLayout (via <Outlet />):
+ * The route table. `/` is the public landing page; every other page renders inside
+ * AppLayout (via <Outlet />):
  *
- *   /                        → DashboardPage
+ *   /app                     → DashboardPage
  *   /discovery               → DiscoveryPage (?source=&mode=&q=&sort=&page=)
  *   /library                 → LibraryPage (?workspace=<id> filters); /library/:paperId → PaperDetailPage
  *   /reader                  → ReaderIndexPage; /reader/:paperId(?page=N) → ReaderPage
@@ -92,15 +90,22 @@ const devRoutes: RouteObject[] = import.meta.env.DEV
 export const router = createBrowserRouter([
   {
     path: '/',
-    element: <AppLayout />,
+    lazy: async () => ({ Component: (await import('@/pages/landing/LandingPage')).LandingPage }),
+    errorElement: <ErrorPage />,
+    hydrateFallbackElement: <LoadingScreen />,
+  },
+  {
+    // No path of its own: the shell around every app page. Loaded on demand, like the
+    // landing page, so neither side downloads the other.
+    lazy: async () => ({ Component: (await import('@/layouts/AppLayout')).AppLayout }),
     errorElement: <ErrorPage />,
     hydrateFallbackElement: <LoadingScreen />,
     children: [
-      { index: true, element: <DashboardPage /> },
+      { path: APP_HOME, lazy: async () => ({ Component: (await import('@/pages/DashboardPage')).DashboardPage }) },
       // Child paths are relative: "discovery", not "/discovery".
       ...MODULES.map((module): RouteObject => ({ path: module.path.slice(1), children: MODULE_ROUTES[module.id] })),
       ...devRoutes,
-      { path: '*', element: <NotFoundPage /> },
+      { path: '*', lazy: async () => ({ Component: (await import('@/pages/NotFoundPage')).NotFoundPage }) },
     ],
   },
 ])

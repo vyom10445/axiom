@@ -1,4 +1,5 @@
 import { isRouteErrorResponse, Link, useRouteError } from 'react-router'
+import { APP_HOME } from '@/app/modules'
 import { Button } from '@/components/ui/button'
 
 /** Shown by the router if rendering a page throws, instead of a blank screen. */
@@ -17,7 +18,7 @@ export function ErrorPage() {
         The error was: <code className="font-mono text-sm text-foreground">{message}</code>. Reload the page to try again.
       </p>
       <Button asChild variant="secondary" className="mt-4">
-        <Link to="/">Go to the dashboard</Link>
+        <Link to={APP_HOME}>Go to the dashboard</Link>
       </Button>
     </main>
   )
