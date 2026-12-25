@@ -87,7 +87,7 @@ function Researcher({ now }: { now: ExperimentSnapshot }) {
           <Label className="font-mono">learning_rate</Label>
           <Input readOnly className="font-mono tabular-nums" value={setting.learningRate} />
         </div>
-        <Button variant="primary" className={cn('col-span-2 justify-self-start', now.pressed && 'scale-[0.95] bg-primary-pressed')}>
+        <Button variant="primary" className={cn('col-span-2 justify-self-start', now.pressed && 'scale-[0.95] bg-action-pressed')}>
           <Cpu /> Queue the run
         </Button>
       </div>

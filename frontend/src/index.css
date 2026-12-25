@@ -3,6 +3,7 @@
    Direction: "Instrument". Work happens on a sheet inset into a darker chassis;
    raised objects and overlays sit on further planes, each lit by a hairline from
    above. Four stage hues (collect, understand, create, orchestrate) carry meaning.
+   Both share the landing page's warm black and ivory.
    Dark ("Night lab") is the default; light ("Daylight") is opt-in.
    See docs/DESIGN_SYSTEM.md.
    ============================================================================= */
@@ -18,8 +19,8 @@
 @import '@fontsource-variable/atkinson-hyperlegible-next/wght.css';
 @import '@fontsource-variable/atkinson-hyperlegible-next/wght-italic.css';
 @import '@fontsource-variable/atkinson-hyperlegible-mono/wght.css';
-/* The landing page's headlines only (type-gallery-*): a revival of 16th-century type. The
-   browser fetches a font file when text uses it, so the app never downloads this one. */
+/* Titles: the landing page's headlines (type-gallery-*), and the app's page titles
+   (type-display, type-title). A revival of 16th-century type. */
 @import '@fontsource-variable/eb-garamond/wght.css';
 
 /* `light:` variant for the rare component that needs a theme-specific tweak. */
@@ -34,31 +35,38 @@
 :root,
 [data-surface] {
   /* Surfaces, darkest to lightest: each plane one step up. */
-  --chassis: #08090e; /* the frame: navigation lives here */
-  --well: #0b0d12; /* recessed: readouts, tracks, code */
-  --sheet: #0e1016; /* the working surface */
-  --raised: #151821; /* objects on the sheet: cards, inputs, nodes */
-  --raised-hover: #1b1f2a; /* a raised object under the pointer */
-  --overlay: #181c26; /* palette, menus, tooltips */
-  --rule: #1e2330; /* decorative dividers */
-  --rule-strong: #656c82; /* control boundaries: ≥ 3.0 on every surface */
+  --chassis: #0b0a09; /* the frame: navigation lives here */
+  --well: #100f0d; /* recessed: readouts, tracks, code */
+  --sheet: #141311; /* the working surface */
+  --raised: #1c1b18; /* objects on the sheet: cards, inputs, nodes */
+  --raised-hover: #25231f; /* a raised object under the pointer */
+  --overlay: #211f1b; /* palette, menus, tooltips */
+  --rule: #2a2722; /* decorative dividers */
+  --rule-strong: #7a7366; /* control boundaries: ≥ 3.0 on every surface */
 
-  --ink: #eceef4; /* 17.2 / 16.4 / 15.3 / 14.2 / 14.7 */
-  --graphite: #a3a8b9; /* 8.4 / 8.0 / 7.5 / 6.9 / 7.2 */
-  --pencil: #868b9e; /* 5.9 / 5.6 / 5.2 / 4.9 / 5.0 */
+  --ink: #f3eee4; /* gesso */
+  --graphite: #b0a99c;
+  --pencil: #958e81;
 
-  --signal: #62aaff; /* actions, links, focus: 8.3 / 7.9 / 7.4 / 6.8 / 7.1. Clearly bluer than --understand */
+  --signal: #62aaff; /* links, selection, focus: 8.3 / 7.9 / 7.4 / 6.8 / 7.1. Clearly bluer than --understand */
   --signal-hover: #82bbff;
   --signal-pressed: #4b93ec;
-  --on-signal: #08090e; /* 8.3 on signal */
+  --on-signal: #0b0a09;
+
+  /* The main button. Not the signal: a button is found by its weight, so blue is left to mean
+     "this leads somewhere" or "this is chosen". */
+  --action: #f3eee4;
+  --action-hover: #ffffff;
+  --action-pressed: #d9d2c4;
+  --on-action: #0b0a09;
 
   --highlighter: #e9d65a; /* selection and marked passages */
-  --on-highlighter: #12152a; /* stays dark in both themes */
+  --on-highlighter: #14120e; /* stays dark in both themes */
 
   /* A PDF page in the Reader: the document's own surface, the same in both
      themes (a paper is printed on white; recoloring it would misrepresent it). */
   --paper: #ffffff;
-  --paper-ink: #5c6175; /* placeholders drawn on the page: 6.1 on paper */
+  --paper-ink: #5f594c; /* placeholders drawn on the page */
 
   --success-ink: #4cc38a; /* ≥ 7.4 */
   --warning-ink: #e3a73b; /* ≥ 7.7 */
@@ -85,52 +93,57 @@
   --seq-lo: #0e3d7e;
   --seq-hi: #84b9f3;
   --div-neg: #eb6263;
-  --div-mid: #343846;
+  --div-mid: #3d3933;
   --div-pos: #338ced;
 
   /* Elevation: a hairline ring, a 1px top highlight (light from above), and a
      shadow that only deepens with the plane. No blur, no glow. */
-  --elev-sheet: 0 0 0 1px rgb(255 255 255 / 0.06), inset 0 1px 0 rgb(255 255 255 / 0.04), 0 30px 60px -30px rgb(0 0 0 / 0.8);
-  --elev-raised: 0 0 0 1px rgb(255 255 255 / 0.07), inset 0 1px 0 rgb(255 255 255 / 0.05), 0 1px 2px rgb(0 0 0 / 0.4), 0 4px 12px -6px rgb(0 0 0 / 0.6);
-  --elev-raised-hover: 0 0 0 1px rgb(255 255 255 / 0.11), inset 0 1px 0 rgb(255 255 255 / 0.07), 0 2px 4px rgb(0 0 0 / 0.4), 0 10px 24px -10px rgb(0 0 0 / 0.7);
-  --elev-overlay: 0 0 0 1px rgb(255 255 255 / 0.09), inset 0 1px 0 rgb(255 255 255 / 0.06), 0 24px 64px -12px rgb(0 0 0 / 0.8);
+  --elev-sheet: 0 0 0 1px rgb(240 230 210 / 0.06), inset 0 1px 0 rgb(240 230 210 / 0.04), 0 30px 60px -30px rgb(0 0 0 / 0.8);
+  --elev-raised: 0 0 0 1px rgb(240 230 210 / 0.07), inset 0 1px 0 rgb(240 230 210 / 0.05), 0 1px 2px rgb(0 0 0 / 0.4), 0 4px 12px -6px rgb(0 0 0 / 0.6);
+  --elev-raised-hover: 0 0 0 1px rgb(240 230 210 / 0.11), inset 0 1px 0 rgb(240 230 210 / 0.07), 0 2px 4px rgb(0 0 0 / 0.4), 0 10px 24px -10px rgb(0 0 0 / 0.7);
+  --elev-overlay: 0 0 0 1px rgb(240 230 210 / 0.09), inset 0 1px 0 rgb(240 230 210 / 0.06), 0 24px 64px -12px rgb(0 0 0 / 0.8);
   /* A window standing clear of the page: contact, body and a wide floor shadow. */
-  --elev-float: 0 0 0 1px rgb(255 255 255 / 0.1), inset 0 1px 0 rgb(255 255 255 / 0.1), 0 2px 6px rgb(0 0 0 / 0.5), 0 24px 48px -16px rgb(0 0 0 / 0.8), 0 70px 90px -50px rgb(0 0 0 / 0.95);
+  --elev-float: 0 0 0 1px rgb(240 230 210 / 0.1), inset 0 1px 0 rgb(240 230 210 / 0.1), 0 2px 6px rgb(0 0 0 / 0.5), 0 24px 48px -16px rgb(0 0 0 / 0.8), 0 70px 90px -50px rgb(0 0 0 / 0.95);
   /* The sheet's ambient light: a faint lift at the top edge, fading out. */
-  --sheet-light: radial-gradient(110% 380px at 50% 0%, rgb(255 255 255 / 0.028), transparent 70%);
-  --scrim: rgb(3 4 8 / 0.62);
+  --sheet-light: radial-gradient(110% 380px at 50% 0%, rgb(240 230 210 / 0.028), transparent 70%);
+  --scrim: rgb(5 4 3 / 0.62);
 }
 
 /* Light theme ("Daylight"). Same roles, retuned values. */
 [data-theme='light']:not([data-surface]) {
-  --chassis: #e8eaf0;
-  --well: #f2f3f7;
-  --sheet: #fcfcfd;
-  --raised: #ffffff;
+  --chassis: #e9e2d4;
+  --well: #f3eee4;
+  --sheet: #fbf9f4;
+  --raised: #fffefb;
   --raised-hover: #ffffff;
-  --overlay: #ffffff;
-  --rule: #e1e3ea;
-  --rule-strong: #7c8194; /* 3.2 / 3.8 / 3.9 */
+  --overlay: #fffefb;
+  --rule: #e2dacb;
+  --rule-strong: #7a7263;
 
-  --ink: #12152a; /* 15.0 / 17.6 / 18.0 */
-  --graphite: #4b5064; /* 6.6 / 7.8 / 8.0 */
-  --pencil: #5c6175; /* 5.1 / 6.0 / 6.1 */
+  --ink: #1a1712;
+  --graphite: #4d4638;
+  --pencil: #5f5849;
 
   --signal: #0b5cc7; /* 5.2 / 6.1 / 6.2; white on it 6.2 */
   --signal-hover: #094ea9;
   --signal-pressed: #073f8a;
   --on-signal: #ffffff;
 
+  --action: #1a1712;
+  --action-hover: #38332a;
+  --action-pressed: #000000;
+  --on-action: #fbf9f4;
+
   --highlighter: #f7e463;
 
-  --success-ink: #1d7350;
+  --success-ink: #1a6b4a;
   --warning-ink: #8a5700;
   --danger-ink: #bd241b;
 
   --collect: #08716a;
   --understand: #4f43e0;
   --create: #875900;
-  --orchestrate: #b5327b;
+  --orchestrate: #a62b70;
 
   /* Slots 2 and 3 sit below 3:1 on white: their marks always carry a visible label. */
   --data-1: #257de0;
@@ -139,40 +152,30 @@
   --seq-lo: #cce3fd;
   --seq-hi: #0f4a96;
   --div-neg: #ec4647;
-  --div-mid: #eceef2;
+  --div-mid: #efeae0;
   --div-pos: #257de0;
 
-  --elev-sheet: 0 0 0 1px rgb(18 21 42 / 0.06), 0 1px 2px rgb(18 21 42 / 0.04), 0 12px 32px -16px rgb(18 21 42 / 0.16);
-  --elev-raised: 0 0 0 1px rgb(18 21 42 / 0.08), 0 1px 2px rgb(18 21 42 / 0.06), 0 3px 8px -3px rgb(18 21 42 / 0.08);
-  --elev-raised-hover: 0 0 0 1px rgb(18 21 42 / 0.12), 0 2px 4px rgb(18 21 42 / 0.06), 0 8px 20px -8px rgb(18 21 42 / 0.16);
-  --elev-overlay: 0 0 0 1px rgb(18 21 42 / 0.08), 0 4px 8px -2px rgb(18 21 42 / 0.08), 0 24px 56px -12px rgb(18 21 42 / 0.28);
-  --elev-float: 0 0 0 1px rgb(18 21 42 / 0.08), inset 0 1px 0 rgb(255 255 255 / 0.9), 0 2px 6px rgb(18 21 42 / 0.06), 0 24px 48px -16px rgb(18 21 42 / 0.22), 0 70px 90px -50px rgb(18 21 42 / 0.38);
+  --elev-sheet: 0 0 0 1px rgb(44 34 16 / 0.06), 0 1px 2px rgb(44 34 16 / 0.04), 0 12px 32px -16px rgb(44 34 16 / 0.16);
+  --elev-raised: 0 0 0 1px rgb(44 34 16 / 0.08), 0 1px 2px rgb(44 34 16 / 0.06), 0 3px 8px -3px rgb(44 34 16 / 0.08);
+  --elev-raised-hover: 0 0 0 1px rgb(44 34 16 / 0.12), 0 2px 4px rgb(44 34 16 / 0.06), 0 8px 20px -8px rgb(44 34 16 / 0.16);
+  --elev-overlay: 0 0 0 1px rgb(44 34 16 / 0.08), 0 4px 8px -2px rgb(44 34 16 / 0.08), 0 24px 56px -12px rgb(44 34 16 / 0.28);
+  --elev-float: 0 0 0 1px rgb(44 34 16 / 0.08), inset 0 1px 0 rgb(255 255 255 / 0.9), 0 2px 6px rgb(44 34 16 / 0.06), 0 24px 48px -16px rgb(44 34 16 / 0.22), 0 70px 90px -50px rgb(44 34 16 / 0.38);
   --sheet-light: none;
-  --scrim: rgb(18 21 42 / 0.28);
+  --scrim: rgb(44 34 16 / 0.28);
 }
 
-/* The landing page ("the gallery"): a warm, darker room around the same product. Set as
-   data-surface on <html> by LandingPage, always dark: the paintings are graded for black.
+/* The landing page ("the gallery"). It shares the app's dark palette; only what differs is
+   here. Set as data-surface on <html> by LandingPage, always dark: the paintings are graded
+   for this black.
      gallery  the page itself
-     product  a window showing the real app: the app's own dark values, unchanged
+     product  a window showing the real app: the app's dark values, whatever theme is saved
      ivory    the one light section
    A surface repeats the raw palette, so every token below resolves again inside it. */
 [data-surface='gallery'] {
-  --chassis: #0b0a09;
-  --well: #12110f;
-  --sheet: #12110f;
-  --raised: #191815;
-  --raised-hover: #22201c;
-  --overlay: #22201c;
   --rule: rgb(240 230 210 / 0.11);
-  --rule-strong: #7a7366; /* 3.8 on overlay, 4.2 on chassis */
-  --ink: #f3eee4; /* gesso: 17.1 / 14.1 */
-  --graphite: #b0a99c; /* 8.5 / 7.0 */
-  --pencil: #8f887b; /* 5.6 / 4.6 */
-  --signal: #f3eee4; /* the page's buttons are gesso, so color is left for evidence */
+  --signal: #f3eee4; /* links and focus are gesso too, so color is left for evidence */
   --signal-hover: #ffffff;
   --signal-pressed: #d9d2c4;
-  --on-signal: #0b0a09;
   --elev-raised: 0 0 0 1px rgb(240 230 210 / 0.11), inset 0 1px 0 rgb(240 230 210 / 0.07);
   --elev-raised-hover: 0 0 0 1px rgb(240 230 210 / 0.2), inset 0 1px 0 rgb(240 230 210 / 0.1);
 }
@@ -251,6 +254,10 @@
   --color-primary-foreground: var(--primary-foreground);
   --color-primary-hover: var(--signal-hover);
   --color-primary-pressed: var(--signal-pressed);
+  --color-action: var(--action);
+  --color-action-foreground: var(--on-action);
+  --color-action-hover: var(--action-hover);
+  --color-action-pressed: var(--action-pressed);
   --color-secondary: var(--secondary);
   --color-secondary-foreground: var(--secondary-foreground);
   --color-muted: var(--muted);
@@ -426,8 +433,8 @@
    4. Type roles. Each pairs family, size, weight, line height and tracking, so
       hierarchy is consistent everywhere. Color is applied separately.
         type-hero      public pages' opening line   Schibsted 500, 44 → 88
-        type-display   dashboard greeting           Schibsted 550, 40 → 56
-        type-title     page titles (h1)             Schibsted 550, 30 → 40
+        type-display   dashboard greeting           EB Garamond 440, 46 → 64
+        type-title     page titles (h1)             EB Garamond 460, 34 → 46
         type-heading   section headings (h2)        Schibsted 600, 18
         type-subheading card / group titles (h3)    Atkinson 600, 14
         type-lead      page descriptions            Atkinson 400, 16 / 26
@@ -445,24 +452,24 @@
 }
 
 @utility type-display {
-  font-family: var(--font-display);
-  font-weight: 550;
-  font-size: 2.5rem;
+  font-family: var(--font-gallery);
+  font-weight: 440;
+  font-size: 2.875rem;
   line-height: 1.05;
-  letter-spacing: -0.038em;
+  letter-spacing: -0.02em;
   @media (width >= 48rem) {
-    font-size: 3.5rem;
+    font-size: 4rem;
   }
 }
 
 @utility type-title {
-  font-family: var(--font-display);
-  font-weight: 550;
-  font-size: 1.875rem;
+  font-family: var(--font-gallery);
+  font-weight: 460;
+  font-size: 2.125rem;
   line-height: 1.1;
-  letter-spacing: -0.033em;
+  letter-spacing: -0.014em;
   @media (width >= 48rem) {
-    font-size: 2.5rem;
+    font-size: 2.875rem;
   }
 }
 

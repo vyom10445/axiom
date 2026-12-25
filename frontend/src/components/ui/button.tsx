@@ -25,7 +25,7 @@ const buttonVariants = cva(
       variant: {
         /** The one main action in a view. Use at most one per region. */
         primary:
-          'bg-primary font-semibold text-primary-foreground shadow-[inset_0_1px_0_rgb(255_255_255/0.22),0_1px_2px_rgb(0_0_0/0.25)] enabled:hover:bg-primary-hover enabled:active:bg-primary-pressed [a&]:hover:bg-primary-hover',
+          'bg-action font-semibold text-action-foreground shadow-[inset_0_1px_0_rgb(255_255_255/0.22),0_1px_2px_rgb(0_0_0/0.25)] enabled:hover:bg-action-hover enabled:active:bg-action-pressed [a&]:hover:bg-action-hover',
         /** Ordinary actions. */
         secondary:
           'bg-card text-secondary-foreground shadow-raised enabled:hover:bg-card-hover enabled:hover:shadow-raised-hover [a&]:hover:bg-card-hover [a&]:hover:shadow-raised-hover',

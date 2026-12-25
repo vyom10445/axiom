@@ -8,7 +8,7 @@ Axiom should feel like a precision instrument a researcher keeps open all day, n
 
 - **Planes, not lines.** The interface is built from stacked surfaces. Navigation sits on a dark **chassis**; work happens on a **sheet** inset into it; objects on the sheet (cards, inputs, the current nav item, map nodes) are **raised**; the command palette, menus, tooltips and toasts are **overlays**. Each plane is one step lighter and lit by a 1px highlight on its top edge, so depth reads without heavy shadows or blur.
 - **The research map is the app's signature.** The dashboard's "How Axiom works" is the module graph drawn as an interactive instrument. **Solid links work today; dashed links are planned** (`planned` in `MODULE_FLOWS`), and only solid ones carry the travelling signal.
-- **Color carries meaning.** Four **stage hues** (Collect teal, Understand indigo, Create amber, Orchestrate magenta) mark which part of the research process a module belongs to. **Signal blue** is for actions, links and focus. The **highlighter** is for text selection and marked passages. Nothing is colored for decoration; no gradients except the sheet's barely visible top light.
+- **Color carries meaning.** Four **stage hues** (Collect teal, Understand indigo, Create amber, Orchestrate magenta) mark which part of the research process a module belongs to. **Signal blue** is for links, selection and focus; the main button is **gesso** (ink on ivory in light), found by its weight. The **highlighter** is for text selection and marked passages. Nothing is colored for decoration; no gradients except the sheet's barely visible top light.
 
 **Dark ("Night lab") is the default; light ("Daylight") is opt-in.** Researchers spend hours in the product, often in the evening.
 
@@ -25,7 +25,7 @@ Inspirations named by the product owner: Linear (density, the command palette), 
 
 **The trace** (`TracedClaim`) is the brand's signature: a claim, a signal-colored line, and the passage it rests on, highlighted on white paper. Verbatim quotations from real papers only, one per page. The highlighter sweeps in once, and is simply there under reduced motion.
 
-**Color has jobs.** Ink: the logo and text. Planes: depth. Signal: something to press, or a line that leads to a source. Highlighter: evidence, never a button or a background. Stage hues belong to modules, so on a public page they appear only where a module does.
+**Color has jobs.** Ink: the logo and text. Planes: depth. Action (gesso): the one main button. Signal: a link, what is selected, or a line that leads to a source. Highlighter: evidence, never a button or a background. Stage hues belong to modules, so on a public page they appear only where a module does.
 
 **Volume.** The same parts, quieter as the user gets closer to the work:
 
@@ -44,9 +44,9 @@ Inspirations named by the product owner: Linear (density, the command palette), 
 
 A dark room with paintings on the wall and the product running in it. These rules hold on `/` only.
 
-- **Surfaces** (`data-surface`, `index.css`). `gallery` on `<html>`: warm black, always dark, even for a visitor who saved the light theme. `product` on a window that shows the app: the app's own dark values. `ivory`: one light section per page.
+- **Surfaces** (`data-surface`, `index.css`). `gallery` on `<html>`: the app's dark palette with gesso links, always dark, even for a visitor who saved the light theme. `product` on a window that shows the app: the app's own dark values. `ivory`: one light section per page.
 - **Color.** Gesso (`--ink`) is the text and the main button. **Verdigris (`text-found`, `bg-found`) means "best recorded" and nothing else.** Signal blue, stage hues and the highlighter stay inside product windows.
-- **Type.** EB Garamond for ideas: `type-gallery-hero` (one), `type-gallery-title`. Atkinson for everything else; Schibsted stays in the wordmark and product windows. A heading can have two tones: the claim, then grey.
+- **Type.** EB Garamond for ideas: `type-gallery-hero` (one), `type-gallery-title`. Atkinson for everything else; Schibsted stays in the wordmark and product windows. The app's page titles use the same Garamond (§3). A heading can have two tones: the claim, then grey.
 - **Paintings.** Crops, masks and tone only: never generated, repainted or inverted. Each has a plate (`type-plate`, the only capitals in Axiom), and credits are in `pages/landing/art/ART-CREDITS.md`. Never put text over a bright part. The two hands never touch. Each must say something about research where it hangs, or it goes: the gap (hero), a thinker stuck among her tools (failed runs), the gap crossed by one light (closing).
 - **Motion.** `Reveal`: opacity and 16px, 700ms, once. The one loop is the live experiment, shown by the instrument and the demo together: cause on the left, effect on the right, a pause button, and it stops off screen. New rows use `lands`. Reduced motion shows the final state.
 - **Content** is real or absent: recorded output, no customers, quotes or statistics that don't exist.
@@ -64,12 +64,12 @@ Two layers in `index.css`:
 
 | Plane | Utility | Dark | Light | Shadow | Holds |
 |---|---|---|---|---|---|
-| 0 Chassis | `bg-background` | #08090E | #E8EAF0 | none | Sidebar, mobile top bar |
-| Well | `bg-muted` | #0B0D12 | #F2F3F7 | none | Recessed: readouts, palette footer |
-| 1 Sheet | `bg-sheet-lit` | #0E1016 | #FCFCFD | `shadow-sheet` | The page and its toolbar. `-lit` adds a faint top light in dark |
-| 2 Raised | `bg-card` | #151821 | #FFFFFF | `shadow-raised` | Cards, inputs, secondary buttons, current nav item, map nodes |
-| 2 Raised, hover | `bg-card-hover` | #1B1F2A | #FFFFFF | `shadow-raised-hover` | A raised object under the pointer |
-| 3 Overlay | `bg-popover` | #181C26 | #FFFFFF | `shadow-overlay` | Palette, menus, tooltips, toasts (palette over `bg-scrim`) |
+| 0 Chassis | `bg-background` | #0B0A09 | #E9E2D4 | none | Sidebar, mobile top bar |
+| Well | `bg-muted` | #100F0D | #F3EEE4 | none | Recessed: readouts, palette footer |
+| 1 Sheet | `bg-sheet-lit` | #141311 | #FBF9F4 | `shadow-sheet` | The page and its toolbar. `-lit` adds a faint top light in dark |
+| 2 Raised | `bg-card` | #1C1B18 | #FFFEFB | `shadow-raised` | Cards, inputs, secondary buttons, current nav item, map nodes |
+| 2 Raised, hover | `bg-card-hover` | #25231F | #FFFFFF | `shadow-raised-hover` | A raised object under the pointer |
+| 3 Overlay | `bg-popover` | #211F1B | #FFFEFB | `shadow-overlay` | Palette, menus, tooltips, toasts (palette over `bg-scrim`) |
 
 Shadows in dark are a hairline ring (6–11% white), a 1px inset top highlight (4–7% white) and a black drop shadow that only deepens with the plane. **`surface-interactive`** is the utility for anything raised and clickable: it applies raised, steps to raised-hover on hover, and gives 1px on press. Hover and pressed for flat items (`bg-accent`, `bg-pressed`) are translucent ink, so they work on any plane.
 
@@ -79,16 +79,19 @@ Contrast is text against chassis / sheet / raised / raised-hover / overlay, chec
 
 | Role | Token | Dark | Light | Dark contrast (min) | Light contrast (min) |
 |---|---|---|---|---|---|
-| Primary text | `foreground` | #ECEEF4 | #12152A | 14.2 | 15.0 |
-| Secondary text | `muted-foreground` | #A3A8B9 | #4B5064 | 6.9 | 6.6 |
-| Tertiary text, placeholders | `subtle-foreground` | #868B9E | #5C6175 | 4.9 | 5.1 |
-| Divider (decorative) | `border` | #1E2330 | #E1E3EA | — | — |
-| Control boundary | `input` | #656C82 | #7C8194 | ≥ 3.0 | 3.2 |
-| Signal: actions, links, focus | `primary`, `ring` | #62AAFF | #0B5CC7 | 6.8 | 5.2 |
-| Text on signal | `primary-foreground` | #08090E (8.3) | #FFFFFF (6.2) | | |
-| Highlighter | `highlight` | #E9D65A | #F7E463 | ink on it 12.2 | 13.9 |
-| Success / warning / danger | `success`, `warning`, `destructive` | #4CC38A / #E3A73B / #FF7A6E | #1D7350 / #8A5700 / #BD241B | ≥ 6.4 | ≥ 4.8 |
-| Paper: a PDF page in the Reader (Session 3.1) | `paper`, `paper-foreground` | #FFFFFF / #5C6175 | same | 6.1 on paper | 6.1 |
+| Primary text | `foreground` | #F3EEE4 | #1A1712 | 13.6 | 13.9 |
+| Secondary text | `muted-foreground` | #B0A99C | #4D4638 | 6.7 | 7.3 |
+| Tertiary text, placeholders | `subtle-foreground` | #958E81 | #5F5849 | 4.8 | 5.5 |
+| Divider (decorative) | `border` | #2A2722 | #E2DACB | — | — |
+| Control boundary | `input` | #7A7366 | #7A7263 | 3.3 | 3.7 |
+| Action: the main button | `action`, `action-foreground` | #F3EEE4, text #0B0A09 | #1A1712, text #FBF9F4 | 17.1 on it | 17.0 on it |
+| Signal: links, selection, focus | `primary`, `ring` | #62AAFF | #0B5CC7 | 6.5 | 4.8 |
+| Text on signal | `primary-foreground` | #0B0A09 (8.2) | #FFFFFF (6.2) | | |
+| Highlighter | `highlight` | #E9D65A | #F7E463 | ink on it 12.7 | 14.5 |
+| Success / warning / danger | `success`, `warning`, `destructive` | #4CC38A / #E3A73B / #FF7A6E | #1A6B4A / #8A5700 / #BD241B | ≥ 6.2 | ≥ 4.7 |
+| Paper: a PDF page in the Reader (Session 3.1) | `paper`, `paper-foreground` | #FFFFFF / #5F594C | same | 6.1 on paper | 6.1 |
+
+**Warmed to match the landing page (after Session 5.5).** Both themes were a cold blue-grey; they now share the gallery's warm black and ivory, so opening the app from `/` feels like one place.
 
 The signal was periwinkle (#8A9BFF) until Session 5.2. It sat too close to the Understand hue (ΔE 3.1 in OKLab ×100; now 7.7 dark, 8.2 light), so links and stage marks looked alike.
 
@@ -99,15 +102,16 @@ The signal was periwinkle (#8A9BFF) until Session 5.2. It sat too close to the U
 | Collect | `*-stage-collect` | #3CCFBD | #08716A | Discovery, Library |
 | Understand | `*-stage-understand` | #A19CFF | #4F43E0 | Reader, Intelligence, Graph |
 | Create | `*-stage-create` | #E8B23A | #875900 | Gap Intelligence, Visual Lab, Experiment Lab |
-| Orchestrate | `*-stage-orchestrate` | #F283C0 | #B5327B | AI Research Agents, Workspace |
+| Orchestrate | `*-stage-orchestrate` | #F283C0 | #A62B70 | AI Research Agents, Workspace |
 
 All pass 4.5:1 as text on every plane. Stages are defined in `src/app/modules.ts`. Use `STAGE_STYLES[stage]` for class names (`text`, `bg`, `tint` 12% fill, `ring`, `ringStrong`, `stroke`, `fill`). **Tailwind only generates classes it can find as literal strings**: never build one at runtime (`'bg-' + x`, `.replace(...)`); add a literal entry instead.
 
 ## 3. Typography
 
-Three faces, self-hosted through `@fontsource-variable/*`:
+Four faces, self-hosted through `@fontsource-variable/*`:
 
-- **Schibsted Grotesk**: display, titles, section headings and the wordmark. Drawn for news publishing: compact, with crisp terminals and a serifed `I`, so `1 I l` stay distinct at large sizes too. It replaced expanded Mona Sans in Session 5.2.
+- **EB Garamond**: the page's title (`type-display`, `type-title`), and the landing page's headlines. Nothing smaller: controls, data and reading text stay in Atkinson.
+- **Schibsted Grotesk**: section headings and the wordmark. Drawn for news publishing: compact, with crisp terminals and a serifed `I`, so `1 I l` stay distinct at large sizes too. It replaced expanded Mona Sans in Session 5.2.
 - **Atkinson Hyperlegible Next**: everything else. Designed so easily confused characters stay distinct (`I l 1`, `O 0`, `rn m`): DOIs, arXiv IDs and parameters must be read exactly.
 - **Atkinson Hyperlegible Mono**: code, parameters, identifiers. Not for labels or shortcut hints.
 
@@ -118,15 +122,15 @@ Use these utilities (defined in `index.css` §4) instead of combining size, weig
 | Role | Use | Face, weight | Size / line height |
 |---|---|---|---|
 | `type-hero` | The opening line of a public page, once | Schibsted 500, −0.045em | 44 → 88 (fluid) / 0.98 |
-| `type-display` | Dashboard greeting, onboarding steps | Schibsted 550, −0.038em | 40 → 56 (≥ 768px) / 1.05 |
-| `type-title` | Page titles (h1) | Schibsted 550, −0.033em | 30 → 40 / 1.1 |
+| `type-display` | Dashboard greeting, onboarding steps | EB Garamond 440, −0.02em | 46 → 64 (≥ 768px) / 1.05 |
+| `type-title` | Page titles (h1) | EB Garamond 460, −0.014em | 34 → 46 / 1.1 |
 | `type-heading` | Section headings (h2) | Schibsted 600, −0.018em | 18 / 24 |
 | `type-subheading` | Card, group and list-item titles (h3) | Atkinson 600 | 14 / 20 |
 | `type-lead` | Page descriptions | Atkinson 400 | 16 / 26 |
 | `type-body` | Interface text | Atkinson 400 | 14 / 20 |
 | `type-meta` | Metadata, captions, hints, stage labels | Atkinson 500, tabular figures | 12 / 16 |
 
-Rules: weight falls as size grows (600 at 18px, 550 for titles, 500 for the hero) and tracking tightens, so the color of the text stays even. Text uses 400, meta 500, emphasis 600. Color sets the second axis of hierarchy: titles and subheadings `text-foreground`, descriptions `text-muted-foreground`, meta `text-subtle-foreground`. Reading text (the Reader) is 18/28. Sentence case; no all-caps labels.
+Rules: weight falls as size grows (600 at 18px, 460 for titles, 440 for the display line) and tracking tightens, so the color of the text stays even. Text uses 400, meta 500, emphasis 600. Color sets the second axis of hierarchy: titles and subheadings `text-foreground`, descriptions `text-muted-foreground`, meta `text-subtle-foreground`. Reading text (the Reader) is 18/28. Sentence case; no all-caps labels.
 
 ## 4. Space, radius, motion
 

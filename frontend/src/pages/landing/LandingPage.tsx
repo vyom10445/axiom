@@ -10,6 +10,7 @@ import melencolia640avif from './art/melencolia-i-640.avif'
 import melencolia640webp from './art/melencolia-i-640.webp'
 import melencolia960avif from './art/melencolia-i-960.avif'
 import melencolia960webp from './art/melencolia-i-960.webp'
+import { AppScreen } from './AppScreen'
 import { ExperimentWindow } from './ExperimentWindow'
 import { Hands } from './Hands'
 import { Instrument, InstrumentKey } from './Instrument'
@@ -25,7 +26,7 @@ const LINK = 'rounded-xs text-muted-foreground no-underline transition-colors ho
 
 /**
  * `/`: the public page, a dark gallery with the product running in it. The page has its own
- * surface (index.css, data-surface); windows onto the app keep the app's colors.
+ * surface (index.css, data-surface): the app's dark palette, with gesso links.
  *
  * It shows Axiom with the app's own components on recorded real results (./recorded). It
  * never calls the API, so it works for a visitor with no account and spends no AI quota.
@@ -107,6 +108,9 @@ export function LandingPage() {
             <Title id="modules-title" rest="All in one place." className="mb-12 md:mb-16">
               Ten modules.
             </Title>
+          </Reveal>
+          <Reveal>
+            <AppScreen />
           </Reveal>
           <Reveal>
             <ModuleGrid />

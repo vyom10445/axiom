@@ -28,7 +28,7 @@ const ATTENTION = {
 const COLOR_JOBS = [
   { name: 'Ink', swatch: 'bg-foreground', job: 'The logo and everything you read.' },
   { name: 'Planes', swatch: 'bg-card shadow-raised', job: 'Chassis, sheet, raised. Depth instead of boxes.' },
-  { name: 'Signal', swatch: 'bg-primary', job: 'Something you can press, or a line that leads to a source.' },
+  { name: 'Signal', swatch: 'bg-primary', job: 'A link, what is selected, or a line that leads to a source.' },
   { name: 'Highlighter', swatch: 'bg-highlight', job: 'Evidence: a passage someone marked. Never a button or a background.' },
 ]
 
