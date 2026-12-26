@@ -33,7 +33,8 @@ export function SignUpPage() {
   /** The address the API said is taken: the message goes away when it's changed. */
   const [taken, setTaken] = useState<string | null>(null)
 
-  const [inviteRequired, setInviteRequired] = useState(false)
+  // Someone with a code sees it at once: the API may need a minute to wake up and answer.
+  const [inviteRequired, setInviteRequired] = useState(values.invite !== '')
   /** The code the API refused: the message goes away when it's changed. */
   const [refused, setRefused] = useState<{ code: string; message: string } | null>(null)
 

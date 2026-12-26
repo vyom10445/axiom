@@ -64,6 +64,13 @@ test('an invite link fills in the code, and a wrong code is explained', async ({
   expect((await new AxeBuilder({ page }).analyze()).violations.map((v) => v.id)).toEqual([])
 })
 
+test('the code from an invite link shows while the API is still starting', async ({ page }) => {
+  await page.route('**/api/**', () => {}) // never answers
+  await page.goto('/?invite=blue-heron-lamp-42')
+  await page.getByRole('link', { name: 'Create an account' }).first().click()
+  await expect(page.getByLabel('Invite code')).toHaveValue('blue-heron-lamp-42')
+})
+
 test('a slow start is explained instead of looking broken', async ({ page }) => {
   await page.route('**/api/v1/auth/me', () => {}) // never answers, like a host waking up
   await page.goto('/app')

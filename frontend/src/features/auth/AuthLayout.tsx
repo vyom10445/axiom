@@ -40,6 +40,7 @@ export function AuthLayout({ title, children, footer }: { title: string; childre
       </main>
       <aside aria-label="What Axiom does" className="hidden self-center justify-self-center px-14 lg:block">
         <div className="max-w-[40rem]">
+          <p className="m-0 mb-8 type-lead text-muted-foreground">Axiom shows where its answers come from. For example:</p>
           <TracedClaim {...ATTENTION} />
         </div>
       </aside>
