@@ -132,7 +132,7 @@ function Ledger({ items, selectedId }: { items: WorkflowSummary[]; selectedId: s
         <h2 className="m-0 type-subheading text-foreground">{plural(items.length, 'workflow')}</h2>
         <p className="m-0 type-meta text-subtle-foreground">
           Start one from a{' '}
-          <Link to="/workspace" className="rounded-xs text-primary no-underline hover:underline">
+          <Link to="/workspace" className="rounded-xs text-primary underline underline-offset-2">
             workspace’s page
           </Link>
           .

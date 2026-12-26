@@ -1,4 +1,4 @@
-import { ChevronsUpDown, Command, LogOut, Moon, Palette, Sun, UserRound } from 'lucide-react'
+import { ChevronsUpDown, Code, Command, LogOut, Moon, Palette, Sun, UserRound } from 'lucide-react'
 import { useSession } from '@/app/session-context'
 import { useNavigate } from 'react-router'
 import { useToast } from '@/components/feedback/toast-context'
@@ -13,6 +13,7 @@ import {
 } from '@/components/ui/dropdown-menu'
 import { Kbd } from '@/components/ui/kbd'
 import { useTheme } from '@/hooks/useTheme'
+import { REPOSITORY } from '@/lib/links'
 
 /**
  * The account slot at the foot of the sidebar: who is signed in, preferences and signing out.
@@ -68,6 +69,13 @@ export function ProfileMenu() {
           </DropdownMenuItem>
         )}
         <DropdownMenuSeparator />
+        <DropdownMenuItem asChild>
+          <a href={REPOSITORY} target="_blank" rel="noreferrer" className="no-underline">
+            <Code />
+            Source code
+            <span className="sr-only"> (opens in a new tab)</span>
+          </a>
+        </DropdownMenuItem>
         <DropdownMenuItem onSelect={leave}>
           <LogOut />
           Sign out

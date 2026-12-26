@@ -171,6 +171,7 @@ Rules: weight falls as size grows (600 at 18px, 460 for titles, 440 for the disp
 | Hover | Raised objects step to raised-hover (`surface-interactive`); flat items `bg-accent`; primary `primary-hover` |
 | Active (pressed) | Slight scale-down; `bg-pressed`; primary `primary-pressed` |
 | Focus | Global `:focus-visible`: 2px signal outline, 2px offset (map nodes 3px; inputs 0 + signal border). Keyboard only |
+| Links | Inside a sentence: always underlined (colour alone doesn't tell them apart). On their own line or in a list of links: underlined on hover |
 | Current location | Nav item lifts onto the raised plane, semibold; breadcrumbs name stage and module |
 | Selected (map) | 2px ring in the module's stage hue (`ringStrong`), `aria-pressed="true"` |
 | Previewed (map hover/focus) | 1px stage ring, connected edges lit, unrelated modules dimmed to 35% |

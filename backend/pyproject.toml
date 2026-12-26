@@ -2,6 +2,7 @@
 name = "axiom-backend"
 version = "0.1.0"
 description = "Axiom API server (FastAPI)."
+license = "AGPL-3.0-only"
 requires-python = ">=3.14"
 dependencies = [
     "alembic>=1.20.1",

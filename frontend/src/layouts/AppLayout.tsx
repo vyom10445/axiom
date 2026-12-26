@@ -5,6 +5,7 @@ import { APP_HOME } from '@/app/modules'
 import { Wordmark } from '@/components/brand/AxiomMark'
 import { CommandPaletteProvider } from '@/components/command/CommandPalette'
 import { Toaster } from '@/components/feedback/Toaster'
+import { PageAnnouncer } from '@/components/navigation/PageAnnouncer'
 import { ProfileMenu } from '@/components/navigation/ProfileMenu'
 import { SideNav } from '@/components/navigation/SideNav'
 import { SearchTrigger, Toolbar } from '@/components/navigation/Toolbar'
@@ -33,12 +34,32 @@ export function AppLayout() {
   const { pathname } = useLocation()
   const navigation = useNavigation()
   const scrollRef = useRef<HTMLDivElement>(null)
+  const mainRef = useRef<HTMLElement>(null)
+  const menuButtonRef = useRef<HTMLButtonElement>(null)
+  const shownPath = useRef(pathname)
 
   // The sheet scrolls, not the window, so the router's scroll restoration
   // doesn't reach it: start each page at the top ourselves.
   useEffect(() => {
     scrollRef.current?.scrollTo({ top: 0 })
+    if (shownPath.current === pathname) return // the first page: the browser handles focus
+    shownPath.current = pathname
+    // The link that was followed may be gone or far away. Start the keyboard at the new page,
+    // unless the page has already put the focus somewhere in itself.
+    if (!mainRef.current?.contains(document.activeElement)) mainRef.current?.focus({ preventScroll: true })
   }, [pathname])
+
+  // Escape closes the small-screen menu and returns to its button.
+  useEffect(() => {
+    if (!menuOpen) return
+    const close = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape' || event.defaultPrevented) return
+      setMenuOpen(false)
+      menuButtonRef.current?.focus()
+    }
+    document.addEventListener('keydown', close)
+    return () => document.removeEventListener('keydown', close)
+  }, [menuOpen])
 
   return (
     <TooltipProvider>
@@ -50,6 +71,7 @@ export function AppLayout() {
           >
             Skip to content
           </a>
+          <PageAnnouncer />
 
           <div className="min-h-dvh md:grid md:h-dvh md:grid-cols-[15.5rem_1fr]">
             {/* Small screens: top bar */}
@@ -58,6 +80,7 @@ export function AppLayout() {
                 <Wordmark />
               </Link>
               <Button
+                ref={menuButtonRef}
                 variant="ghost"
                 size="icon"
                 aria-expanded={menuOpen}
@@ -91,7 +114,7 @@ export function AppLayout() {
                 default, which would make the document scroll. Pinning it to the viewport
                 makes the sheet's inner area the only scroll container. */}
             <div className="flex min-w-0 flex-col md:h-dvh md:min-h-0 md:py-2 md:pr-2">
-              <main id="main" tabIndex={-1} className="relative flex min-h-0 flex-1 flex-col overflow-clip bg-sheet-lit shadow-sheet focus:outline-none md:rounded-lg">
+              <main ref={mainRef} id="main" tabIndex={-1} className="relative flex min-h-0 flex-1 flex-col overflow-clip bg-sheet-lit shadow-sheet focus:outline-none md:rounded-lg">
                 {/* Route progress: shown while a lazily loaded page is fetched. */}
                 <div aria-hidden="true" className={cn('absolute inset-x-0 top-0 z-10 h-0.5 overflow-hidden transition-opacity duration-300', navigation.state === 'loading' ? 'opacity-100' : 'opacity-0')}>
                   <div className="h-full w-2/5 bg-primary motion-safe:animate-[progress-sweep_1s_var(--ease-out)_infinite]" />

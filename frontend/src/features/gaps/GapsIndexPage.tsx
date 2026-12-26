@@ -208,7 +208,7 @@ function CorpusPicker({ data }: { data: Data }) {
           ) : (
             <p className="m-0 type-body text-muted-foreground">
               You have no workspaces yet.{' '}
-              <Link to="/workspace" className="rounded-xs text-primary no-underline hover:underline">
+              <Link to="/workspace" className="rounded-xs text-primary underline underline-offset-2">
                 Create one
               </Link>{' '}
               and add papers to it, or choose papers by hand.
@@ -252,7 +252,7 @@ function CorpusPicker({ data }: { data: Data }) {
           {!problem && existing && (
             <p className="m-0 type-body text-muted-foreground">
               Gaps were found in these papers on {longDate(existing.generated_at)}.{' '}
-              <Link to={`/gaps/${existing.id}`} className="rounded-xs text-primary no-underline hover:underline">
+              <Link to={`/gaps/${existing.id}`} className="rounded-xs text-primary underline underline-offset-2">
                 Open them
               </Link>
               , or find them again to replace them.

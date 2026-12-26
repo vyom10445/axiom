@@ -1,6 +1,6 @@
 import { FileText, FolderOpen, LayoutDashboard, Moon, Palette, Search, Sun, TextSearch, UserRound, type LucideIcon } from 'lucide-react'
 import { Dialog } from 'radix-ui'
-import { useCallback, useEffect, useId, useMemo, useState } from 'react'
+import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react'
 import { useNavigate } from 'react-router'
 import { APP_HOME, getStage, MODULES, STAGE_STYLES } from '@/app/modules'
 import { Kbd } from '@/components/ui/kbd'
@@ -32,23 +32,29 @@ const FIND_MIN_LENGTH = 2
  * Accessibility: the input is a combobox that controls a listbox; arrow keys
  * move the active option (announced via aria-activedescendant) while focus
  * stays in the input, so typing never stops. Radix Dialog handles the focus
- * trap, Escape, and restoring focus to whatever opened the palette.
+ * trap and Escape. Restoring the focus is done here: the input takes it before Radix
+ * looks at who had it.
  */
 export function CommandPaletteProvider({ children }: { children: React.ReactNode }) {
   const [isOpen, setOpen] = useState(false)
-  const open = useCallback(() => setOpen(true), [])
+  const opener = useRef<Element | null>(null)
+  const open = useCallback(() => {
+    opener.current = document.activeElement
+    setOpen(true)
+  }, [])
 
-  // Global shortcut. Registered once for the whole shell.
+  // Global shortcut.
   useEffect(() => {
     function onKeyDown(event: KeyboardEvent) {
       if (event.key.toLowerCase() === 'k' && (event.metaKey || event.ctrlKey)) {
         event.preventDefault()
-        setOpen((v) => !v)
+        if (isOpen) setOpen(false)
+        else open()
       }
     }
     window.addEventListener('keydown', onKeyDown)
     return () => window.removeEventListener('keydown', onKeyDown)
-  }, [])
+  }, [isOpen, open])
 
   return (
     <CommandPaletteContext value={{ open }}>
@@ -58,6 +64,11 @@ export function CommandPaletteProvider({ children }: { children: React.ReactNode
           <Dialog.Overlay className="fixed inset-0 z-40 bg-scrim backdrop-blur-[2px] motion-safe:animate-[scrim-in_160ms_var(--ease-out)]" />
           <Dialog.Content
             aria-describedby={undefined}
+            onCloseAutoFocus={(event) => {
+              event.preventDefault()
+              // A command may have opened a page, which then has the focus (AppLayout).
+              if (document.activeElement === document.body && opener.current instanceof HTMLElement) opener.current.focus()
+            }}
             className={cn(
               'fixed top-[12vh] left-1/2 z-50 w-[min(40rem,calc(100vw-2rem))] -translate-x-1/2',
               'overflow-hidden rounded-lg bg-popover text-popover-foreground shadow-overlay',

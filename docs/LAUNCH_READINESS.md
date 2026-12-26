@@ -9,6 +9,8 @@ A snapshot audit at commit `13e7105`, taken before Phase 5's integration work. H
 > **Update, 2026-12-26 (Session 5.8):** C1–C4 are fixed. The user chose a **public launch**, so every blocker below applies.
 >
 > **Update, 2026-12-26 (Session 5.9):** B2 is fixed: each user has a daily AI limit.
+>
+> **Update, 2026-12-26 (Session 5.10):** B5 is fixed, and every page passes axe-core's WCAG 2.2 AA rules in both themes.
 
 **Verdict:** ready for a **local, guided demo** today. **Not ready for public use**: there is no deployment, a shared AI quota too small for the public, and no password reset. The modules work. What's missing is what goes around and between them.
 
@@ -57,18 +59,18 @@ Not checked: a live OpenAlex search, live *generation* of a comparison or gap an
 | Landing page and product showcase | **Done** (Session 5.3): `/`, on real components and recorded real results; being redesigned as a dark gallery (static page done, 3D instrument to come). No sign-in (5.6) or legal pages yet |
 | Onboarding | **Done** (Session 5.7): `/welcome`, four short steps, skippable and resumable; `/profile` edits the answers |
 | Per-user limits on AI requests | **Not implemented** |
-| Deployment, CI, committed browser tests | **Not implemented** |
+| Deployment, CI | **Not implemented** (browser tests: Session 5.10) |
 
 ## Issues, by importance
 
 ### Blockers for a public launch
 - **B1. Fixed (Session 5.6). No authentication.** Accounts with server-side sessions (ARCHITECTURE §4.23); every module's endpoints need one. Records made before accounts move with `app.commands.account claim`. Still needed before a public launch: password reset and email verification, throttling that survives a restart, and a proxy limit on uploads (an unauthenticated upload is refused only after its body arrives).
 - **B2. One shared AI quota. Fixed (Session 5.9): a daily limit per user, `AI_DAILY_REQUESTS`.** Still open: someone can make several accounts until email addresses are verified, and the free quota itself is too small for a public launch. Before: all users would spend the same free Gemini quota, with no per-user limit. One visitor could use up the day.
-- **B3. Hosting constraints.** The API holds about 770 MB with the embedding model loaded (torch alone is 572 MB on disk). Files are on local disk. Processing and workflows run inside the API process. The Experiment Lab's worker is Windows-only, so on Linux hosting that feature needs a Linux sandbox or must say it's unavailable.
+- **B3. Hosting constraints.** The API holds about 770 MB with the embedding model loaded (torch alone is 572 MB on disk). Files are on local disk. Processing and workflows run inside the API process. The Experiment Lab's worker is Windows-only, so on Linux hosting that feature needs a Linux sandbox or must say it's unavailable. For its size: each password check uses 64 MiB (Argon2) and nothing limits how many run at once, so a burst of sign-ins could exhaust a small server. Limit them when hosting is set up.
 
 ### Quality risks
 - **B4. Fixed** (tests use `axiom_test`, ARCHITECTURE §6.1). ~~Tests share the development database.~~ 25 tests fail because of real rows (17 when Session 4.9 was logged), so a real regression could hide among them. A separate test database fixes it.
-- **B5. Browser tests aren't in the repository.** They live in temporary folders, and five (reader, analysis, compare, gaps, discovery) point at deleted papers or missing fixtures.
+- **B5. Browser tests aren't in the repository. Fixed (Session 5.10):** `pnpm test:e2e`. Before: They live in temporary folders, and five (reader, analysis, compare, gaps, discovery) point at deleted papers or missing fixtures.
 
 ### Untrue or outdated statements in the app
 These break the "never present fake functionality" rule, and are small fixes:
@@ -88,7 +90,7 @@ These break the "never present fake functionality" rule, and are small fixes:
 - **M1. Fixed.** `/agents` has no `h1` when empty.
 - **M2. Fixed** (removed). Unused code: `ModulePage`, `module-content.ts` and `ArchetypeBlueprint` (every module has its own page now). `module-content.ts` also holds outdated promises.
 - **M3.** The backend README describes Session 1.x; the root README's status is one very long paragraph.
-- **M4.** No licence or screenshots. Social preview text tags were added in 5.3; a preview image needs the public address.
+- **M4.** No screenshots. Licence **done** (AGPL-3.0, 2026-12-26; it also settles PyMuPDF's). Social preview text tags were added in 5.3; a preview image needs the public address.
 
 **Duplication:** no duplicated services, models or endpoints. Features repeat small API slices (workspaces, papers) on purpose, because features don't import each other (ARCHITECTURE §5.1).
 
@@ -102,8 +104,8 @@ These break the "never present fake functionality" rule, and are small fixes:
 | 4 | **Showcase:** real Visual Lab explorations and recorded real results, labelled as such | Needs no account and spends no quota |
 | 5 | **Done: integration:** C1–C4, a real activity feed, a search interface | Makes the ten modules one product |
 | 6 | **Done: onboarding** | Guides users through the flows that step 5 finishes |
-| 7 | **UI/UX and accessibility pass** | After the last new screens |
-| 8 | **Browser tests in the repository (B5), documentation, deployment** (B3) | Needs approval for hosting |
+| 7 | **Done: accessibility pass** (Session 5.10). Still needed: a person using a real screen reader | After the last new screens |
+| 8 | **Done: browser tests in the repository** (B5). Still to do: deployment (B3) | Needs approval for hosting |
 
 ## A safe demo today
 

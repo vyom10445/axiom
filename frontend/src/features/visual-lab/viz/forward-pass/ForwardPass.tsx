@@ -215,7 +215,7 @@ function NetworkDiagram({ weights, pass, step, selected, onSelect }: { weights: 
               const sel = s && isSelected(s)
               const off = layer === 1 && known.a1 && pass.a1[i] === 0
               return (
-                <g key={`${layer}-${i}`} {...(s ? select(s) : {})} aria-label={s ? `${layer === 1 ? `Hidden neuron h${sub(i + 1)}` : `Output ${i + 1}`}: value ${main ?? 'not computed'}. Select to change its bias.` : `Input x${sub(i + 1)} = ${main}`} aria-pressed={s ? !!sel : undefined} className={cn(s && 'cursor-pointer outline-none [&:focus-visible>circle]:stroke-[var(--ring)]')}>
+                <g key={`${layer}-${i}`} {...(s ? select(s) : {})} aria-label={s ? `${main ?? '?'} ${off ? 'off (z < 0)' : label}: ${layer === 1 ? 'hidden neuron' : 'output'} ${i + 1}${main ? '' : ', not computed yet'}. Select to change its bias.` : `Input x${sub(i + 1)} = ${main}`} aria-pressed={s ? !!sel : undefined} className={cn(s && 'cursor-pointer outline-none [&:focus-visible>circle]:stroke-[var(--ring)]')}>
                   <circle
                     cx={cols[layer]}
                     cy={cy}
@@ -227,7 +227,7 @@ function NetworkDiagram({ weights, pass, step, selected, onSelect }: { weights: 
                   />
                   <text x={cols[layer]} y={cy} dy="0.32em" textAnchor="middle" className="pointer-events-none fill-foreground type-subheading" style={{ paintOrder: 'stroke', stroke: 'var(--raised)', strokeWidth: 3 }}>
                     {main ?? '?'}
-                  </text>
+                  </text>{' '}
                   <text x={cols[layer]} y={cy + r + 14} textAnchor="middle" className="pointer-events-none fill-subtle-foreground type-meta">
                     {off ? 'off (z < 0)' : label}
                   </text>

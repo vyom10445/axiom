@@ -49,7 +49,7 @@ function Breadcrumbs() {
             ) : (
               // Below the module's page (e.g. /workspace/:id) the module crumb leads back up.
               <li className="truncate">
-                <Link to={module.path} className="rounded-xs font-medium text-muted-foreground no-underline hover:text-foreground">
+                <Link to={module.path} className="block truncate rounded-xs font-medium text-muted-foreground no-underline hover:text-foreground">
                   {module.name}
                 </Link>
               </li>
@@ -87,7 +87,7 @@ export function SearchTrigger() {
       onClick={palette.open}
       aria-keyshortcuts="Control+K Meta+K"
       className={cn(
-        'surface-interactive flex h-8 w-full items-center gap-2 rounded-sm px-2.5 type-body text-subtle-foreground hover:text-foreground',
+        'surface-interactive flex h-8 w-full shrink-0 items-center gap-2 rounded-sm px-2.5 type-body text-subtle-foreground hover:text-foreground',
       )}
     >
       <Search aria-hidden="true" className="size-4 shrink-0" />

@@ -74,7 +74,7 @@ export function VisualizationRecommendations({ analysis, compact = false, whyHre
         <p className="m-0 type-meta text-subtle-foreground">
           {NOT_A_REPRODUCTION}{' '}
           {whyHref && (
-            <Link to={`${whyHref}#viz-recs`} className="rounded-xs text-primary no-underline hover:underline">
+            <Link to={`${whyHref}#viz-recs`} className="rounded-xs text-primary underline underline-offset-2">
               Why each is suggested
             </Link>
           )}
@@ -184,7 +184,7 @@ export function VisualizationRecommendationsPointer({ analysis }: { analysis: An
   return (
     <p className="m-0 type-body text-muted-foreground">
       {count === 1 ? 'One Visual Lab visualization explains' : `${count} Visual Lab visualizations explain`} methods found in this analysis.{' '}
-      <a href="#viz-recs" className="rounded-xs text-primary no-underline hover:underline">
+      <a href="#viz-recs" className="rounded-xs text-primary underline underline-offset-2">
         See {count === 1 ? 'it' : 'them'}
       </a>
     </p>

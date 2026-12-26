@@ -6,7 +6,7 @@ export function NumbersTable({ caption, columns, rows, summary = 'Show the numbe
   return (
     <details className="group">
       <summary className="cursor-pointer rounded-xs type-meta text-primary hover:underline">{summary}</summary>
-      <div className="mt-2 max-h-72 overflow-auto rounded-sm border border-border">
+      <div role="region" aria-label={caption} tabIndex={0} className="mt-2 max-h-72 overflow-auto rounded-sm border border-border">
         <table className="w-full border-collapse type-meta">
           <caption className="sr-only">{caption}</caption>
           <thead className="sticky top-0 bg-card">

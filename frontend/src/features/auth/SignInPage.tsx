@@ -43,7 +43,7 @@ export function SignInPage() {
       title="Sign in"
       footer={
         <>
-          New to Axiom? <Link className="text-primary underline-offset-2 hover:underline" to={withNext(SIGN_UP, next)}>Create an account</Link>
+          New to Axiom? <Link className="text-primary underline underline-offset-2" to={withNext(SIGN_UP, next)}>Create an account</Link>
         </>
       }
     >

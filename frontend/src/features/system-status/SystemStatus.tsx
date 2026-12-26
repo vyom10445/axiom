@@ -51,14 +51,16 @@ export function SystemStatus() {
 
   return (
     <section aria-label="System status" className="px-2">
-      <ul role="status" aria-live="polite" className="m-0 flex list-none flex-col gap-1.5 p-0">
-        <StatusRow label="API" query={api} detail={(d) => `Version ${d.version}, ${d.environment}`} />
-        <StatusRow
-          label="Database"
-          query={database}
-          detail={(d) => (d.pgvector_version ? `PostgreSQL ${d.postgres_version}, pgvector ${d.pgvector_version}` : `PostgreSQL ${d.postgres_version}, pgvector not installed`)}
-        />
-      </ul>
+      <div role="status" aria-live="polite">
+        <ul role="list" className="m-0 flex list-none flex-col gap-1.5 p-0">
+          <StatusRow label="API" query={api} detail={(d) => `Version ${d.version}, ${d.environment}`} />
+          <StatusRow
+            label="Database"
+            query={database}
+            detail={(d) => (d.pgvector_version ? `PostgreSQL ${d.postgres_version}, pgvector ${d.pgvector_version}` : `PostgreSQL ${d.postgres_version}, pgvector not installed`)}
+          />
+        </ul>
+      </div>
     </section>
   )
 }

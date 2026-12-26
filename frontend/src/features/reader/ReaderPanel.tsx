@@ -189,7 +189,7 @@ function RelatedVisualizations({ paperId }: { paperId: string }) {
       {query.status === 'error' && query.error.status === 404 && (
         <p className="m-0 type-body text-muted-foreground">
           Visualizations are suggested from the paper’s analysis, and it hasn’t been analyzed yet.{' '}
-          <Link to={analysisHref} className="rounded-xs text-primary no-underline hover:underline">
+          <Link to={analysisHref} className="rounded-xs text-primary underline underline-offset-2">
             Analyze it
           </Link>
         </p>

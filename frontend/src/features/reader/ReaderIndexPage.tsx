@@ -95,7 +95,7 @@ function PaperChoices({ papers, total }: { papers: Awaited<ReturnType<typeof lis
       {total > RECENT_LIMIT && (
         <p className="m-0 type-body text-muted-foreground">
           Showing the {RECENT_LIMIT} most recently added.{' '}
-          <Link to="/library" className="rounded-xs text-primary no-underline hover:underline">
+          <Link to="/library" className="rounded-xs text-primary underline underline-offset-2">
             Find others in the Library
           </Link>
         </p>

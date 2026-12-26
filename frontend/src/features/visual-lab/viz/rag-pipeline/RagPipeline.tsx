@@ -78,14 +78,14 @@ export default function RagPipeline() {
         <p className="m-0 type-meta text-subtle-foreground">
           {text === SAMPLE_TEXT ? 'A short summary written for this demonstration. ' : ''}Paste any text (up to {MAX_TEXT.toLocaleString('en-US')} characters): it stays in this page and is never sent anywhere. {sentences.length} sentences, {countWords(text)} words, {text.length.toLocaleString('en-US')} characters.
         </p>
-        <h3 className="m-0 mt-2 type-subheading text-foreground">Split into sentences</h3>
-        <p className="m-0 max-h-72 overflow-auto rounded-sm bg-sheet p-3 type-body leading-relaxed text-foreground">
+        <h2 className="m-0 mt-2 type-subheading text-foreground">Split into sentences</h2>
+        <div role="region" aria-label="The document, split into sentences" tabIndex={0} className="m-0 max-h-72 overflow-auto rounded-sm bg-sheet p-3 type-body leading-relaxed text-foreground">
           {sentences.map((s, i) => (
             <Fragment key={i}>
               <span className={cn('rounded-xs px-0.5', i % 2 ? 'bg-accent' : 'bg-pressed')}>{s.text}</span>{' '}
             </Fragment>
           ))}
-        </p>
+        </div>
       </div>
     ),
     chunk: (
@@ -157,7 +157,7 @@ export default function RagPipeline() {
           </div>
         </div>
         {prompt.omitted.length > 0 && <p className="m-0 type-body text-warning">Left out for lack of room: chunk {prompt.omitted.map((c) => c + 1).join(', chunk ')}. Raise the budget or retrieve fewer.</p>}
-        <h3 className="m-0 type-subheading text-foreground">The prompt sent to the model</h3>
+        <h2 className="m-0 type-subheading text-foreground">The prompt sent to the model</h2>
         <pre className="m-0 max-h-[28rem] overflow-auto rounded-sm bg-sheet p-3 font-mono text-xs leading-relaxed whitespace-pre-wrap text-foreground">{prompt.prompt}</pre>
       </div>
     ),
@@ -175,7 +175,7 @@ export default function RagPipeline() {
         </ol>
         <p className="m-0 type-body text-muted-foreground">
           Axiom does exactly this for your papers: open one in the{' '}
-          <Link to="/reader" className="rounded-xs text-primary no-underline hover:underline">
+          <Link to="/reader" className="rounded-xs text-primary underline underline-offset-2">
             Reader
           </Link>{' '}
           and use Ask. There, chunks are embedded by a neural model that matches meaning, retrieval runs in PostgreSQL with pgvector, and the answer’s citations open the cited page.
@@ -293,7 +293,7 @@ function EmbedView({ chunks, vectors, shown, onShow }: { chunks: ReturnType<type
         onRowSelect={onShow}
         maxCell={34}
       />
-      <h3 className="m-0 type-subheading text-foreground">Chunk {shown + 1}’s heaviest terms</h3>
+      <h2 className="m-0 type-subheading text-foreground">Chunk {shown + 1}’s heaviest terms</h2>
       <BarList title={`Chunk ${shown + 1}: its ten heaviest terms`} valueLabel="weight" bars={terms.map(([t, w]) => ({ id: t, label: t, value: w }))} max={Math.max(0.01, ...terms.map(([, w]) => w))} />
     </div>
   )

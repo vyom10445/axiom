@@ -332,14 +332,14 @@ function Design({ experiment }: { experiment: Experiment }) {
   if (experiment.paper)
     items.push([
       'Paper',
-      <Link key="paper" to={`/library/${experiment.paper.id}`} className="rounded-xs text-primary no-underline hover:underline">
+      <Link key="paper" to={`/library/${experiment.paper.id}`} className="rounded-xs text-primary underline underline-offset-2">
         {experiment.paper.title}
       </Link>,
     ])
   if (experiment.workspace)
     items.push([
       'Workspace',
-      <Link key="workspace" to={`/workspace/${experiment.workspace.id}`} className="rounded-xs text-primary no-underline hover:underline">
+      <Link key="workspace" to={`/workspace/${experiment.workspace.id}`} className="rounded-xs text-primary underline underline-offset-2">
         {experiment.workspace.name}
       </Link>,
     ])

@@ -189,7 +189,7 @@ export function InstrumentKey({ className }: { className?: string }) {
   return (
     <div className={cn('relative z-20 grid justify-items-center gap-3', className)}>
       <div className="flex items-center gap-1">
-        <p aria-hidden="true" className={cn('m-0 min-w-[19.5rem] text-center font-mono text-sm tabular-nums', now.state === 'found' ? 'text-found' : 'text-foreground')}>
+        <p aria-hidden="true" className={cn('m-0 sm:min-w-[19.5rem] text-center font-mono text-sm tabular-nums', now.state === 'found' ? 'text-found' : 'text-foreground')}>
           {text}
         </p>
         <Button size="icon-sm" variant="ghost" className="motion-reduce:hidden" aria-label={now.paused ? 'Play the instrument' : 'Pause the instrument'} onClick={() => setPaused(!now.paused)}>

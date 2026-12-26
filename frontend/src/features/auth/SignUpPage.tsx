@@ -60,7 +60,7 @@ export function SignUpPage() {
       title="Create an account"
       footer={
         <>
-          Have an account? <Link className="text-primary underline-offset-2 hover:underline" to={withNext(SIGN_IN, next)}>Sign in</Link>
+          Have an account? <Link className="text-primary underline underline-offset-2" to={withNext(SIGN_IN, next)}>Sign in</Link>
         </>
       }
     >
@@ -79,7 +79,7 @@ export function SignUpPage() {
             found.email ??
             (taken !== null && taken === values.email ? (
               <>
-                This email already has an account. <Link className="text-primary underline-offset-2 hover:underline" to={withNext(SIGN_IN, next)}>Sign in instead</Link>
+                This email already has an account. <Link className="text-primary underline underline-offset-2" to={withNext(SIGN_IN, next)}>Sign in instead</Link>
               </>
             ) : undefined)
           }

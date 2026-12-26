@@ -32,6 +32,8 @@ Managed with **pnpm**; exact versions are locked in `frontend/pnpm-lock.yaml`. S
 | `@types/react`, `@types/react-dom`, `@types/node` | — | dev | Type definitions for type checking |
 | `react-router` | 8.5 | runtime | Client-side routing (added in Session 1.4): URL → page, nested layouts (`<Outlet />`), `NavLink` active states, 404 and error routes. The standard React router; we use its data-router API (`createBrowserRouter`) without loaders for now |
 | `oxlint` | 1.98 | dev | Linter (the template's default; a fast Rust-based alternative to ESLint). Rules: React hooks, TypeScript |
+| `@playwright/test` | 1.66 | dev | Browser tests (Session 5.10). It waits for the page by itself, runs tests in parallel and starts the servers; our hand-written DevTools scripts did none of that and broke with the data. Drives the installed Edge, so no browser is downloaded. Apache-2.0 |
+| `@axe-core/playwright` | 4.14 | dev | Checks a page against WCAG rules (Session 5.10): contrast, names, roles, structure. The common standard for it. MPL-2.0, never shipped to users |
 
 API calls use the browser's built-in `fetch`, wrapped once in `src/lib/api-client.ts` (no axios or React Query yet).
 
@@ -111,7 +113,9 @@ Transitive: `mako` (Alembic's migration-file templates), `tzdata`. `greenlet` is
 |---|---|---|---|
 | `pymupdf` | 2.3 (MuPDF 1.28.7) | runtime | Text and layout extraction from PDFs: per-page text, font sizes and positions (used to find titles), the Info dictionary, encryption and repair state. Fast (25–70 ms for a 15-page paper), C-based, mature. Requested in the session brief |
 
-**Licence: AGPL-3.0** (or a paid Artifex commercial licence). If Axiom is ever offered to other people over a network, its complete source must be available to them under the AGPL, or a commercial licence bought. Fine for a personal or open-source project; **revisit before any deployment** (decision recorded with the user in Session 2.5).
+**Licence: AGPL-3.0** (or a paid Artifex commercial licence). If Axiom is ever offered to other people over a network, its complete source must be available to them under the AGPL, or a commercial licence bought. **Settled 2026-12-26:** the user chose to publish Axiom itself under **AGPL-3.0-only** (`LICENSE`), with links to the source in the app (`frontend/src/lib/links.ts`: the account menu and the landing page). Deployed code must therefore match what's pushed to the public repository.
+
+**The alternative, tried and not taken:** `pypdfium2` 5.16 (BSD-3-Clause / Apache-2.0). On the four real papers it found 96.5–99.2% of the same words, 92–98% of the same 5-word sequences, at the same speed; two papers had many stray control characters. It also exposes font size and direction, which title detection needs. Switch to it if Axiom must ever be closed source: copies already published stay AGPL.
 
 **Version choice: 2.3, not 1.28.2** (decided with the user). PyMuPDF 2.x makes 11 packages mandatory for its AI layout features, which Axiom doesn't use: `pymupdf-layout`, `pymupdf4llm`, `onnxruntime` (49 MB), `numpy` (22 MB), `networkx`, `protobuf`, `flatbuffers`, `packaging`, `psutil`, `pyyaml`, `tabulate` (~85 MB on disk in total). `import pymupdf` loads none of them (checked: no onnxruntime/numpy in `sys.modules`), so they cost disk space and supply-chain surface, not speed or memory. 1.28.2 has no dependencies, but its last release was August 2026; security fixes ship on 2.x, and MuPDF parses untrusted uploads. If a slim 2.x package appears, switch to it.
 

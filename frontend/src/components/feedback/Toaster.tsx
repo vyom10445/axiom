@@ -36,16 +36,14 @@ export function Toaster({ children }: { children: React.ReactNode }) {
   return (
     <ToastContext value={toast}>
       {children}
-      <ol
-        role="status"
-        aria-live="polite"
-        aria-label="Notifications"
-        className="pointer-events-none fixed right-4 bottom-4 z-50 m-0 flex w-[min(22rem,calc(100vw-2rem))] list-none flex-col gap-2 p-0"
-      >
-        {toasts.map((t) => (
-          <ToastItem key={t.id} toast={t} dismiss={dismiss} />
-        ))}
-      </ol>
+      {/* The live region holds the list: a role on the <ol> itself would replace "list". */}
+      <div role="status" aria-live="polite" aria-label="Notifications" className="pointer-events-none fixed right-4 bottom-4 z-50 w-[min(22rem,calc(100vw-2rem))]">
+        <ol role="list" className="m-0 flex list-none flex-col gap-2 p-0">
+          {toasts.map((t) => (
+            <ToastItem key={t.id} toast={t} dismiss={dismiss} />
+          ))}
+        </ol>
+      </div>
     </ToastContext>
   )
 }

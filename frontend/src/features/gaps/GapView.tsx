@@ -376,7 +376,7 @@ function StatedEntry({ item, letter, paperId, passages }: { item: StatedItem; le
               type="button"
               onClick={() => setOpen((current) => (current === n ? null : n))}
               aria-expanded={open === n}
-              aria-label={`Paper ${letter} evidence, ${passage.page_label.replace('pp.', 'pages').replace('p.', 'page')}`}
+              aria-label={`${passage.page_label}, Paper ${letter} evidence`} // starts with the visible text, so voice control finds it
               className={cn(
                 'ml-1 inline-flex h-5 cursor-pointer items-center rounded-xs px-1.5 align-[0.05em] type-meta whitespace-nowrap tabular-nums transition-colors',
                 open === n ? cn(stage.bg, 'text-background') : cn(stage.tint, stage.text, 'hover:bg-stage-create/24'),

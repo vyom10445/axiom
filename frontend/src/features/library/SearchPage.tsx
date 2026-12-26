@@ -194,7 +194,7 @@ function Results({ q, workspaceId }: { q: string; workspaceId: string }) {
           <ul role="list" className="m-0 grid list-none gap-1 p-0">
             {unsearchable.map((p) => (
               <li key={p.paper_id} className="type-body text-muted-foreground">
-                <Link to={`/library/${p.paper_id}`} className="rounded-xs text-primary no-underline hover:underline">
+                <Link to={`/library/${p.paper_id}`} className="rounded-xs text-primary underline underline-offset-2">
                   {p.title}
                 </Link>
                 : {REASON[p.reason]}

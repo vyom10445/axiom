@@ -174,11 +174,11 @@ function Result({ workflow, synthesis }: { workflow: Workflow; synthesis: Synthe
 
         <p className="m-0 max-w-reading type-meta text-subtle-foreground">
           Written by {workflow.model ?? 'no model (nothing to synthesize)'}, {plural(workflow.llm_requests, 'AI request')} in this run (reused results cost none). Built on{' '}
-          <Link to={`/intelligence/compare/${synthesis.sources.comparison_id}`} className="rounded-xs text-primary no-underline hover:underline">
+          <Link to={`/intelligence/compare/${synthesis.sources.comparison_id}`} className="rounded-xs text-primary underline underline-offset-2">
             the comparison
           </Link>{' '}
           and{' '}
-          <Link to={`/gaps/${synthesis.sources.gap_analysis_id}`} className="rounded-xs text-primary no-underline hover:underline">
+          <Link to={`/gaps/${synthesis.sources.gap_analysis_id}`} className="rounded-xs text-primary underline underline-offset-2">
             the gap analysis
           </Link>{' '}
           of these papers. Results can differ between runs.
@@ -358,7 +358,7 @@ function Evidence({ synthesis, id, onSelect }: { synthesis: Synthesis; id: strin
                   <blockquote className="m-0 type-meta leading-relaxed text-muted-foreground">{p.text}</blockquote>
                   <figcaption className="flex flex-wrap items-center gap-x-2 type-meta">
                     {paper && (
-                      <Link to={`/reader/${paper.paper_id}?page=${p.start_page}`} className="rounded-xs text-primary no-underline hover:underline">
+                      <Link to={`/reader/${paper.paper_id}?page=${p.start_page}`} className="rounded-xs text-primary underline underline-offset-2">
                         Open {p.page_label} in the Reader
                       </Link>
                     )}

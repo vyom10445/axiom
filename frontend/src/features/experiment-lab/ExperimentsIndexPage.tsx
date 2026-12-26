@@ -109,7 +109,7 @@ function Ready({ data, creating, setCreating, workspaceId }: { data: Data; creat
       {data.draft === null && (
         <p role="status" className="m-0 mb-5 type-body text-warning">
           That gap couldn’t be opened: it may have been deleted, or found again since. You can still start from an empty form, or go back to{' '}
-          <Link to="/gaps" className="text-primary underline-offset-2 hover:underline">
+          <Link to="/gaps" className="text-primary underline underline-offset-2">
             your gap analyses
           </Link>
           .

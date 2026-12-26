@@ -6,6 +6,7 @@ import { SIGN_IN, SIGN_UP } from '@/app/session-path'
 import { Wordmark } from '@/components/brand/AxiomMark'
 import { Button } from '@/components/ui/button'
 import { TooltipProvider } from '@/components/ui/tooltip'
+import { REPOSITORY } from '@/lib/links'
 import { cn } from '@/lib/utils'
 import melencolia640avif from './art/melencolia-i-640.avif'
 import melencolia640webp from './art/melencolia-i-640.webp'
@@ -22,7 +23,6 @@ import { Reveal } from './Reveal'
 import { RunHistory } from './RunHistory'
 import { Steps } from './Steps'
 
-const REPOSITORY = 'https://github.com/vyom10445/axiom'
 const LINK = 'rounded-xs text-muted-foreground no-underline transition-colors hover:text-foreground'
 
 /**
@@ -159,7 +159,8 @@ function Header() {
           {links}
         </nav>
         <div className="ml-auto flex items-center gap-2">
-          <Button asChild variant="ghost">
+          {/* Narrower than 24rem, both buttons don't fit beside the logo: this one is in the menu. */}
+          <Button asChild variant="ghost" className="max-[24rem]:hidden">
             <Link to={SIGN_IN}>Sign in</Link>
           </Button>
           <Button asChild>
@@ -173,6 +174,9 @@ function Header() {
       {open && (
         <nav id="landing-menu" aria-label="Main" className="grid gap-4 border-t border-border px-5 py-5 type-lead md:hidden">
           {links}
+          <Link to={SIGN_IN} className={cn(LINK, 'min-[24rem]:hidden')}>
+            Sign in
+          </Link>
         </nav>
       )}
     </header>
@@ -304,7 +308,13 @@ function Footer() {
       <div className="mx-auto grid w-full max-w-gallery gap-10 px-5 py-14 md:grid-cols-[1fr_auto] md:gap-x-20 md:px-10 lg:grid-cols-[1fr_auto_auto]">
         <div className="grid content-start gap-4 md:max-lg:col-span-2">
           <Wordmark />
-          <p className="m-0 max-w-[24rem] type-body text-muted-foreground">Axiom is in development.</p>
+          <p className="m-0 max-w-[24rem] type-body text-muted-foreground">
+            Axiom is in development. It's open source, under the{' '}
+            <a href={`${REPOSITORY}/blob/main/LICENSE`} className={cn(LINK, 'underline underline-offset-2')}>
+              AGPL-3.0 licence
+            </a>
+            .
+          </p>
           <p className="m-0 max-w-[24rem] type-body text-subtle-foreground">
             Art: Michelangelo, photographed by{' '}
             <a href="https://commons.wikimedia.org/wiki/File:%27Adam%27s_Creation_Sistine_Chapel_ceiling%27_by_Michelangelo_JBU33cut.jpg" className={cn(LINK, 'underline underline-offset-2')}>

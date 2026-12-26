@@ -1217,6 +1217,31 @@ Modules connect through **links that carry ids**, not by importing each other: t
 - **Command palette:** papers and workspaces load 200 ms after typing stops; only results for the exact words are shown. The active option is kept by id, because papers arrive after the modules.
 - **Research map:** `ROUTES` is typed by `FlowKey`, derived from the flows, so a flow without a drawn route doesn't compile. Still planned (dashed): gaps → Visual Lab, experiments → agents, Visual Lab → workspace.
 
+### 5.23 Accessibility and browser tests (Session 5.10)
+
+`pnpm test:e2e` (`frontend/e2e/`, `playwright.config.ts`) runs the production build in Edge against a real API:
+
+```
+Playwright ─▶ Edge ─▶ production build :5174 ─▶ tests/e2e_server.py :8001 ─▶ PostgreSQL, its own database
+                                                 the real app; stand-ins for Gemini,
+                                                 the embedding model, OpenAlex and arXiv
+```
+
+- **`backend/tests/e2e_server.py`** empties its own database at each start (it refuses any other name), and fills it through the API. `reader` has every kind of record and is only looked at; `writer` has the same, to change; `empty` has nothing; `limited` has no AI requests left.
+- **`accessibility.spec.ts`:** every page, in both themes, against axe-core's WCAG 2.2 AA and best-practice rules, at 1280 and 320 px (400% zoom), with no sideways scrolling. **A new page goes in its list.**
+- **`keyboard.spec.ts`:** keys only. Every Tab stop must show its focus, and none may be a trap.
+- **`journeys.spec.ts`:** sign-up to a cited answer, sign-in and out, gap → experiment, saving a discovered paper, the AI limit, another person's records.
+
+What the app does for keyboards and screen readers:
+
+- **On a page change** `AppLayout` moves the focus to `<main>`, unless the page took it itself, and `PageAnnouncer` speaks the new title. A browser does both when it loads a page; a router has to be told.
+- **The command palette** remembers who had the focus when it opened, because its input takes it before Radix looks.
+- **A visible label is part of the accessible name** ("Gaps: Research Gap Intelligence"), or voice control can't find the control by what it shows.
+- **A live region wraps a list**, never sits on it: the role would replace "list".
+- **A box that scrolls** and holds nothing focusable is a Tab stop with a name; an equation only while it's too wide.
+
+**Limits:** axe finds perhaps half of the problems. No one has used Axiom with a real screen reader yet, and the tests run only in Edge.
+
 ## 6. Database
 
 ### 6.1 Local PostgreSQL

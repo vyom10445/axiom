@@ -377,7 +377,8 @@ function MapNode({ module, state, index, ...button }: NodeButtonProps & { index:
   return (
     <button
       type="button"
-      aria-label={module.name}
+      // Holds the visible short name too, so voice control can find it by what it says.
+      aria-label={module.name.includes(module.shortName) ? module.name : `${module.shortName}: ${module.name}`}
       className={cn(nodeClasses(module, state), 'flex flex-col items-center justify-center gap-1.5 px-1 motion-safe:animate-[rise-in_450ms_var(--ease-out)_both]')}
       style={{
         left: pct(x - NODE_W / 2, VIEW_W),
@@ -401,7 +402,6 @@ function MapRail({ module, note, placement, state, ...button }: NodeButtonProps 
   return (
     <button
       type="button"
-      aria-label={module.name}
       className={cn(nodeClasses(module, state), 'flex items-center gap-2.5 px-2 text-left')}
       style={{ left: pct(RAIL.x[0], VIEW_W), width: pct(RAIL.x[1] - RAIL.x[0], VIEW_W), top: pct(y0, VIEW_H), height: pct(y1 - y0, VIEW_H) }}
       {...button}
