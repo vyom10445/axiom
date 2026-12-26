@@ -67,6 +67,7 @@ STATUS_BY_ERROR: dict[type[ServiceError], int] = {
 # 429: the client should slow down. 503: the server can't do it now (its setup, or the
 # provider is down). 502 Bad Gateway: the upstream provider answered, but unusably.
 STATUS_BY_LLM_CODE: dict[str, int] = {
+    "daily_limit_reached": status.HTTP_429_TOO_MANY_REQUESTS,
     "rate_limited": status.HTTP_429_TOO_MANY_REQUESTS,
     "quota_exhausted": status.HTTP_429_TOO_MANY_REQUESTS,
     "not_configured": status.HTTP_503_SERVICE_UNAVAILABLE,

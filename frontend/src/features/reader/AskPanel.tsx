@@ -1,6 +1,7 @@
 import { MessageSquareQuote } from 'lucide-react'
 import { useId, useRef, useState } from 'react'
 import { STAGE_STYLES } from '@/app/modules'
+import { AiUsageNote } from '@/components/AiUsageNote'
 import { EmptyState } from '@/components/EmptyState'
 import { ErrorNotice } from '@/components/ErrorNotice'
 import { Button } from '@/components/ui/button'
@@ -12,7 +13,7 @@ import type { QuestionEntry } from './useQuestions'
 const MAX_QUESTION = 1000
 
 // Questions most papers can answer. Choosing one fills the box; asking stays your
-// decision, because each question spends one request of the free AI quota.
+// decision, because each question spends one of your AI requests.
 const STARTERS = ['What problem does this paper address?', 'What method does it propose?', 'What are the main results?', 'What limitations does it mention?']
 
 type AskPanelProps = {
@@ -60,7 +61,7 @@ export function AskPanel({ entries, pending, onAsk, onRetry, onOpenSource }: Ask
         />
         <div className="flex items-start justify-between gap-3">
           <p id={hintId} className="m-0 type-meta text-subtle-foreground">
-            Answers use only this paper's text. Each question uses one request of the free AI quota.
+            Answers use only this paper's text. <AiUsageNote busy={pending} />
           </p>
           <Button type="submit" variant="primary" size="sm" disabled={!valid} loading={pending}>
             Ask

@@ -83,7 +83,7 @@ def test_each_llm_error_code_has_its_status(raising_app: TestClient, code: str, 
 def test_every_code_is_mapped() -> None:
     assert set(STATUS_BY_LLM_CODE) == {
         "rate_limited", "quota_exhausted", "not_configured", "auth_failed", "model_not_found", "unavailable",
-        "timeout", "invalid_request", "blocked", "empty_response", "bad_response",
+        "timeout", "invalid_request", "blocked", "empty_response", "bad_response", "daily_limit_reached",
     }  # fmt: skip
 
 

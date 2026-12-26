@@ -75,6 +75,10 @@ class Settings(BaseSettings):
     # Checked before any request is sent, to protect the free tier's token budget.
     llm_max_input_chars: int = Field(default=200_000, ge=1000, le=4_000_000)
 
+    # AI requests one user can make per day (UTC), because all accounts share the quota above
+    # (services/ai_usage.py). A research workflow over five papers takes up to eight.
+    ai_daily_requests: int = Field(default=20, ge=1, le=100_000)
+
     # Paper Q&A (services/paper_qa.py, docs/ARCHITECTURE.md §6.12). Passages scoring below
     # QA_MIN_SIMILARITY aren't shown to the model; if none pass, the answer is "not covered"
     # and no LLM request is made. The context budget keeps each question small (one

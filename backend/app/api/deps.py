@@ -27,6 +27,7 @@ from app.api.identity import get_current_user
 from app.core.config import Settings, get_settings
 from app.db.session import get_db, session_scope
 from app.models import User
+from app.services.ai_usage import MeteredLLM
 from app.services.arxiv import ArxivClient
 from app.services.discovery import Discovery, TTLCache
 from app.services.embeddings import Embedder, SentenceTransformerEmbedder
@@ -107,7 +108,16 @@ def get_llm(settings: SettingsDep) -> LLMClient:
     )
 
 
-LLMDep = Annotated[LLMClient, Depends(get_llm)]
+# The shared client itself, which counts nothing: only for reading its configuration.
+SharedLLMDep = Annotated[LLMClient, Depends(get_llm)]
+
+
+def get_metered_llm(llm: SharedLLMDep, user: CurrentUser, settings: SettingsDep, scope: SessionScopeDep) -> LLMClient:
+    return MeteredLLM(llm, scope, user.id, settings.ai_daily_requests)
+
+
+# What every feature uses: each request counts towards the user's daily limit.
+LLMDep = Annotated[LLMClient, Depends(get_metered_llm)]
 
 
 @cache  # one per process: the HTTP connections, arXiv's request spacing and the cache are shared

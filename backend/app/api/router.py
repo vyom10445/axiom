@@ -16,6 +16,7 @@ from fastapi import APIRouter, Depends
 from app.api.identity import get_current_user
 from app.api.routes import (
     activity,
+    ai_usage,
     auth,
     discovery,
     execution,
@@ -40,6 +41,7 @@ api_router.include_router(auth.router)
 protected = APIRouter(dependencies=[Depends(get_current_user)])
 protected.include_router(health.llm_router)
 protected.include_router(activity.router)
+protected.include_router(ai_usage.router)
 protected.include_router(workspaces.router)
 protected.include_router(papers.router)
 protected.include_router(paper_analysis.router)

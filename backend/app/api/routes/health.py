@@ -18,7 +18,7 @@ from fastapi import APIRouter, HTTPException, status
 from sqlalchemy.exc import SQLAlchemyError
 
 from app import __version__
-from app.api.deps import DbSession, LLMDep, SettingsDep
+from app.api.deps import DbSession, SettingsDep, SharedLLMDep
 from app.schemas.common import ErrorResponse
 from app.schemas.health import DatabaseHealthResponse, HealthResponse, LLMStatusResponse
 from app.services import health as health_service
@@ -61,5 +61,5 @@ def database_health(db: DbSession) -> DatabaseHealthResponse:
 
 
 @llm_router.get("/llm", response_model=LLMStatusResponse)
-def llm_status(llm: LLMDep) -> LLMStatusResponse:
+def llm_status(llm: SharedLLMDep) -> LLMStatusResponse:
     return LLMStatusResponse(provider=llm.provider, model=llm.model, configured=llm.configured)

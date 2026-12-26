@@ -2,6 +2,7 @@ import { Workflow } from 'lucide-react'
 import { useCallback, useState } from 'react'
 import { Link, useNavigate } from 'react-router'
 import { STAGE_STYLES } from '@/app/modules'
+import { AiUsageNote } from '@/components/AiUsageNote'
 import { ErrorNotice } from '@/components/ErrorNotice'
 import { useToast } from '@/components/feedback/toast-context'
 import { Button } from '@/components/ui/button'
@@ -133,7 +134,7 @@ function Picker({ workspaceId, papers, analyzed, workflows }: { workspaceId: str
             ? `Choose at most ${WORKFLOW_MAX_PAPERS} papers.`
             : order.length < WORKFLOW_MIN_PAPERS
               ? `Choose at least ${WORKFLOW_MIN_PAPERS} papers.`
-              : `Up to ${requests} requests of the free AI quota; fewer if a current comparison or gap analysis of these papers is reused.`}
+              : <AiUsageNote requests={requests} upTo />}
         </span>
       </div>
       {error && <ErrorNotice size="sm" title="Couldn't start the workflow" error={error} />}

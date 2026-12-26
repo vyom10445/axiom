@@ -603,6 +603,23 @@ Onboarding is state on the `users` row, not a second system: one user has one of
 - **Workspaces** are created through `POST /workspaces`, as everywhere else.
 - **Migration `7df4d316871c`** marks every existing account as finished.
 
+### 4.25 Daily AI limit per user (Session 5.9)
+
+| Method & path | Success | Errors |
+|---|---|---|
+| `GET /api/v1/ai-usage` | 200 `{limit, used, remaining, resets_at}` | none beyond 401 |
+
+Every account spends one Gemini quota. Each user gets `AI_DAILY_REQUESTS` (default 20) requests a day, counted in UTC.
+
+- **One place counts.** `services/ai_usage.MeteredLLM` is an `LLMClient` that wraps the shared one for one user. `LLMDep` gives routes the wrapper, so the services, and the workflow's background task, are limited without knowing it. `SharedLLMDep` is the unwrapped client, for `/health/llm` only; a test fails if a route that uses the model isn't metered.
+- **Reserve, then call.** One `INSERT … ON CONFLICT DO UPDATE … WHERE requests < limit` checks and counts together. Reading and then writing would let simultaneous requests all pass (tested with 12 at once and a limit of 5).
+- **Given back** when the model never answered (outage, timeout, Google's own limits, bad key). Not when the answer was unusable (`blocked`, `empty_response`, `bad_response`): that spent quota.
+- **Its own short transactions,** so the count survives a feature's rollback and none stays open while the model writes. If the process dies during a request, that request stays counted.
+- **At the limit:** 429 `daily_limit_reached` with `Retry-After`, and nothing is sent. A workflow stops at that step and can be resumed the next day.
+- **Table `ai_usage`:** `(user_id, day)` primary key, `requests`. A counter, never what was asked.
+- **Not covered:** several accounts for one person (needs verified email), many requests at the same moment (Google's per-minute limit still applies to everyone), and a cap for the whole site (add one with a paid plan, where it protects the bill).
+- **Frontend:** `AiUsageNote` beside every AI button and in the "again" dialogs, and a section on `/profile`. It reads the count again when the action ends. If it can't, it still says the cost and blocks nothing: the API decides.
+
 ## 5. Frontend architecture
 
 ### 5.1 Folders and their rules
@@ -1286,6 +1303,7 @@ users ──1:N──▶ workspaces ──┐
 | `experiment_runs` (Session 4.7) | `experiment_id → experiments` (CASCADE), `based_on_id → experiment_runs` (SET NULL, indexed), `name`, `status` (default `planned`), `parameters jsonb` (`[{name, value}]`), `notes`, `started_at`, `completed_at` | unique `(experiment_id, name)`; CHECKs: status valid, `completed_at` set exactly when finished, a planned run hasn't started, completed ≥ started |
 | `research_workflows` (Session 4.9) | `owner_id → users` (CASCADE, indexed), `workspace_id → workspaces` (SET NULL, indexed), `paper_ids jsonb` (in order: A, B, …), `status` (default `queued`), `steps jsonb`, `comparison_id → paper_comparisons` and `gap_analysis_id → gap_analyses` (SET NULL), `result jsonb`, `synthesizer_version`, `model`, tokens, `started_at`, `completed_at`, `heartbeat_at` | CHECKs: status valid, a completed workflow has a result, `paper_ids` and `steps` are arrays. Migration `a49e24f9868e` |
 | `execution_workers` (Session 4.8) | `hostname`, `pid`, `started_at`, `heartbeat_at` | one row per running worker; removed when it stops, ignored after 15 s without a heartbeat |
+| `ai_usage` (Session 5.9) | `(user_id, day)` primary key, `requests` | AI requests per user and UTC day (§4.25); user FK `CASCADE` |
 | `experiment_metrics` (Session 4.7) | `run_id → experiment_runs` (CASCADE), `name` (≤100), `step` (null = the final value), `value double precision` | unique `(run_id, name, step)` **NULLS NOT DISTINCT** (one final value per metric); step ≥ 0; value finite |
 | `paper_comparison_papers` (Session 3.9) | PK `(comparison_id, paper_id)`, `comparison_id → paper_comparisons` (CASCADE), `paper_id → papers` (CASCADE, indexed), `position` (0 = A) | deleting a paper removes only the link: the comparison stays, reporting `paper_removed` |
 | `paper_files.chunking` (Session 3.2) | `jsonb`: `{version, tokenizer, chunk_size, overlap, min_tokens, chunk_count}` (+ `error` if chunking failed); NULL = not chunked | compared with the current settings to find stale files |

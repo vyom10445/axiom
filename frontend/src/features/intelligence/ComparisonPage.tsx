@@ -2,6 +2,7 @@ import { FileSearch, GitCompareArrows, RotateCw, Trash2 } from 'lucide-react'
 import { useCallback, useEffect, useState } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router'
 import { getModule, getStage, STAGE_STYLES } from '@/app/modules'
+import { AiUsageNote } from '@/components/AiUsageNote'
 import { EmptyState } from '@/components/EmptyState'
 import { ErrorNotice } from '@/components/ErrorNotice'
 import { useToast } from '@/components/feedback/toast-context'
@@ -175,7 +176,7 @@ export function NewComparisonPage() {
               <Button variant="primary" onClick={run} disabled={query.data.papers.some((p) => !query.data.analyzed.has(p.id))}>
                 <GitCompareArrows /> Compare {query.data.papers.length} papers
               </Button>
-              <span className="type-meta text-subtle-foreground">Uses one request of the free AI quota.</span>
+              <span className="type-meta text-subtle-foreground"><AiUsageNote /></span>
             </div>
           )}
         </div>
@@ -325,8 +326,8 @@ function CompareAgain({ running, onConfirm }: { running: boolean; onConfirm: () 
         <div className="grid gap-2">
           <AlertDialogTitle>Compare these papers again?</AlertDialogTitle>
           <AlertDialogDescription>
-            The new comparison replaces this one, using the papers' current analyses; if it fails, this one stays. It uses one request of the free AI
-            quota. Results can differ between runs.
+            The new comparison replaces this one, using the papers' current analyses; if it fails, this one stays. Results can differ
+            between runs. <AiUsageNote />
           </AlertDialogDescription>
         </div>
         <AlertDialogFooter>

@@ -4,6 +4,7 @@ import { Link } from 'react-router'
 import { STAGE_STYLES } from '@/app/modules'
 import { EmptyState } from '@/components/EmptyState'
 import { PaperMark } from '@/components/PaperMark'
+import { limitResetTime } from '@/lib/format'
 import { cn } from '@/lib/utils'
 import type { Passage, Sentence, Statement, Step, StepStatus, Synthesis, Workflow } from './api'
 import { BASIS, plural, PROBLEM, STEP_STATUS, statementLabel } from './presentation'
@@ -104,7 +105,8 @@ function Steps({ steps }: { steps: Step[] }) {
                 {step.error && (
                   <p role="alert" className="m-0 type-meta text-destructive">
                     {step.error.message}
-                    {step.error.retry_after ? ` Try again in about ${Math.ceil(step.error.retry_after)} seconds.` : ''}
+                    {step.error.code === 'daily_limit_reached' && ` That’s ${limitResetTime()} your time.`}
+                    {step.error.retry_after && step.error.code !== 'daily_limit_reached' ? ` Try again in about ${Math.ceil(step.error.retry_after)} seconds.` : ''}
                   </p>
                 )}
               </div>

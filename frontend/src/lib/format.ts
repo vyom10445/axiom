@@ -32,6 +32,16 @@ export function exactDateTime(iso: string): string {
   return new Date(iso).toLocaleString(undefined, { dateStyle: 'long', timeStyle: 'short' })
 }
 
+/** "5:30 AM": a time in the reader's own time zone. */
+export function timeOfDay(iso: string): string {
+  return new Date(iso).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })
+}
+
+/** When the daily AI limit starts again, midnight UTC, on the reader's clock: "5:30 AM". */
+export function limitResetTime(now = new Date()): string {
+  return timeOfDay(new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() + 1)).toISOString())
+}
+
 const sizeFormat = new Intl.NumberFormat(undefined, { maximumFractionDigits: 1 })
 
 /**

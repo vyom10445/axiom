@@ -101,6 +101,7 @@ class LLMError(ServiceError):
     `code` says why, and decides the HTTP status (app/api/errors.py):
         not_configured, auth_failed, model_not_found   the server's setup (503)
         rate_limited, quota_exhausted                    provider limits (429, with retry_after)
+        daily_limit_reached                              the user's own share (services/ai_usage.py; 429)
         unavailable, timeout                             the provider is down or slow (503)
         invalid_request                                  the request was refused as malformed or too long (502)
         blocked, empty_response, bad_response            the response can't be used (502)

@@ -17,10 +17,12 @@ like relationship("Paper").
     users ─1:N─▶ experiments ─1:N─▶ experiment_runs ─1:N─▶ experiment_metrics (Experiment Lab records;
                    └─ optional links to a workspace and a paper, SET NULL)
     users ─1:N─▶ user_sessions (signed-in browsers; only the hash of each token; Session 5.6)
+    users ─1:N─▶ ai_usage (AI requests per day; Session 5.9)
     execution_workers (running worker processes and their heartbeats; Session 4.8)
     research_workflows (a workspace's papers → analyses, comparison, gaps, synthesis; step states; Session 4.9)
 """
 
+from app.models.ai_usage import AiUsage
 from app.models.experiment import ExecutionWorker, Experiment, ExperimentMetric, ExperimentRun
 from app.models.gap_analysis import GapAnalysis, gap_analysis_papers
 from app.models.paper import Paper
@@ -36,6 +38,7 @@ from app.models.user_session import UserSession
 from app.models.workspace import Workspace, workspace_papers
 
 __all__ = [
+    "AiUsage",
     "ExecutionWorker",
     "Experiment",
     "ExperimentMetric",

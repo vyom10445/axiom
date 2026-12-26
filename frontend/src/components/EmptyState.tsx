@@ -1,10 +1,11 @@
+import type { ReactNode } from 'react'
 import type { LucideIcon } from 'lucide-react'
 import { cn } from '@/lib/utils'
 
 type EmptyStateProps = {
   icon: LucideIcon
   title: string
-  description: string
+  description: ReactNode
   /** What to do next: usually one primary and one secondary Button. */
   actions?: React.ReactNode
   /** A faint sketch of what will fill this space. */

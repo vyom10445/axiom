@@ -2,6 +2,7 @@ import { Puzzle } from 'lucide-react'
 import { useCallback, useId, useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router'
 import { getModule, getStage, STAGE_STYLES } from '@/app/modules'
+import { AiUsageNote } from '@/components/AiUsageNote'
 import { EmptyState } from '@/components/EmptyState'
 import { ErrorNotice } from '@/components/ErrorNotice'
 import { useToast } from '@/components/feedback/toast-context'
@@ -261,7 +262,7 @@ function CorpusPicker({ data }: { data: Data }) {
             <Button variant="primary" onClick={run} disabled={!!problem}>
               <Puzzle /> {existing ? 'Find gaps again' : problem ? 'Find gaps' : `Find gaps in ${count} papers`}
             </Button>
-            <span className="type-meta text-subtle-foreground">Uses one request of the free AI quota. Only the papers’ analyses and the passages they cite are read.</span>
+            <span className="type-meta text-subtle-foreground"><AiUsageNote /> Only the papers’ analyses and the passages they cite are read.</span>
           </div>
         </div>
       )}

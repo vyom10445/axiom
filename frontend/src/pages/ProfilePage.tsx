@@ -7,9 +7,32 @@ import { Field, FormError } from '@/features/auth/fields'
 import { updateProfile } from '@/features/profile/api'
 import { addInterests } from '@/features/profile/interests'
 import { ExperienceField, InterestsField } from '@/features/profile/ProfileFields'
+import { useAiUsage } from '@/hooks/useAiUsage'
 import { useDocumentTitle } from '@/hooks/useDocumentTitle'
 import { DocumentLayout } from '@/layouts/DocumentLayout'
 import { ApiError } from '@/lib/api-client'
+import { timeOfDay } from '@/lib/format'
+
+/** What's left of today's AI requests, and what spends them. */
+function AiRequests() {
+  const usage = useAiUsage()
+  return (
+    <section aria-labelledby="ai-requests" className="mt-12 grid max-w-[36rem] gap-1.5 border-t border-border pt-8">
+      <h2 id="ai-requests" className="m-0 type-heading text-foreground">
+        AI requests
+      </h2>
+      {usage && (
+        <p className="m-0 type-body text-foreground">
+          You have {usage.remaining} of {usage.limit} left today. The count starts again at {timeOfDay(usage.resets_at)}.
+        </p>
+      )}
+      <p className="m-0 type-body text-muted-foreground">
+        Questions about a paper, analyses, comparisons, gap searches and syntheses use them. Reading, searching, Visual Lab and Experiment Lab don’t. A request the AI
+        service fails to answer isn’t counted.
+      </p>
+    </section>
+  )
+}
 
 /** /profile: change what onboarding asked. */
 export function ProfilePage() {
@@ -55,6 +78,7 @@ export function ProfilePage() {
           Save profile
         </Button>
       </form>
+      <AiRequests />
     </DocumentLayout>
   )
 }

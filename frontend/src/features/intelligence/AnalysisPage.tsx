@@ -2,6 +2,7 @@ import { BookOpenText, FileSearch, Layers, RotateCw, Waypoints } from 'lucide-re
 import { useCallback, useState } from 'react'
 import { Link, useParams } from 'react-router'
 import { getModule, getStage, STAGE_STYLES } from '@/app/modules'
+import { AiUsageNote } from '@/components/AiUsageNote'
 import { EmptyState } from '@/components/EmptyState'
 import { ErrorNotice } from '@/components/ErrorNotice'
 import { useToast } from '@/components/feedback/toast-context'
@@ -155,7 +156,12 @@ function Analysis({ paper }: { paper: IntelligencePaper }) {
             title="Not analyzed yet"
             description={
               ready
-                ? "Extract this paper's problem, contributions, methods, datasets, metrics, findings, limitations and future work, each linked to its evidence. It takes about 10 to 30 seconds and uses one request of the free AI quota."
+                ? (
+                    <>
+                      Extract this paper's problem, contributions, methods, datasets, metrics, findings, limitations and future work, each linked to its
+                      evidence. It takes about 10 to 30 seconds. <AiUsageNote />
+                    </>
+                  )
                 : "This paper isn't ready yet: its text is still being extracted and indexed, or that failed. Check its record in the Library."
             }
             actions={
@@ -225,7 +231,7 @@ function AnalyzeAgain({ running, onConfirm }: { running: boolean; onConfirm: () 
         <div className="grid gap-2">
           <AlertDialogTitle>Analyze this paper again?</AlertDialogTitle>
           <AlertDialogDescription>
-            The new analysis replaces this one; if it fails, this one stays. It uses one request of the free AI quota. Results can differ between runs.
+            The new analysis replaces this one; if it fails, this one stays. Results can differ between runs. <AiUsageNote />
           </AlertDialogDescription>
         </div>
         <AlertDialogFooter>

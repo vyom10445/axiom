@@ -7,8 +7,10 @@ A snapshot audit at commit `13e7105`, taken before Phase 5's integration work. H
 > **Update, 2026-12-26 (Session 5.6):** B1 is fixed.
 >
 > **Update, 2026-12-26 (Session 5.8):** C1–C4 are fixed. The user chose a **public launch**, so every blocker below applies.
+>
+> **Update, 2026-12-26 (Session 5.9):** B2 is fixed: each user has a daily AI limit.
 
-**Verdict:** ready for a **local, guided demo** today. **Not ready for public use**: there is no deployment, one shared AI quota with no limit per user (B2), and no password reset. The modules work. What's missing is what goes around and between them.
+**Verdict:** ready for a **local, guided demo** today. **Not ready for public use**: there is no deployment, a shared AI quota too small for the public, and no password reset. The modules work. What's missing is what goes around and between them.
 
 ## What was checked
 
@@ -61,7 +63,7 @@ Not checked: a live OpenAlex search, live *generation* of a comparison or gap an
 
 ### Blockers for a public launch
 - **B1. Fixed (Session 5.6). No authentication.** Accounts with server-side sessions (ARCHITECTURE §4.23); every module's endpoints need one. Records made before accounts move with `app.commands.account claim`. Still needed before a public launch: password reset and email verification, throttling that survives a restart, and a proxy limit on uploads (an unauthenticated upload is refused only after its body arrives).
-- **B2. One shared AI quota.** All users would spend the same free Gemini quota, with no per-user limit. One visitor could use up the day.
+- **B2. One shared AI quota. Fixed (Session 5.9): a daily limit per user, `AI_DAILY_REQUESTS`.** Still open: someone can make several accounts until email addresses are verified, and the free quota itself is too small for a public launch. Before: all users would spend the same free Gemini quota, with no per-user limit. One visitor could use up the day.
 - **B3. Hosting constraints.** The API holds about 770 MB with the embedding model loaded (torch alone is 572 MB on disk). Files are on local disk. Processing and workflows run inside the API process. The Experiment Lab's worker is Windows-only, so on Linux hosting that feature needs a Linux sandbox or must say it's unavailable.
 
 ### Quality risks
@@ -95,7 +97,7 @@ These break the "never present fake functionality" rule, and are small fixes:
 | # | Work | Why here |
 |---|---|---|
 | 1 | **Done. Trust fixes:** test database (B4), T1–T5, M1–M2 | Small; every later session needs a green suite |
-| 2 | **Done: authentication** (B1). Still to do: per-user AI limits (B2) | Changes routing and the API client: cheaper before new pages exist. Decide the hosting target first, because cookies depend on the domains |
+| 2 | **Done: authentication** (B1). **Done:** per-user AI limits (B2, Session 5.9) | Changes routing and the API client: cheaper before new pages exist. Decide the hosting target first, because cookies depend on the domains |
 | 3 | **Landing page** at a public route, with the app behind sign-in | Its calls to action need sign-in to exist |
 | 4 | **Showcase:** real Visual Lab explorations and recorded real results, labelled as such | Needs no account and spends no quota |
 | 5 | **Done: integration:** C1–C4, a real activity feed, a search interface | Makes the ten modules one product |
