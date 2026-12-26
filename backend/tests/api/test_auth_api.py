@@ -7,6 +7,7 @@ from datetime import UTC, datetime, timedelta
 
 import pytest
 from fastapi.testclient import TestClient
+from pydantic import SecretStr
 from sqlalchemy import select, update
 from sqlalchemy.orm import Session
 
@@ -22,6 +23,7 @@ ADA = {"email": "ada@example.org", "display_name": "Ada Lovelace", "password": P
 COOKIE = "axiom_session"
 
 OPEN = {
+    ("GET", f"{AUTH}/signup"),
     ("GET", "/api/v1/health"),
     ("GET", "/api/v1/health/db"),
     ("POST", f"{AUTH}/signup"),
@@ -266,3 +268,62 @@ def test_two_signed_in_users_cannot_reach_each_others_records(auth_client: TestC
     auth_client.cookies.clear()
     auth_client.cookies.set(COOKIE, adas_cookie)  # still there, unchanged, for Ada
     assert auth_client.get(f"/api/v1/workspaces/{made['workspaces']['id']}").json()["name"] == "Private"
+
+
+# --- invite code ---------------------------------------------------------------------
+
+CODE = "blue-heron-lamp-42"
+
+
+@pytest.fixture
+def invited_only(auth_client: TestClient) -> TestClient:
+    settings = get_settings().model_copy(update={"signup_invite_code": SecretStr(CODE)})
+    app.dependency_overrides[get_settings] = lambda: settings
+    return auth_client
+
+
+@pytest.mark.db
+def test_without_an_invite_code_anyone_can_sign_up(auth_client: TestClient) -> None:
+    assert auth_client.get(f"{AUTH}/signup").json() == {"invite_required": False}
+    sign_up(auth_client)
+
+
+@pytest.mark.db
+def test_signing_up_needs_the_invite_code(invited_only: TestClient) -> None:
+    assert invited_only.get(f"{AUTH}/signup").json() == {"invite_required": True}
+    for wrong in ({}, {"invite_code": "blue-heron-lamp-43"}, {"invite_code": "\u00e9"}):
+        response = invited_only.post(f"{AUTH}/signup", json={**ADA, **wrong})
+        assert (response.status_code, response.json()["code"]) == (403, "invalid_invite")
+        assert CODE not in response.text and "set-cookie" not in response.headers
+    sign_up(invited_only, invite_code=f" {CODE} ")
+    assert invited_only.get(f"{AUTH}/me").status_code == 200
+
+
+@pytest.mark.db
+def test_only_with_the_code_is_a_taken_email_admitted(invited_only: TestClient) -> None:
+    sign_up(invited_only, invite_code=CODE)
+    assert invited_only.post(f"{AUTH}/signup", json=ADA).status_code == 403
+    assert invited_only.post(f"{AUTH}/signup", json={**ADA, "invite_code": CODE}).status_code == 409
+
+
+@pytest.mark.db
+def test_guessing_the_invite_code_is_limited_and_being_invited_is_not(invited_only: TestClient) -> None:
+    for i in range(12):
+        sign_up(invited_only, email=f"invited{i}@example.org", invite_code=CODE)
+    answers = [invited_only.post(f"{AUTH}/signup", json={**ADA, "invite_code": f"guess {i}"}).status_code for i in range(11)]
+    assert answers == [403] * 10 + [429]
+
+
+# --- caching ---------------------------------------------------------------------------
+
+
+@pytest.mark.db
+def test_no_response_may_be_kept_by_a_shared_cache(auth_client: TestClient) -> None:
+    sign_up(auth_client)
+    responses = [
+        auth_client.get("/api/v1/papers"),
+        auth_client.get("/api/v1/nowhere"),
+        auth_client.post(f"{AUTH}/signin", json={}, headers={"Origin": "https://evil.example"}),
+    ]
+    assert [r.status_code for r in responses] == [200, 404, 403]
+    assert {r.headers["cache-control"] for r in responses} == {"private, no-store"}

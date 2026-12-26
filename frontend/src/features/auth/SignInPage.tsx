@@ -5,7 +5,7 @@ import { Button } from '@/components/ui/button'
 import { ApiError } from '@/lib/api-client'
 import { signIn } from './api'
 import { AuthLayout } from './AuthLayout'
-import { Field, FormError } from './fields'
+import { Field, FormError, WakingNote } from './fields'
 
 export function SignInPage() {
   const navigate = useNavigate()
@@ -62,6 +62,7 @@ export function SignInPage() {
         <Button type="submit" variant="primary" size="lg" loading={sending}>
           Sign in
         </Button>
+        <WakingNote sending={sending} />
       </form>
     </AuthLayout>
   )

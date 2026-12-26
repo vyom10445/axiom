@@ -2,6 +2,7 @@
 
     uv run python -m app.commands.embed            # pending, failed, stalled, or another model's
     uv run python -m app.commands.embed --dry-run
+    uv run python -m app.commands.embed --download # only get the model (when building a server)
 
 New uploads are embedded automatically after extraction. This is for papers chunked
 before embeddings existed (Session 3.3), failed runs, and after re-chunking
@@ -24,9 +25,13 @@ from app.services import paper_embedding
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="python -m app.commands.embed", description=__doc__.split("\n\n")[0])
     parser.add_argument("--dry-run", action="store_true", help="list what would be embedded, change nothing")
+    parser.add_argument("--download", action="store_true", help="download the model and check that it works, nothing else")
     args = parser.parse_args(argv)
 
     embedder = get_embedder(get_settings())
+    if args.download:
+        print(f"{embedder.model_id} is ready ({len(embedder.embed_query('test'))} dimensions)")
+        return 0
     with session_scope() as db:
         file_ids = paper_embedding.files_to_embed(db, embedder.model_id)
         db.rollback()

@@ -28,6 +28,8 @@ def use_test_database() -> None:
         url = url.set(database=f"{url.database}{SUFFIX}")
     # An environment variable outranks backend/.env in pydantic-settings.
     os.environ["DATABASE_URL"] = url.render_as_string(hide_password=False)
+    # What someone tries out in backend/.env must not change what the tests see.
+    os.environ |= {"SIGNUP_INVITE_CODE": "", "FILE_STORAGE": "disk"}
     get_settings.cache_clear()
 
 

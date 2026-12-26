@@ -202,7 +202,7 @@ New dependencies are added only with a stated reason, recorded here.
 
 | Package | Version | Kind | Purpose / why |
 |---|---|---|---|
-| `sentence-transformers` | 6.3.0 | runtime | Runs the local embedding model (BAAI/bge-small-en-v1.5) with the correct pooling and normalization from the model's own config. Apache-2.0. Pulls in **PyTorch 2.16 (CPU build)**, `transformers` 5.27, `tokenizers`, `huggingface-hub` (downloads the weights once into `~/.cache/huggingface`), plus numpy, scipy and scikit-learn. About 1 GB installed (`.venv` went to 1.2 GB) |
+| ~~`sentence-transformers`~~ (removed in Session 5.11) | 6.3.0 | runtime | Runs the local embedding model (BAAI/bge-small-en-v1.5) with the correct pooling and normalization from the model's own config. Apache-2.0. Pulls in **PyTorch 2.16 (CPU build)**, `transformers` 5.27, `tokenizers`, `huggingface-hub` (downloads the weights once into `~/.cache/huggingface`), plus numpy, scipy and scikit-learn. About 1 GB installed (`.venv` went to 1.2 GB) |
 | `pgvector` | 0.5.1 | runtime | The `Vector` column type for SQLAlchemy, which converts Python lists to and from PostgreSQL `vector`. MIT. The database extension itself (pgvector 0.8) was already installed |
 
 **Why local Sentence Transformers.** The session's brief preferred a free, local model, and paid embedding APIs need approval. A local model also keeps paper text on the machine, works offline after the first download, and gives the same vector for the same text forever, because the revision is pinned. The model was chosen by the user after comparing bge-small, bge-base and all-MiniLM (ARCHITECTURE §6.9).
@@ -385,3 +385,17 @@ The five spec files now import `params.ts` with its extension, so the test confi
 
 - **`argon2-cffi` 25.1** (MIT), the one new dependency: Argon2id password hashing, the first choice of RFC 9106 and OWASP. Python's standard library has `scrypt` but no Argon2, and leaves salt storage, encoding and upgrades to us; bcrypt cuts passwords at 72 bytes and needs little memory, which helps attackers with GPUs. It brings `argon2-cffi-bindings`, `cffi` and `pycparser`.
 - **Not added:** a JWT library (sessions are random tokens in the database), an auth framework or provider, `email-validator` (a pattern catches typing mistakes; only a sent message proves an address), a CSRF package (an `Origin` check is 20 lines), Redis (one process counts attempts in memory).
+
+## Session 5.11: Free hosting
+
+- **Vercel, Render, Neon** (free plans), chosen by the user. Supabase was the alternative to Neon: its free projects stop after a quiet week and must be restarted by hand. Hugging Face Spaces reportedly needs a paid plan for this kind of app now.
+
+| Package | Version | Type | Why |
+|---|---|---|---|
+| `onnxruntime` | 1.32 | runtime | Runs the same embedding model without PyTorch, in a third of the memory (ARCHITECTURE §6.9). MIT. PyMuPDF installed it already |
+| `tokenizers` | 1.0 | runtime | Splits text into the model's tokens. Used before through sentence-transformers. Apache-2.0 |
+| `huggingface-hub` | 2.8 | runtime | Downloads the model's files at a pinned revision. Needed by tokenizers anyway. Apache-2.0 |
+| `numpy` | 2.5 | runtime | Was installed indirectly; Axiom's own code imports it. BSD |
+
+- **Removed: `sentence-transformers`**, and with it PyTorch, transformers, scipy and scikit-learn. The backend's environment is 301 MB.
+- **Files in PostgreSQL, not object storage** (S3, R2): one service fewer to create, secure and back up. Move them when 1 GB is not enough.

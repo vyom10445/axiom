@@ -50,6 +50,7 @@ class SignUpRequest(BaseModel):
     email: Email
     display_name: DisplayName
     password: SecretStr
+    invite_code: Annotated[str, Field(max_length=200)] = ""  # needed only if SIGNUP_INVITE_CODE is set
 
     @field_validator("email")
     @classmethod
@@ -62,6 +63,10 @@ class SignUpRequest(BaseModel):
         if not MIN_LENGTH <= len(value.get_secret_value()) <= MAX_LENGTH:
             raise ValueError(f"Use {MIN_LENGTH} to {MAX_LENGTH} characters for the password.")
         return value
+
+
+class SignUpOptions(BaseModel):
+    invite_required: bool
 
 
 class SignInRequest(BaseModel):

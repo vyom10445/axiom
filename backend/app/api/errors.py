@@ -5,6 +5,7 @@ service call, and the same error always produces the same status code:
 
     NotSignedInError          → 401 Unauthorized, code `not_signed_in`
     InvalidCredentialsError   → 401 Unauthorized, code `invalid_credentials`
+    InvalidInviteError        → 403 Forbidden, code `invalid_invite`
     TooManyAttemptsError      → 429 Too Many Requests + Retry-After
     NotFoundError             → 404 Not Found
     ConflictError             → 409 Conflict
@@ -40,6 +41,7 @@ from app.services.errors import (
     FileTooLargeError,
     InvalidCredentialsError,
     InvalidFileError,
+    InvalidInviteError,
     InvalidRequestError,
     LLMError,
     ModelUnavailableError,
@@ -160,6 +162,12 @@ def install_error_handlers(app: FastAPI) -> None:
             return JSONResponse(status_code=status.HTTP_401_UNAUTHORIZED, content={"detail": error.message, "code": code})
 
         app.add_exception_handler(auth_error, handle_auth_error)
+
+    def handle_invalid_invite(request: Request, error: Exception) -> JSONResponse:
+        assert isinstance(error, InvalidInviteError)
+        return JSONResponse(status_code=status.HTTP_403_FORBIDDEN, content={"detail": error.message, "code": "invalid_invite"})
+
+    app.add_exception_handler(InvalidInviteError, handle_invalid_invite)
 
     def handle_too_many_attempts(request: Request, error: Exception) -> JSONResponse:
         assert isinstance(error, TooManyAttemptsError)

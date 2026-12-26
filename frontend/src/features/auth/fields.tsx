@@ -3,6 +3,7 @@ import { useId, useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
+import { useWaking } from '@/hooks/useWaking'
 
 type FieldProps = Omit<React.ComponentProps<'input'>, 'id' | 'value' | 'onChange'> & {
   label: string
@@ -46,6 +47,16 @@ export function Field({ label, value, onValueChange, hint, error, type, ...props
         </p>
       )}
     </div>
+  )
+}
+
+/** Says why sending the form takes long, when it does. */
+export function WakingNote({ sending }: { sending: boolean }) {
+  const waking = useWaking(sending)
+  return (
+    <p role="status" className="m-0 type-meta text-muted-foreground empty:hidden">
+      {waking && 'Axiom is starting. After a quiet spell this can take a minute.'}
+    </p>
   )
 }
 

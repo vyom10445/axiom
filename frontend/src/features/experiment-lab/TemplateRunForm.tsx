@@ -230,7 +230,7 @@ function WorkerNotice({ info }: { info: ExecutionInfo }) {
     return (
       <p className="m-0 flex items-start gap-2 type-meta text-warning">
         <TriangleAlert aria-hidden="true" className="mt-0.5 size-3.5 shrink-0" />
-        Execution limits are implemented for Windows only, so this server can’t run templates.
+        This copy of Axiom can’t run templates: the limits that make it safe need a Windows computer, and its server isn’t one. You can still record the results of runs you make elsewhere.
       </p>
     )
   }

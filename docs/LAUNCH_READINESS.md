@@ -11,6 +11,8 @@ A snapshot audit at commit `13e7105`, taken before Phase 5's integration work. H
 > **Update, 2026-12-26 (Session 5.9):** B2 is fixed: each user has a daily AI limit.
 >
 > **Update, 2026-12-26 (Session 5.10):** B5 is fixed, and every page passes axe-core's WCAG 2.2 AA rules in both themes.
+>
+> **Update, 2026-12-26 (Session 5.11):** ready to be put online for a few invited people (`docs/DEPLOYMENT.md`). A public launch still needs the rest of this list.
 
 **Verdict:** ready for a **local, guided demo** today. **Not ready for public use**: there is no deployment, a shared AI quota too small for the public, and no password reset. The modules work. What's missing is what goes around and between them.
 
@@ -66,7 +68,7 @@ Not checked: a live OpenAlex search, live *generation* of a comparison or gap an
 ### Blockers for a public launch
 - **B1. Fixed (Session 5.6). No authentication.** Accounts with server-side sessions (ARCHITECTURE §4.23); every module's endpoints need one. Records made before accounts move with `app.commands.account claim`. Still needed before a public launch: password reset and email verification, throttling that survives a restart, and a proxy limit on uploads (an unauthenticated upload is refused only after its body arrives).
 - **B2. One shared AI quota. Fixed (Session 5.9): a daily limit per user, `AI_DAILY_REQUESTS`.** Still open: someone can make several accounts until email addresses are verified, and the free quota itself is too small for a public launch. Before: all users would spend the same free Gemini quota, with no per-user limit. One visitor could use up the day.
-- **B3. Hosting constraints.** The API holds about 770 MB with the embedding model loaded (torch alone is 572 MB on disk). Files are on local disk. Processing and workflows run inside the API process. The Experiment Lab's worker is Windows-only, so on Linux hosting that feature needs a Linux sandbox or must say it's unavailable. For its size: each password check uses 64 MiB (Argon2) and nothing limits how many run at once, so a burst of sign-ins could exhaust a small server. Limit them when hosting is set up.
+- **B3. Hosting constraints. Prepared for a small free trial (Session 5.11, `docs/DEPLOYMENT.md`), not deployed yet:** 374 MB of memory, files in the database, an invite code. Still open for a public launch: experiments on Linux, automatic backups, monitoring. Before: The API holds about 770 MB with the embedding model loaded (torch alone is 572 MB on disk). Files are on local disk. Processing and workflows run inside the API process. The Experiment Lab's worker is Windows-only, so on Linux hosting that feature needs a Linux sandbox or must say it's unavailable. For its size: each password check uses 64 MiB (Argon2) and nothing limits how many run at once, so a burst of sign-ins could exhaust a small server. Limit them when hosting is set up.
 
 ### Quality risks
 - **B4. Fixed** (tests use `axiom_test`, ARCHITECTURE §6.1). ~~Tests share the development database.~~ 25 tests fail because of real rows (17 when Session 4.9 was logged), so a real regression could hide among them. A separate test database fixes it.

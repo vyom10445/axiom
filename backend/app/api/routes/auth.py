@@ -1,7 +1,8 @@
 """Accounts and sessions under /api/v1/auth. Sign-up, sign-in and
 sign-out are open to everyone.
 
-    POST /auth/signup    create an account and sign in  → 201 | 409 | 422 | 429
+    GET  /auth/signup    does it need an invite code?   → 200
+    POST /auth/signup    create an account and sign in  → 201 | 403 | 409 | 422 | 429
     POST /auth/signin    start a session                → 200 | 401 | 429
     POST /auth/signout   end this session               → 204, always
     GET  /auth/me        who is signed in               → 200 | 401
@@ -14,7 +15,7 @@ from fastapi import APIRouter, Request, Response, status
 
 from app.api.deps import CurrentUser, DbSession, SettingsDep, ThrottleDep
 from app.api.identity import clear_session_cookie, session_token, set_session_cookie
-from app.schemas.auth import ProfileUpdate, SignInRequest, SignUpRequest, UserRead
+from app.schemas.auth import ProfileUpdate, SignInRequest, SignUpOptions, SignUpRequest, UserRead
 from app.schemas.common import ErrorResponse
 from app.services import auth as auth_service
 from app.services import users as user_service
@@ -24,19 +25,33 @@ router = APIRouter(prefix="/auth", tags=["auth"])
 MINUTE, HOUR = 60, 3600
 TOO_MANY = {status.HTTP_429_TOO_MANY_REQUESTS: {"model": ErrorResponse, "description": "Too many attempts; see Retry-After"}}
 UNAUTHORIZED = {status.HTTP_401_UNAUTHORIZED: {"model": ErrorResponse}}
+INVITE = {status.HTTP_403_FORBIDDEN: {"model": ErrorResponse, "description": "The invite code is missing or wrong"}}
 CONFLICT = {status.HTTP_409_CONFLICT: {"model": ErrorResponse, "description": "The email has an account"}}
 
 
 def _address(request: Request) -> str:
-    # Behind a reverse proxy this is the proxy, unless uvicorn runs with --proxy-headers.
+    # Behind a reverse proxy this is the proxy, so everyone shares one count. That's on purpose
+    # until the proxies are known to be trustworthy: believing X-Forwarded-For would let
+    # someone calling the API directly write a new address in it for every guess.
     return request.client.host if request.client else "unknown"
 
 
-@router.post("/signup", status_code=status.HTTP_201_CREATED, response_model=UserRead, responses={**CONFLICT, **TOO_MANY})
+@router.get("/signup", response_model=SignUpOptions)
+def sign_up_options(settings: SettingsDep) -> SignUpOptions:
+    return SignUpOptions(invite_required=settings.signup_invite_code is not None)
+
+
+@router.post("/signup", status_code=status.HTTP_201_CREATED, response_model=UserRead, responses={**INVITE, **CONFLICT, **TOO_MANY})
 def sign_up(
     body: SignUpRequest, request: Request, response: Response, db: DbSession, settings: SettingsDep, throttle: ThrottleDep
 ) -> UserRead:
-    throttle.attempt(f"signup:{_address(request)}", limit=10, window=HOUR)
+    by_address = f"signup:{_address(request)}"
+    throttle.attempt(by_address, limit=10, window=HOUR)
+    # Before anything else: without the code, not even whether an email has an account is said.
+    invite = settings.signup_invite_code
+    auth_service.check_invite(body.invite_code, invite.get_secret_value() if invite else None)
+    if invite:  # someone who was invited isn't what the limit is for
+        throttle.forgive(by_address)
     user, token = auth_service.sign_up(
         db, email=body.email, display_name=body.display_name, password=body.password.get_secret_value()
     )

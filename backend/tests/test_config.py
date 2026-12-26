@@ -38,3 +38,16 @@ def test_wildcard_cors_origin_is_rejected() -> None:
 def test_inconsistent_chunking_settings_are_rejected(values: dict, message: str) -> None:
     with pytest.raises(ValidationError, match=message):
         Settings(database_url="postgresql+psycopg://u:p@localhost/db", **values)
+
+
+@pytest.mark.parametrize("scheme", ["postgres", "postgresql", "postgresql+psycopg"])
+def test_a_hosts_database_url_gets_the_driver(scheme: str) -> None:
+    settings = Settings(database_url=f"{scheme}://u:p@db.example.org/axiom?sslmode=require")
+    assert settings.database_url.get_secret_value() == "postgresql+psycopg://u:p@db.example.org/axiom?sslmode=require"
+
+
+def test_an_empty_invite_code_is_none_and_a_short_one_is_refused() -> None:
+    url = "postgresql+psycopg://u:p@localhost/db"
+    assert Settings(database_url=url, signup_invite_code="  ").signup_invite_code is None
+    with pytest.raises(ValidationError, match="at least 12 characters"):
+        Settings(database_url=url, signup_invite_code="letmein")

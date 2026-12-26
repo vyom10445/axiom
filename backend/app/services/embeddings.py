@@ -1,4 +1,4 @@
-"""Embeddings: turn chunk text into vectors, with a local Sentence Transformers model.
+"""Embeddings: turn chunk text into vectors, with a small model that runs in this process.
 
 An embedding is a list of numbers (here 384) that places a piece of text in a space
 where texts with similar meaning are close together. Retrieval (next session) will
@@ -20,16 +20,28 @@ prefix first (embed_query, QUERY_INSTRUCTION), as the model was trained: a short
 question and the passage that answers it then land close together. Both go through
 the same model, so query vectors and chunk vectors live in the same space.
 
+The model runs in ONNX Runtime, from the ONNX file its authors publish beside the PyTorch
+weights. The vectors are the same (cosine ≥ 0.999999 on real chunks, so MODEL_ID didn't
+change), but PyTorch alone took about 600 MB of memory, more than a small server has.
+
 This module only computes vectors: no database. services/paper_embedding.py runs it
 for a paper's chunks and stores the result. The model is loaded once per process, on
 first use (not at startup: the API starts fast, and tests use a fake embedder).
 """
 
+from __future__ import annotations
+
 import logging
 import threading
-from typing import Protocol
+from typing import TYPE_CHECKING, Protocol
+
+import numpy as np
 
 from app.models.paper_chunk import EMBEDDING_DIMENSION
+
+if TYPE_CHECKING:
+    from onnxruntime import InferenceSession
+    from tokenizers import CompiledTokenizer
 
 logger = logging.getLogger(__name__)
 
@@ -38,6 +50,19 @@ EMBEDDING_REVISION = "5c38ec7c405ec4b44b94cc5a9bb96e735b38267a"  # the weights' 
 MODEL_ID = f"{EMBEDDING_MODEL}@{EMBEDDING_REVISION[:12]}"  # stored as paper_files.embedding_model
 MAX_INPUT_TOKENS = 512
 QUERY_INSTRUCTION = "Represent this sentence for searching relevant passages: "  # for queries only
+
+
+def model_file(name: str) -> str:
+    """The local path of one of the model's files, downloaded on first use."""
+    from huggingface_hub import hf_hub_download
+
+    try:
+        # The revision is pinned, so a downloaded copy can't be out of date: don't ask
+        # Hugging Face, which would make every start depend on reaching it.
+        return hf_hub_download(EMBEDDING_MODEL, name, revision=EMBEDDING_REVISION, local_files_only=True)
+    except Exception:  # not downloaded yet
+        logger.info("Downloading %s of the embedding model", name)
+        return hf_hub_download(EMBEDDING_MODEL, name, revision=EMBEDDING_REVISION)
 
 
 class EmbeddingError(Exception):
@@ -64,39 +89,39 @@ class Embedder(Protocol):
         ...
 
 
-class SentenceTransformerEmbedder:
+class OnnxEmbedder:
     """The real embedder. Thread-safe: one model per process, one batch at a time."""
 
     model_id = MODEL_ID
     dimension = EMBEDDING_DIMENSION
 
-    def __init__(self, *, batch_size: int = 8, threads: int = 4) -> None:
+    def __init__(self, *, batch_size: int = 1, threads: int = 4) -> None:
         self.batch_size = batch_size
         self.threads = threads
-        self._model = None
-        # One lock for loading and for encoding: concurrent background tasks share
+        self._model: tuple[CompiledTokenizer, InferenceSession] | None = None
+        # One lock for loading and for running: concurrent background tasks share
         # the model, and running two batches at once would only fight over the CPU.
         # embed() takes it once per batch, not per call, so a search query waits for
-        # at most one batch of a running background job (well under a second).
+        # at most one batch of a running background job.
         self._lock = threading.Lock()
 
-    def _load(self):
+    def _load(self) -> tuple[CompiledTokenizer, InferenceSession]:
         if self._model is not None:
             return self._model
         try:
-            # Imported here: torch takes seconds to import, and only embedding needs it.
-            import torch
-            from sentence_transformers import SentenceTransformer
+            # Imported here: only embedding needs them, and the API starts without.
+            from onnxruntime import InferenceSession, SessionOptions
+            from tokenizers import Padding, Tokenizer, Truncation
 
-            torch.set_num_threads(self.threads)
-            options = {"revision": EMBEDDING_REVISION, "device": "cpu"}
-            try:
-                # The revision is pinned, so a downloaded copy can't be out of date: don't ask
-                # Hugging Face, which would make every start depend on reaching it.
-                model = SentenceTransformer(EMBEDDING_MODEL, local_files_only=True, **options)
-            except Exception:  # not downloaded yet, or incomplete
-                logger.info("No usable local copy of the embedding model: downloading it")
-                model = SentenceTransformer(EMBEDDING_MODEL, **options)
+            settings = Tokenizer.from_file(model_file("tokenizer.json"))
+            settings.truncation = Truncation(MAX_INPUT_TOKENS)
+            settings.padding = Padding()  # a batch's texts must be equally long; the mask hides the filling
+            tokenizer = settings.compile()
+            options = SessionOptions()
+            options.intra_op_num_threads = self.threads
+            # Idle threads would otherwise keep a core busy waiting for the next step.
+            options.add_session_config_entry("session.intra_op.allow_spinning", "0")
+            session = InferenceSession(model_file("onnx/model.onnx"), options, providers=["CPUExecutionProvider"])
         except Exception as error:  # no network on first use, a corrupt cache, ...
             logger.exception("Loading the embedding model failed")
             raise EmbeddingError(
@@ -104,16 +129,15 @@ class SentenceTransformerEmbedder:
                 "The embedding model couldn't be loaded. It's downloaded once from Hugging Face "
                 "on first use; check the connection and retry.",
             ) from error
-        dimension = model.get_embedding_dimension()
+        dimension = session.get_outputs()[0].shape[-1]
         if dimension != EMBEDDING_DIMENSION:  # the column is vector(EMBEDDING_DIMENSION)
             raise EmbeddingError(
                 "model_mismatch",
                 f"The embedding model makes {dimension}-dimensional vectors; the database stores {EMBEDDING_DIMENSION}.",
             )
-        model.max_seq_length = MAX_INPUT_TOKENS
-        self._model = model
+        self._model = (tokenizer, session)
         logger.info("Loaded embedding model %s (%d dimensions)", MODEL_ID, dimension)
-        return model
+        return self._model
 
     def embed(self, texts: list[str]) -> list[list[float]]:
         vectors: list[list[float]] = []
@@ -126,15 +150,24 @@ class SentenceTransformerEmbedder:
 
     def _encode(self, texts: list[str]) -> list[list[float]]:
         with self._lock:
-            model = self._load()
-            truncated = sum(len(ids) > MAX_INPUT_TOKENS for ids in model.tokenizer(texts)["input_ids"])
-            if truncated:  # possible only with CHUNK_SIZE_TOKENS well above the default
-                logger.warning("%d of %d texts exceed %d model tokens and were truncated", truncated, len(texts), MAX_INPUT_TOKENS)
+            tokenizer, session = self._load()
             try:
-                vectors = model.encode(
-                    texts, batch_size=self.batch_size, normalize_embeddings=True, convert_to_numpy=True
-                )
+                encoded = tokenizer.encode_batch(texts)
+                full = sum(sum(e.attention_mask) >= MAX_INPUT_TOKENS for e in encoded)
+                if full:  # possible only with CHUNK_SIZE_TOKENS well above the default
+                    logger.warning("%d of %d texts fill all %d model tokens: the rest of them was cut off", full, len(texts), MAX_INPUT_TOKENS)
+                output = session.run(
+                    None,
+                    {
+                        "input_ids": np.array([e.ids for e in encoded], dtype=np.int64),
+                        "attention_mask": np.array([e.attention_mask for e in encoded], dtype=np.int64),
+                        "token_type_ids": np.array([e.type_ids for e in encoded], dtype=np.int64),
+                    },
+                )[0]
             except Exception as error:
                 logger.exception("Embedding failed")
                 raise EmbeddingError("internal_error", "Generating embeddings failed unexpectedly. Try again later.") from error
-        return vectors.tolist()
+        # One vector per token comes out. bge is trained so that the first one, the special
+        # [CLS] token, stands for the whole text.
+        vectors = output[:, 0]
+        return (vectors / np.linalg.norm(vectors, axis=1, keepdims=True)).tolist()

@@ -1,4 +1,5 @@
 import { readFile } from 'node:fs/promises'
+import { AxeBuilder } from '@axe-core/playwright'
 import { expect, test } from '@playwright/test'
 import { emailOf, firstId, get, PASSWORD, sessionOf } from './accounts.ts'
 
@@ -39,6 +40,30 @@ test('a new person signs up, adds a paper, searches it and asks about it', async
   await expect(page.getByText('The paper evaluates its method on English text only')).toBeVisible()
   await expect(page.getByRole('button', { name: /^Source 1/ })).toBeVisible()
   await expect(page.getByText('You have 19 of 20 left today')).toBeVisible()
+})
+
+test('an invite link fills in the code, and a wrong code is explained', async ({ page }) => {
+  await page.route('**/api/v1/auth/signup', (route) =>
+    route.request().method() === 'GET'
+      ? route.fulfill({ json: { invite_required: true }, headers: { 'Access-Control-Allow-Origin': 'http://localhost:5174', 'Access-Control-Allow-Credentials': 'true' } })
+      : route.fulfill({ status: 403, json: { detail: "That invite code isn't right.", code: 'invalid_invite' }, headers: { 'Access-Control-Allow-Origin': 'http://localhost:5174', 'Access-Control-Allow-Credentials': 'true' } }),
+  )
+  await page.goto('/signup?invite=blue-heron-lamp-42')
+  const code = page.getByLabel('Invite code')
+  await expect(code).toHaveValue('blue-heron-lamp-42')
+  await page.getByLabel('Name').fill('Grace')
+  await page.getByLabel('Email').fill('grace@example.org')
+  await page.getByLabel('Password', { exact: true }).fill(PASSWORD)
+  await page.getByRole('button', { name: 'Create account' }).click()
+  await expect(page.getByText("That invite code isn't right.")).toBeVisible()
+  await expect(code).toBeFocused()
+  expect((await new AxeBuilder({ page }).analyze()).violations.map((v) => v.id)).toEqual([])
+})
+
+test('a slow start is explained instead of looking broken', async ({ page }) => {
+  await page.route('**/api/v1/auth/me', () => {}) // never answers, like a host waking up
+  await page.goto('/app')
+  await expect(page.getByText('Axiom is starting.')).toBeVisible()
 })
 
 // The AGPL's promise to everyone who uses Axiom over a network.

@@ -46,7 +46,7 @@ const sizeFormat = new Intl.NumberFormat(undefined, { maximumFractionDigits: 1 }
 
 /**
  * "820 KB", "2.4 MB". Binary units (1 MB = 1024 × 1024 bytes), as Windows shows
- * sizes and as the server's upload limit is defined, so "50 MB" means the same
+ * sizes and as the server's upload limit is defined, so "20 MB" means the same
  * number of bytes on both sides.
  */
 export function fileSize(bytes: number): string {

@@ -8,6 +8,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from app import __version__
+from app.api.caching import PrivateResponsesMiddleware
 from app.api.errors import install_error_handlers
 from app.api.identity import TrustedOriginMiddleware
 from app.api.router import API_V1_PREFIX, api_router
@@ -51,6 +52,8 @@ def create_app() -> FastAPI:
         # whole file first) and Content-Range on the 206 answers.
         expose_headers=["Accept-Ranges", "Content-Range"],
     )
+
+    app.add_middleware(PrivateResponsesMiddleware)  # last, so it sees refusals too
 
     install_error_handlers(app)  # domain errors from services → 401 / 404 / 409 / 413 / 415 / 422 / 503
     app.include_router(api_router)

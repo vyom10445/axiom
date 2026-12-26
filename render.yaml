@@ -1,0 +1,33 @@
+# The API on Render's free plan (docs/DEPLOYMENT.md). 512 MB of memory and a tenth of a processor,
+# asleep after 15 minutes without visitors, and a disk that is emptied at every start.
+services:
+  - type: web
+    name: axiom-api
+    runtime: python
+    plan: free
+    region: singapore # beside the database, which should be in Singapore too
+    rootDir: backend
+    # Migrations and the model download happen here: every start would otherwise repeat them on
+    # the slow processor, while a visitor waits.
+    buildCommand: >-
+      uv sync --frozen --no-dev --compile-bytecode &&
+      uv run --no-sync python -m compileall -q app &&
+      uv run --no-sync python -m app.commands.embed --download &&
+      uv run --no-sync alembic upgrade head
+    startCommand: .venv/bin/python -m uvicorn app.main:app --host 0.0.0.0 --port $PORT
+    healthCheckPath: /api/v1/health
+    envVars:
+      - { key: APP_ENV, value: production }
+      - { key: FILE_STORAGE, value: database }
+      - { key: EMBEDDING_THREADS, value: "1" }
+      - { key: PYTHON_VERSION, value: 3.14.10 }
+      # Render keeps only the project's folder from the build, so what the start needs is in it.
+      - { key: HF_HOME, value: /opt/render/project/src/.cache/huggingface }
+      - { key: UV_PYTHON_PREFERENCE, value: only-system }
+      # Fewer memory pools: Linux otherwise gives each thread its own and keeps them.
+      - { key: MALLOC_ARENA_MAX, value: "2" }
+      # Render asks for these once. They are never written in the repository.
+      - { key: DATABASE_URL, sync: false }
+      - { key: CORS_ORIGINS, sync: false }
+      - { key: SIGNUP_INVITE_CODE, sync: false }
+      - { key: GEMINI_API_KEY, sync: false }

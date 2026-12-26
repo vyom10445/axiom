@@ -10,11 +10,12 @@ type AiUsageNoteProps = {
   busy?: boolean
 }
 
-/** What an AI action costs and what's left today, as text to put beside its button. */
+/** What an AI action sends and costs, and what's left today, as text to put beside its button. */
 export function AiUsageNote({ requests = 1, upTo = false, busy = false }: AiUsageNoteProps) {
   const usage = useAiUsage(busy)
   const cost = upTo ? `Uses up to ${requests} AI requests, fewer if current results are reused` : `Uses ${requests} AI request${requests === 1 ? '' : 's'}`
-  if (!usage) return <>{cost}.</>
+  const sends = 'Sends text from your papers to Google’s Gemini.'
+  if (!usage) return <>{sends} {cost}.</>
   const renewed = timeOfDay(usage.resets_at)
   if (usage.remaining === 0) {
     return (
@@ -25,7 +26,7 @@ export function AiUsageNote({ requests = 1, upTo = false, busy = false }: AiUsag
   }
   return (
     <>
-      {cost}. You have {usage.remaining} of {usage.limit} left today.
+      {sends} {cost}. You have {usage.remaining} of {usage.limit} left today.
       {upTo && usage.remaining < requests && ` If they run out, it stops where it is and you can resume it after ${renewed}.`}
     </>
   )

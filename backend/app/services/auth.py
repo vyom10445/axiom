@@ -22,6 +22,7 @@ from app.services import passwords
 from app.services.errors import (
     ConflictError,
     InvalidCredentialsError,
+    InvalidInviteError,
     InvalidRequestError,
     NotFoundError,
     NotSignedInError,
@@ -38,6 +39,13 @@ EMAIL_TAKEN = "An account with this email already exists. Sign in instead."
 
 def normalize_email(email: str) -> str:
     return email.strip().lower()  # the table requires lowercase (ck_users_email_lowercase)
+
+
+def check_invite(given: str, required: str | None) -> None:
+    """Raise unless `given` is the invite code. Without a required code, anyone may sign up."""
+    # compare_digest takes as long for a nearly right guess as for a wrong one.
+    if required is not None and not secrets.compare_digest(given.strip().encode(), required.encode()):
+        raise InvalidInviteError
 
 
 def _token_hash(token: str) -> bytes:

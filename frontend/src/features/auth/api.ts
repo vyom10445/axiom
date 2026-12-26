@@ -14,7 +14,12 @@ export function signIn(body: Credentials): Promise<User> {
   return apiRequest<User>('/auth/signin', { method: 'POST', body })
 }
 
-export function signUp(body: Credentials & { display_name: string }): Promise<User> {
+/** Whether creating an account needs an invite code (SIGNUP_INVITE_CODE in the backend). */
+export function getSignUpOptions(signal?: AbortSignal): Promise<{ invite_required: boolean }> {
+  return apiRequest('/auth/signup', { signal })
+}
+
+export function signUp(body: Credentials & { display_name: string; invite_code?: string }): Promise<User> {
   return apiRequest<User>('/auth/signup', { method: 'POST', body })
 }
 

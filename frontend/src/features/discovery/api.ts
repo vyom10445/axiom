@@ -117,7 +117,7 @@ export function savePaper(result: Pick<DiscoveryResult, 'source' | 'source_id'>,
   return apiRequest<SaveResponse>('/discovery/papers', {
     method: 'POST',
     body: { source: result.source, source_id: result.source_id, include_pdf: includePdf },
-    // A PDF download (up to 50 MB) happens inside this request.
+    // A PDF download (up to 20 MB) happens inside this request.
     timeoutMs: includePdf ? 120_000 : 30_000,
   })
 }

@@ -80,7 +80,7 @@ export function UploadIntake({ queue, workspaces, initialWorkspaceId = null }: U
         <div className="min-w-0 flex-1 basis-60">
           <p className="m-0 type-subheading text-foreground">{dragging ? 'Drop to add these files' : 'Drop PDFs here to add them'}</p>
           <p id={ids.hint} className="m-0 mt-0.5 type-body text-muted-foreground">
-            Up to {fileSize(MAX_UPLOAD_BYTES)} each. Text, title and other details are read from each file once it's uploaded.
+            Up to {fileSize(MAX_UPLOAD_BYTES)} each. Text, title and other details are read from each file once it's uploaded. AI features send a paper's text to Google's Gemini, so don't add confidential papers.
           </p>
         </div>
         <input

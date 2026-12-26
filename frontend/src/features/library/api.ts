@@ -116,10 +116,10 @@ export type WorkspaceOption = { id: string; name: string }
 
 export const PAGE_SIZE = 50
 /**
- * Mirrors the server's MAX_UPLOAD_BYTES (50 MiB), so an oversized file is refused
+ * Mirrors the server's MAX_UPLOAD_BYTES (20 MiB), so an oversized file is refused
  * before it's sent. The server checks again: this copy is a convenience, not the rule.
  */
-export const MAX_UPLOAD_BYTES = 50 * 1024 * 1024
+export const MAX_UPLOAD_BYTES = 20 * 1024 * 1024
 
 /** Extraction is finished (one way or the other) and won't change without a retry. */
 export function isSettled(status: ProcessingStatus): boolean {

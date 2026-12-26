@@ -30,11 +30,11 @@ from app.models import User
 from app.services.ai_usage import MeteredLLM
 from app.services.arxiv import ArxivClient
 from app.services.discovery import Discovery, TTLCache
-from app.services.embeddings import Embedder, SentenceTransformerEmbedder
+from app.services.embeddings import Embedder, OnnxEmbedder
 from app.services.llm import GeminiClient, LLMClient
 from app.services.openalex import OpenAlexClient
 from app.services.throttle import Throttle
-from app.storage import LocalFileStorage
+from app.storage import DatabaseFileStorage, LocalFileStorage
 
 DbSession = Annotated[Session, Depends(get_db)]
 SettingsDep = Annotated[Settings, Depends(get_settings)]
@@ -49,13 +49,6 @@ def get_throttle() -> Throttle:
 ThrottleDep = Annotated[Throttle, Depends(get_throttle)]
 
 
-def get_storage(settings: SettingsDep) -> LocalFileStorage:
-    return LocalFileStorage(settings.storage_dir)
-
-
-StorageDep = Annotated[LocalFileStorage, Depends(get_storage)]
-
-
 def get_session_scope() -> Callable[[], AbstractContextManager[Session]]:
     return session_scope
 
@@ -63,9 +56,18 @@ def get_session_scope() -> Callable[[], AbstractContextManager[Session]]:
 SessionScopeDep = Annotated[Callable[[], AbstractContextManager[Session]], Depends(get_session_scope)]
 
 
+def get_storage(settings: SettingsDep, scope: SessionScopeDep) -> LocalFileStorage:
+    if settings.file_storage == "database":
+        return DatabaseFileStorage(settings.storage_dir, scope)
+    return LocalFileStorage(settings.storage_dir)
+
+
+StorageDep = Annotated[LocalFileStorage, Depends(get_storage)]
+
+
 @cache  # one model per process: loading it takes seconds and ~130 MB of memory
-def _embedder(batch_size: int, threads: int) -> SentenceTransformerEmbedder:
-    return SentenceTransformerEmbedder(batch_size=batch_size, threads=threads)
+def _embedder(batch_size: int, threads: int) -> OnnxEmbedder:
+    return OnnxEmbedder(batch_size=batch_size, threads=threads)
 
 
 def get_embedder(settings: SettingsDep) -> Embedder:

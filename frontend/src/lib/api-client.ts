@@ -11,7 +11,9 @@
 // development), where browsers send cookies only if the request asks for it: `credentials`.
 
 const API_PREFIX = '/api/v1'
-const DEFAULT_TIMEOUT_MS = 15_000
+// Long, because a free host puts the API to sleep when nobody uses it, and waking takes about a
+// minute (`useWaking` says so on screen). An API that isn't running at all fails at once.
+const DEFAULT_TIMEOUT_MS = 110_000
 
 /**
  * Any failed API call. `status` is the HTTP status code, or 0 when no response
@@ -44,8 +46,10 @@ type RequestOptions = {
 }
 
 function apiBaseUrl(): string {
-  const base = import.meta.env.VITE_API_BASE_URL
-  if (!base) {
+  // In production, unset means the page's own address: the host forwards /api to the API
+  // (frontend/vercel.json), so the session cookie belongs to one site.
+  const base = import.meta.env.VITE_API_BASE_URL ?? (import.meta.env.PROD ? '' : undefined)
+  if (base === undefined) {
     throw new ApiError('VITE_API_BASE_URL is not set. Copy frontend/.env.example to frontend/.env.', 0)
   }
   return base.replace(/\/+$/, '') // drop a trailing slash so paths join cleanly
@@ -136,7 +140,12 @@ export async function apiRequest<T>(path: string, options: RequestOptions = {}):
   if (response.status === 204) {
     return undefined as T
   }
-  return (await response.json()) as T
+  try {
+    return (await response.json()) as T
+  } catch {
+    // Some hosts answer with a page of their own while the API starts.
+    throw new ApiError('Axiom is still starting. Try again in a moment', 0)
+  }
 }
 
 export type UploadProgress = {

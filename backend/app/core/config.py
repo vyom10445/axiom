@@ -35,10 +35,17 @@ class Settings(BaseSettings):
     # files leave it only through owner-checked API endpoints. A relative path is
     # resolved against backend/, so it doesn't depend on the working directory.
     storage_dir: Path = BACKEND_DIR / "storage"
+    # `disk`: STORAGE_DIR keeps the files. `database`: PostgreSQL does, and STORAGE_DIR only
+    # holds copies that can be lost, for hosts whose disk is emptied at every restart.
+    file_storage: Literal["disk", "database"] = "disk"
 
-    # Largest accepted PDF, in bytes (50 MiB default). Enforced while the upload
+    # When set, creating an account needs this code. Whoever runs Axiom gives it to people.
+    # A shared secret, not a password per person: change it to stop new sign-ups with it.
+    signup_invite_code: SecretStr | None = None
+
+    # Largest accepted PDF, in bytes (20 MiB default). Enforced while the upload
     # streams in (app/api/upload_limit.py), and again when the file is stored.
-    max_upload_bytes: int = Field(default=50 * 1024 * 1024, gt=0)
+    max_upload_bytes: int = Field(default=20 * 1024 * 1024, gt=0)
 
     # Chunking for retrieval (services/chunking.py), in approximate tokens (words and
     # punctuation). 300 tokens stays under the 512-token input of common small
@@ -50,10 +57,10 @@ class Settings(BaseSettings):
 
     # Embeddings (services/embeddings.py). The model itself is fixed in code, not here:
     # its vector size is part of the database schema. Batch size and CPU threads were
-    # measured on a laptop i5 (docs/ARCHITECTURE.md §6.9): batches of 8 were never slower
-    # than 32 (less padding), and 4 threads come close to all cores while leaving some
-    # for the API, which runs in the same process.
-    embedding_batch_size: int = Field(default=8, ge=1, le=256)
+    # measured on a laptop i5 (docs/ARCHITECTURE.md §6.9): one text at a time takes a third
+    # of the processor time of batches of 8, because nothing is padded, and 4 threads leave
+    # some cores for the API, which runs in the same process.
+    embedding_batch_size: int = Field(default=1, ge=1, le=256)
     embedding_threads: int = Field(default=4, ge=1, le=64)
 
     # Semantic search (services/retrieval.py): matches whose cosine similarity to the
@@ -124,9 +131,23 @@ class Settings(BaseSettings):
     def resolve_storage_dir(cls, value: Path) -> Path:
         return value if value.is_absolute() else (BACKEND_DIR / value).resolve()
 
+    @field_validator("signup_invite_code")
+    @classmethod
+    def validate_invite_code(cls, value: SecretStr | None) -> SecretStr | None:
+        code = value.get_secret_value().strip() if value else ""
+        if not code:
+            return None
+        if len(code) < 12:  # sign-ups are throttled, but a short code could still be guessed
+            raise ValueError("SIGNUP_INVITE_CODE must have at least 12 characters.")
+        return SecretStr(code)
+
     @field_validator("database_url")
     @classmethod
     def validate_database_url(cls, value: SecretStr) -> SecretStr:
+        # Hosts hand out postgresql:// addresses; SQLAlchemy needs the driver's name in it.
+        scheme, separator, rest = value.get_secret_value().partition("://")
+        if separator and scheme in ("postgresql", "postgres"):
+            value = SecretStr(f"postgresql+psycopg://{rest}")
         if not value.get_secret_value().startswith("postgresql+psycopg://"):
             raise ValueError("DATABASE_URL must start with 'postgresql+psycopg://' (PostgreSQL via the psycopg 3 driver).")
         return value

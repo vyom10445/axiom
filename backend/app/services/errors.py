@@ -31,6 +31,13 @@ class NotSignedInError(ServiceError):
         super().__init__("Sign in to continue.")
 
 
+class InvalidInviteError(ServiceError):
+    """Creating an account needs the invite code, and this isn't it."""
+
+    def __init__(self) -> None:
+        super().__init__("That invite code isn't right. Ask the person who invited you for the current one.")
+
+
 class InvalidCredentialsError(ServiceError):
     """Wrong email or password. It never says which: that would reveal who has an account."""
 

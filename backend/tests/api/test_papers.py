@@ -3,6 +3,7 @@
 import hashlib
 import uuid
 from collections.abc import Iterator
+from contextlib import nullcontext
 from pathlib import Path
 
 import pytest
@@ -11,7 +12,8 @@ from fastapi.testclient import TestClient
 from app.api.deps import get_storage
 from app.core.config import get_settings
 from app.main import app
-from app.storage import LocalFileStorage
+from app.models import StoredFilePart
+from app.storage import DatabaseFileStorage, LocalFileStorage
 from tests.fakes import make_pdf, make_research_pdf, make_scanned_pdf
 from tests.identity import TEST_USER_HEADER
 
@@ -774,3 +776,17 @@ def test_linking_to_an_unknown_or_another_users_workspace_is_404(api: TestClient
     assert api.delete(f"{URL}/{paper['id']}/workspaces/{alans['id']}").status_code == 404
     assert api.put(f"{URL}/{paper['id']}/workspaces/{uuid.uuid4()}").status_code == 404
     assert api.get(f"{URL}/{paper['id']}").json()["workspace_ids"] == []
+
+
+def test_a_pdf_kept_in_the_database_outlives_the_disk(db_client: TestClient, tmp_path: Path, db_session) -> None:
+    storage = DatabaseFileStorage(tmp_path, lambda: nullcontext(db_session))
+    app.dependency_overrides[get_storage] = lambda: storage
+    pdf = make_research_pdf()
+    paper = db_client.post("/api/v1/papers/upload", files={"file": ("paper.pdf", pdf, "application/pdf")}).json()
+    for copy in tmp_path.rglob("*.pdf"):
+        copy.unlink()  # what a restart does on a host without a disk
+
+    response = db_client.get(f"/api/v1/papers/{paper['id']}/file", headers={"Range": "bytes=5-9"})
+    assert (response.status_code, response.content) == (206, pdf[5:10])
+    assert db_client.delete(f"/api/v1/papers/{paper['id']}").status_code == 204
+    assert db_session.query(StoredFilePart).count() == 0

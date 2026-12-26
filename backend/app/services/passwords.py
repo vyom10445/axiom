@@ -19,9 +19,9 @@ MAX_LENGTH = 128  # long enough for any passphrase; bounds the work one request 
 
 _hasher = PasswordHasher()  # argon2-cffi's defaults: RFC 9106's "low memory" profile, 64 MiB
 
-# Each hash holds 64 MiB. FastAPI runs up to 40 requests at once, which could take 2.5 GB:
-# at most four hash at a time (256 MiB), and the others wait a few tens of milliseconds.
-_slots = BoundedSemaphore(4)
+# Each hash holds 64 MiB. FastAPI runs up to 40 requests at once, which could take 2.5 GB, and
+# the smallest server Axiom runs on has 512 MB in all: one at a time, and the others wait.
+_slots = BoundedSemaphore(1)
 
 
 def _normalized(password: str) -> str:

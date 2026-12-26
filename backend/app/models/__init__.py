@@ -33,6 +33,7 @@ from app.models.paper_file import PaperFile
 from app.models.paper_openalex_record import PaperOpenAlexRecord
 from app.models.paper_page import PaperPage
 from app.models.research_workflow import ResearchWorkflow
+from app.models.stored_file_part import StoredFilePart
 from app.models.user import User
 from app.models.user_session import UserSession
 from app.models.workspace import Workspace, workspace_papers
@@ -52,6 +53,7 @@ __all__ = [
     "PaperOpenAlexRecord",
     "PaperPage",
     "ResearchWorkflow",
+    "StoredFilePart",
     "User",
     "UserSession",
     "Workspace",

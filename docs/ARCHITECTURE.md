@@ -620,6 +620,22 @@ Every account spends one Gemini quota. Each user gets `AI_DAILY_REQUESTS` (defau
 - **Not covered:** several accounts for one person (needs verified email), many requests at the same moment (Google's per-minute limit still applies to everyone), and a cap for the whole site (add one with a paid plan, where it protects the bill).
 - **Frontend:** `AiUsageNote` beside every AI button and in the "again" dialogs, and a section on `/profile`. It reads the count again when the action ends. If it can't, it still says the cost and blocks nothing: the API decides.
 
+### 4.26 Hosting (Session 5.11)
+
+```
+Browser ─▶ Vercel (pages, forwards /api/*) ─▶ Render (API) ─▶ Neon (PostgreSQL: records and PDFs)
+```
+
+The steps are in `docs/DEPLOYMENT.md`. What the code does for it:
+
+- **One address.** In production the frontend calls its own address (`lib/api-client.ts`) and `frontend/vercel.json` forwards `/api`. The session cookie stays first-party, and there's no CORS preflight.
+- **No shared caching.** `PrivateResponsesMiddleware` (`api/caching.py`) marks every response `private, no-store` unless its route set its own rule. Vercel can cache forwarded responses by address, which would show one person's papers to another.
+- **Files in PostgreSQL** (`FILE_STORAGE=database`, §6.6), because Render's free disk is emptied at every start.
+- **Invite code** (`SIGNUP_INVITE_CODE`). Checked before anything else in sign-up, so without it not even "this email has an account" is told. `GET /auth/signup` says whether one is needed; `/signup?invite=` fills it in. Refusal: 403 `invalid_invite`.
+- **Memory** (512 MB): the model runs in ONNX Runtime (§6.9), and one password is hashed at a time. Measured on Windows with production settings and four real papers: 374 MB at most. Not yet measured on Linux.
+- **Waking up:** requests wait up to 110 s (Vercel gives up at 120), and after 5 s the page explains (`useWaking`). Migrations and the model download run at build time, not at every start.
+- **`X-Forwarded-For` isn't believed.** The API can be called directly, so the header could be invented, one new address per guess. The price: everyone shares one count of attempts.
+
 ## 5. Frontend architecture
 
 ### 5.1 Folders and their rules
@@ -704,7 +720,7 @@ The registry entry, URL and navigation already exist.
   useApiQuery(listPapers) ──────▶ GET /papers?limit=50&offset=0[&workspace_id=]
   useApiQuery(listWorkspaceOptions) ▶ GET /workspaces?limit=100 (names for rows, choices for upload and filter)
   UploadIntake ─ drop / choose ─▶ useUploadQueue: one file at a time
-       preflight (.pdf, not empty, ≤ 50 MB) ─▶ apiUpload POST /papers/upload (multipart, progress events)
+       preflight (.pdf, not empty, ≤ 20 MB) ─▶ apiUpload POST /papers/upload (multipart, progress events)
        201 ─▶ upsert into the list (marked "New"); queue empty ─▶ one toast for the batch
        409/415/413 ─▶ the server's message on the row (Dismiss); network / 5xx ─▶ Try again
   useProcessingWatch ─ every 1.5 s, papers not yet completed|failed ─▶ GET /papers/{id} ─▶ upsert
@@ -1367,6 +1383,8 @@ Keeping vectors in Postgres means one transaction covers both a paper's metadata
 
 ### 6.6 File storage (Session 2.4)
 
+> **Session 5.11:** `FILE_STORAGE=database` uses `DatabaseFileStorage` (`app/storage/database.py`): the same interface, with the bytes in `stored_file_parts` (rows of at most 1 MiB, so memory stays low) and STORAGE_DIR only holding copies, fetched when missing. Services and routes don't change. `disk` stays the default. The upload limit is now 20 MiB.
+
 **Decision: local disk for development, behind a small interface.** Uploaded files live in `STORAGE_DIR` (default `backend/storage/`, git-ignored), outside `frontend/` and never mounted as static files: the only way out is `GET /api/v1/papers/{id}/file`, after an ownership check. Alternatives considered: storing bytes in PostgreSQL (`bytea`; rejected: it bloats the database and its backups, and serving Range requests from it is awkward) and object storage (S3/MinIO; rejected for now: needs an account or a server, and Docker isn't available, but it's the natural production target). Production storage stays an open decision (§8).
 
 `app/storage/local.py` (`LocalFileStorage`):
@@ -1540,6 +1558,8 @@ bge similarities cluster between 0.6 and 0.9: rank by them, and don't treat them
 - running embedding in a separate worker process (§6.7: it shares the API process, its memory and CPU);
 - GPU support;
 - showing embedding status in the Library UI.
+
+> **Session 5.11: ONNX Runtime instead of PyTorch.** Same model, same pinned revision, from the ONNX file its authors publish. On the 197 chunks of the four real papers every vector has cosine ≥ 0.9999998 with PyTorch's, so `MODEL_ID` stays and nothing is embedded again. Memory of the model alone: 637 → about 190 MB. One text at a time takes 0.13 s of processor time instead of 0.36 s in batches of 8 (no padding): 197 chunks in 9 s instead of 39 s. Measurements above are PyTorch's.
 
 **Loading (Session 5.8):** the downloaded copy is used first (`local_files_only`), and Hugging Face is asked only when there is none. The revision is pinned, so a local copy can't be out of date, and a start no longer depends on reaching another site. Measured: about 8 s from a warm disk; 75 s once, right after the computer had been busy with other files (torch is 572 MB). The search page allows 180 s.
 
