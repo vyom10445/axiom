@@ -89,7 +89,14 @@ class SentenceTransformerEmbedder:
             from sentence_transformers import SentenceTransformer
 
             torch.set_num_threads(self.threads)
-            model = SentenceTransformer(EMBEDDING_MODEL, revision=EMBEDDING_REVISION, device="cpu")
+            options = {"revision": EMBEDDING_REVISION, "device": "cpu"}
+            try:
+                # The revision is pinned, so a downloaded copy can't be out of date: don't ask
+                # Hugging Face, which would make every start depend on reaching it.
+                model = SentenceTransformer(EMBEDDING_MODEL, local_files_only=True, **options)
+            except Exception:  # not downloaded yet, or incomplete
+                logger.info("No usable local copy of the embedding model: downloading it")
+                model = SentenceTransformer(EMBEDDING_MODEL, **options)
         except Exception as error:  # no network on first use, a corrupt cache, ...
             logger.exception("Loading the embedding model failed")
             raise EmbeddingError(

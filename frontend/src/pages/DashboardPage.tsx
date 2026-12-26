@@ -69,7 +69,7 @@ export function DashboardPage() {
           className="surface-interactive mt-7 flex h-12 w-full max-w-reading items-center gap-3 rounded-md px-4 type-lead text-subtle-foreground hover:text-foreground"
         >
           <Search aria-hidden="true" className="size-5 shrink-0" />
-          <span className="flex-1 truncate text-left">Jump to a module or run a command</span>
+          <span className="flex-1 truncate text-left">Find a paper or workspace, or jump to a module</span>
           <Kbd className="hidden md:inline-flex">{MOD_KEY} K</Kbd>
         </button>
       </header>

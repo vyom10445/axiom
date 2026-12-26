@@ -375,7 +375,8 @@ Error codes: `model_unavailable` (the model couldn't be loaded, e.g. no network 
 - **`top_k`** 1–50 (default 8). **`query`** 1–1000 characters after trimming.
 - **`min_similarity`** in [−1, 1], default `SEARCH_MIN_SIMILARITY` (0.62, calibrated in §6.10). Top-k matches below it are left out and counted in `below_threshold`: an empty `results` with `below_threshold > 0` means "nothing relevant", not "nothing searched".
 - **`unsearchable`** lists papers in scope that weren't searched, with a reason: `no_file`, `not_extracted`, `no_text`, `embedding_pending`, `embedding_failed`, `outdated_model`.
-- POST rather than GET: a structured body, and question text stays out of URLs and logs. Nothing is written.
+- POST rather than GET: a structured body, and question text stays out of the API's URLs and logs. Nothing is written. (The search page keeps the question in its own address, so Back and links work: a static host would see it on a reload.)
+- **Reference lists and acknowledgments are never results** (Session 5.8, `paper_qa.EXCLUDED_SECTIONS`): a cited title matches a question on its subject and says nothing about it.
 
 ### 4.12 LLM status and errors (Session 3.5)
 
@@ -1181,6 +1182,24 @@ WorkflowsPage   header: what the workflow is and that it adds no findings of its
 - **`useSession()`** also gives `updateUser(user)`: pass it the record the API returned.
 - **Discovery** offers the interests as links before a search; nothing is searched until one is clicked.
 
+### 5.22 Connections between modules (Session 5.8)
+
+Modules connect through **links that carry ids**, not by importing each other: the target page reads the address and fetches what it needs through the API.
+
+| From → to | Link | What the target does |
+|---|---|---|
+| Gap → experiment | `/experiment-lab?gap=<analysis>&item=<index>&found=<generated_at>` | Opens a draft (`features/experiment-lab/gap-draft.ts`, pure, tested): name, question, evidence level, cited papers |
+| Workspace → experiment | `/experiment-lab?new=1&workspace=<id>` | An empty form, in that workspace |
+| Workspace, graph → gaps | `/gaps?workspace=<id>` | That workspace is chosen |
+| Paper, analysis → graph | `/graph?node=paper:<id>&focus=paper:<id>` | The paper and what it's linked to |
+
+- **`found`** guards the index: finding gaps again replaces the list under the same id, so `item=2` could mean another gap. If it differs, the form says so and stays empty.
+- **The hypothesis is never filled in**, and a gap that failed its checks makes no draft. A paper is linked only when the gap cites one.
+- **The workspace page** lists its experiments, and the gap analyses that read only its papers (a synthesis names papers, not the workspace, so matching on the workspace alone missed them).
+- **`/library/search`** (`features/library/SearchPage.tsx`): passages by meaning, each opening its Reader page. It says what was and wasn't searched, and that passages aren't an answer. It runs on Axiom's own model: no AI quota.
+- **Command palette:** papers and workspaces load 200 ms after typing stops; only results for the exact words are shown. The active option is kept by id, because papers arrive after the modules.
+- **Research map:** `ROUTES` is typed by `FlowKey`, derived from the flows, so a flow without a drawn route doesn't compile. Still planned (dashed): gaps → Visual Lab, experiments → agents, Visual Lab → workspace.
+
 ## 6. Database
 
 ### 6.1 Local PostgreSQL
@@ -1478,6 +1497,8 @@ bge similarities cluster between 0.6 and 0.9: rank by them, and don't treat them
 - running embedding in a separate worker process (§6.7: it shares the API process, its memory and CPU);
 - GPU support;
 - showing embedding status in the Library UI.
+
+**Loading (Session 5.8):** the downloaded copy is used first (`local_files_only`), and Hugging Face is asked only when there is none. The revision is pinned, so a local copy can't be out of date, and a start no longer depends on reaching another site. Measured: about 8 s from a warm disk; 75 s once, right after the computer had been busy with other files (torch is 572 MB). The search page allows 180 s.
 
 ### 6.10 Semantic retrieval (Session 3.4)
 

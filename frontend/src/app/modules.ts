@@ -44,7 +44,7 @@ export const MODULES: readonly ModuleDefinition[] = [
  * (docs/PRODUCT_OVERVIEW.md, "How the modules connect") with nothing behind it yet.
  * Remove `planned` only when the connection is built.
  */
-export const MODULE_FLOWS: readonly ModuleFlow[] = [
+const FLOWS = [
   { from: 'discovery', to: 'library' },
   { from: 'library', to: 'reader' },
   { from: 'reader', to: 'intelligence' },
@@ -55,14 +55,21 @@ export const MODULE_FLOWS: readonly ModuleFlow[] = [
   { from: 'intelligence', to: 'visual-lab' }, // an analysis suggests visualizations
   { from: 'intelligence', to: 'agents' }, // the workflow builds on analyses and a comparison…
   { from: 'gaps', to: 'agents' }, // …and on a gap analysis
-  { from: 'graph', to: 'gaps', planned: true },
-  { from: 'gaps', to: 'experiment-lab', planned: true },
+  { from: 'graph', to: 'gaps' },
+  { from: 'gaps', to: 'experiment-lab' }, // a gap becomes a draft experiment
   { from: 'experiment-lab', to: 'library' },
   { from: 'gaps', to: 'visual-lab', planned: true },
   { from: 'experiment-lab', to: 'agents', planned: true },
   { from: 'visual-lab', to: 'workspace', planned: true },
   { from: 'agents', to: 'workspace' },
-]
+  { from: 'experiment-lab', to: 'workspace' }, // a workspace lists its experiments
+] as const satisfies readonly ModuleFlow[]
+
+export const MODULE_FLOWS: readonly ModuleFlow[] = FLOWS
+
+type KeyOf<F> = F extends { from: infer A extends string; to: infer B extends string } ? `${A}>${B}` : never
+/** "from>to" of every flow. The research map draws one route per key, so a flow without one doesn't compile. */
+export type FlowKey = KeyOf<(typeof FLOWS)[number]>
 
 /** The dashboard. `/` is the public landing page. */
 export const APP_HOME = '/app'

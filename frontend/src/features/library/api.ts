@@ -201,3 +201,34 @@ export async function listWorkspaceOptions(signal: AbortSignal): Promise<Workspa
   const page = await apiRequest<{ items: WorkspaceOption[] }>('/workspaces?limit=100', { signal })
   return page.items.map(({ id, name }) => ({ id, name }))
 }
+
+// --- search by meaning (POST /search, backend/app/schemas/search.py) -------------------------
+
+export type UnsearchableReason = 'no_file' | 'not_extracted' | 'no_text' | 'embedding_pending' | 'embedding_failed' | 'outdated_model'
+
+export type PassageHit = {
+  rank: number
+  /** Cosine similarity of the search model's vectors: a ranking, not a probability. */
+  similarity: number
+  paper_id: string
+  paper_title: string
+  chunk_index: number
+  text: string
+  section: string | null
+  start_page: number
+  end_page: number
+}
+
+export type PassageSearch = {
+  results: PassageHit[]
+  searched_paper_count: number
+  searched_chunk_count: number
+  unsearchable: { paper_id: string; title: string; reason: UnsearchableReason }[]
+}
+
+/** The first search after the server starts loads the model, which can take over a minute from a cold disk. */
+const SEARCH_TIMEOUT_MS = 180_000
+
+export function searchPassages(query: string, workspaceId: string | null, signal: AbortSignal): Promise<PassageSearch> {
+  return apiRequest('/search', { method: 'POST', body: { query, top_k: 10, ...(workspaceId && { workspace_id: workspaceId }) }, signal, timeoutMs: SEARCH_TIMEOUT_MS })
+}

@@ -14,6 +14,8 @@ const MODULE_ROUTES: Record<string, RouteObject[]> = {
   discovery: [{ index: true, lazy: async () => ({ Component: (await import('@/features/discovery/DiscoveryPage')).DiscoveryPage }) }],
   library: [
     { index: true, lazy: async () => ({ Component: (await import('@/features/library/LibraryPage')).LibraryPage }) },
+    // A static segment ranks above `:paperId`.
+    { path: 'search', lazy: async () => ({ Component: (await import('@/features/library/SearchPage')).SearchPage }) },
     {
       path: ':paperId',
       lazy: async () => ({ Component: (await import('@/features/library/PaperDetailPage')).PaperDetailPage }),
@@ -87,9 +89,10 @@ const devRoutes: RouteObject[] = import.meta.env.DEV
  *   /profile                 → ProfilePage
  *   /discovery               → DiscoveryPage (?source=&mode=&q=&sort=&page=)
  *   /library                 → LibraryPage (?workspace=<id> filters); /library/:paperId → PaperDetailPage
+ *   /library/search          → SearchPage (?q=&workspace=): passages by meaning
  *   /reader                  → ReaderIndexPage; /reader/:paperId(?page=N) → ReaderPage
  *   /workspace               → WorkspacesPage; /workspace/:workspaceId → WorkspaceDetailPage
- *   /experiment-lab          → ExperimentsIndexPage; /experiment-lab/:experimentId(?run=&view=compare&compare=) → ExperimentPage
+ *   /experiment-lab          → ExperimentsIndexPage (?new=1&workspace= or ?gap=&item=&found= opens the form); /experiment-lab/:experimentId(?run=&view=compare&compare=) → ExperimentPage
  *   /design-system           → DesignSystemPage (development only)
  *   /brand                   → BrandPage (development only)
  *   /instrument              → InstrumentPage (development only): the landing page's 3D object

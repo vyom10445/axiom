@@ -42,6 +42,26 @@ def test_a_model_of_another_size_is_refused(monkeypatch) -> None:
     assert raised.value.code == "model_mismatch" and "768" in raised.value.message
 
 
+@pytest.mark.parametrize(("downloaded", "calls"), [(True, [True]), (False, [True, False])])
+def test_the_local_copy_is_used_first_and_downloaded_only_when_missing(monkeypatch, downloaded, calls) -> None:
+    asked: list[bool] = []
+
+    class Model:
+        def __init__(self, *args, local_files_only: bool = False, **kwargs) -> None:
+            asked.append(local_files_only)
+            if local_files_only and not downloaded:
+                raise OSError("not in the cache")
+
+        def get_embedding_dimension(self) -> int:
+            return EMBEDDING_DIMENSION
+
+    import sentence_transformers
+
+    monkeypatch.setattr(sentence_transformers, "SentenceTransformer", Model)
+    SentenceTransformerEmbedder()._load()
+    assert asked == calls
+
+
 class RecordingModel:
     """Stands in for a loaded SentenceTransformer: records what each encode() got."""
 

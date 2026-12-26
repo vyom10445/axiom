@@ -1,4 +1,4 @@
-import { LayoutDashboard, Moon, Palette, Search, Sun, UserRound, type LucideIcon } from 'lucide-react'
+import { FileText, FolderOpen, LayoutDashboard, Moon, Palette, Search, Sun, TextSearch, UserRound, type LucideIcon } from 'lucide-react'
 import { Dialog } from 'radix-ui'
 import { useCallback, useEffect, useId, useMemo, useState } from 'react'
 import { useNavigate } from 'react-router'
@@ -6,6 +6,7 @@ import { APP_HOME, getStage, MODULES, STAGE_STYLES } from '@/app/modules'
 import { Kbd } from '@/components/ui/kbd'
 import { useTheme } from '@/hooks/useTheme'
 import { cn } from '@/lib/utils'
+import { type Found, findRecords } from './api'
 import { CommandPaletteContext } from './command-palette-context'
 import type { StageId } from '@/types/module'
 
@@ -20,9 +21,13 @@ type Command = {
   run: () => void
 }
 
+/** Wait this long after the last keystroke before asking the API. */
+const FIND_DELAY_MS = 200
+const FIND_MIN_LENGTH = 2
 
 /**
- * The command palette (Ctrl/⌘ K): jump to any module or run an action by typing.
+ * The command palette (Ctrl/⌘ K): jump to any module, paper or workspace, run an action, or
+ * hand the words to the search inside papers.
  *
  * Accessibility: the input is a combobox that controls a listbox; arrow keys
  * move the active option (announced via aria-activedescendant) while focus
@@ -73,7 +78,9 @@ function PaletteBody({ close }: { close: () => void }) {
   const navigate = useNavigate()
   const { theme, toggleTheme } = useTheme()
   const [query, setQuery] = useState('')
-  const [active, setActive] = useState(0)
+  // The option chosen with the arrows or the mouse, by id: papers arrive after the modules,
+  // and a position would then point at something else. null = the first one.
+  const [active, setActive] = useState<string | null>(null)
   const listId = useId()
 
   const commands = useMemo<Command[]>(() => {
@@ -107,13 +114,40 @@ function PaletteBody({ close }: { close: () => void }) {
     return list
   }, [navigate, theme, toggleTheme])
 
-  const results = useMemo(() => {
-    const q = query.trim().toLowerCase()
-    if (!q) return commands
-    return commands.filter((c) => `${c.label} ${c.keywords}`.toLowerCase().includes(q))
-  }, [commands, query])
+  const q = query.trim()
+  const [found, setFound] = useState<{ q: string; records: Found | null } | null>(null)
+  useEffect(() => {
+    if (q.length < FIND_MIN_LENGTH) return
+    const controller = new AbortController()
+    const timer = window.setTimeout(() => {
+      findRecords(q, controller.signal)
+        .then((records) => setFound({ q, records }))
+        .catch(() => {
+          if (!controller.signal.aborted) setFound({ q, records: null })
+        })
+    }, FIND_DELAY_MS)
+    return () => {
+      window.clearTimeout(timer)
+      controller.abort()
+    }
+  }, [q])
+  // Only what was found for these exact words: older results may not match any more.
+  const current = found?.q === q ? found : null
+  const finding = q.length >= FIND_MIN_LENGTH && !current
 
-  const activeIndex = Math.min(active, Math.max(results.length - 1, 0))
+  const results = useMemo<Command[]>(() => {
+    if (!q) return commands
+    const matches = commands.filter((c) => `${c.label} ${c.keywords}`.toLowerCase().includes(q.toLowerCase()))
+    if (q.length < FIND_MIN_LENGTH) return matches
+    return [
+      ...matches,
+      ...(current?.records?.papers ?? []).map((p): Command => ({ id: `paper-${p.id}`, label: p.title, hint: p.publication_year ? String(p.publication_year) : '', group: 'Papers', icon: FileText, stage: 'collect', keywords: '', run: () => navigate(`/library/${p.id}`) })),
+      ...(current?.records?.workspaces ?? []).map((w): Command => ({ id: `workspace-${w.id}`, label: w.name, hint: '', group: 'Workspaces', icon: FolderOpen, stage: 'orchestrate', keywords: '', run: () => navigate(`/workspace/${w.id}`) })),
+      { id: 'inside', label: `Search inside your papers for “${q}”`, hint: 'By meaning', group: 'Search', icon: TextSearch, stage: 'collect', keywords: '', run: () => navigate(`/library/search?q=${encodeURIComponent(q)}`) },
+    ]
+  }, [commands, q, current, navigate])
+
+  const activeIndex = Math.max(0, results.findIndex((c) => c.id === active))
 
   function run(command: Command) {
     close()
@@ -125,7 +159,7 @@ function PaletteBody({ close }: { close: () => void }) {
       event.preventDefault()
       if (results.length === 0) return
       const step = event.key === 'ArrowDown' ? 1 : -1
-      setActive((activeIndex + step + results.length) % results.length)
+      setActive(results[(activeIndex + step + results.length) % results.length].id)
     } else if (event.key === 'Enter' && results[activeIndex]) {
       event.preventDefault()
       run(results[activeIndex])
@@ -142,12 +176,12 @@ function PaletteBody({ close }: { close: () => void }) {
           aria-expanded="true"
           aria-controls={listId}
           aria-activedescendant={results[activeIndex] ? `${listId}-${results[activeIndex].id}` : undefined}
-          aria-label="Search modules and actions"
-          placeholder="Search modules and actions"
+          aria-label="Search papers, workspaces and modules"
+          placeholder="Search papers, workspaces and modules"
           value={query}
           onChange={(e) => {
             setQuery(e.target.value)
-            setActive(0)
+            setActive(null)
           }}
           className="h-13 min-w-0 flex-1 bg-transparent text-base text-foreground placeholder:text-subtle-foreground focus-visible:outline-none"
         />
@@ -170,7 +204,7 @@ function PaletteBody({ close }: { close: () => void }) {
                 id={`${listId}-${c.id}`}
                 role="option"
                 aria-selected={i === activeIndex}
-                onMouseMove={() => setActive(i)}
+                onMouseMove={() => setActive(c.id)}
                 onClick={() => run(c)}
                 className="flex h-11 cursor-pointer items-center gap-3 rounded-sm px-3 transition-colors duration-100 aria-selected:bg-accent"
               >
@@ -189,6 +223,10 @@ function PaletteBody({ close }: { close: () => void }) {
           )
         })}
       </ul>
+
+      <p role="status" className={cn('m-0 px-5 pb-2 type-meta', finding || current?.records === null ? 'text-subtle-foreground' : 'sr-only')}>
+        {finding ? 'Looking through your papers and workspaces' : current?.records === null ? 'Your papers and workspaces couldn’t be searched just now.' : ''}
+      </p>
 
       <div className="flex items-center gap-4 border-t border-border bg-muted px-4 py-2 type-meta text-subtle-foreground">
         <span className="flex items-center gap-1.5">

@@ -1,6 +1,6 @@
 import { Puzzle } from 'lucide-react'
 import { useCallback, useId, useState } from 'react'
-import { Link, useNavigate } from 'react-router'
+import { Link, useNavigate, useSearchParams } from 'react-router'
 import { getModule, getStage, STAGE_STYLES } from '@/app/modules'
 import { EmptyState } from '@/components/EmptyState'
 import { ErrorNotice } from '@/components/ErrorNotice'
@@ -46,7 +46,7 @@ type Data = {
 }
 
 /**
- * /gaps: choose what to read (a workspace's analyzed papers, or papers chosen by hand),
+ * /gaps(?workspace=<id> chosen already): choose what to read (a workspace's analyzed papers, or papers chosen by hand),
  * find possible gaps across them (one model request), and open earlier gap analyses.
  */
 export function GapsIndexPage() {
@@ -127,9 +127,11 @@ function CorpusPicker({ data }: { data: Data }) {
   const toast = useToast()
   const navigate = useNavigate()
   const id = useId()
+  const asked = useSearchParams()[0].get('workspace')
   const usable = data.workspaces.filter((w) => data.papers.filter((p) => p.workspace_ids.includes(w.id) && data.analyzed.has(p.id)).length >= GAP_MIN)
-  const [mode, setMode] = useState<'workspace' | 'papers'>(usable.length > 0 ? 'workspace' : 'papers')
-  const [workspaceId, setWorkspaceId] = useState(usable[0]?.id ?? data.workspaces[0]?.id ?? '')
+  const linked = data.workspaces.find((w) => w.id === asked)
+  const [mode, setMode] = useState<'workspace' | 'papers'>(linked || usable.length > 0 ? 'workspace' : 'papers')
+  const [workspaceId, setWorkspaceId] = useState(linked?.id ?? usable[0]?.id ?? data.workspaces[0]?.id ?? '')
   const [selected, setSelected] = useState<string[]>([]) // in the order chosen: A, B, …
   const [running, setRunning] = useState(false)
   const [failure, setFailure] = useState<ApiError | null>(null)

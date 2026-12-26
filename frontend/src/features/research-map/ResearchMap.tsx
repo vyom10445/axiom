@@ -1,7 +1,7 @@
 import { CornerDownLeft } from 'lucide-react'
 import { useEffect, useId, useRef, useState } from 'react'
 import { Link, useNavigate } from 'react-router'
-import { getConnections, getModule, getStage, MODULE_FLOWS, MODULES, STAGE_STYLES, STAGES } from '@/app/modules'
+import { type FlowKey, getConnections, getModule, getStage, MODULE_FLOWS, MODULES, STAGE_STYLES, STAGES } from '@/app/modules'
 import { ModuleGlyph } from '@/components/ModuleGlyph'
 import { Button } from '@/components/ui/button'
 import { Kbd } from '@/components/ui/kbd'
@@ -56,7 +56,7 @@ const NODE_POS: Record<string, Point> = {
 const RAIL_IDS = new Set(['agents', 'library'])
 
 /** Waypoints for every flow, from port to port. Keys are "from>to". */
-const ROUTES: Record<string, Point[]> = {
+const ROUTES: Record<FlowKey, Point[]> = {
   'discovery>library': [[76, 222], [76, 330]],
   'library>reader': [[208, 330], [208, 222]],
   'reader>intelligence': [[240, 222], [240, 262], [320, 262]],
@@ -74,6 +74,7 @@ const ROUTES: Record<string, Point[]> = {
   'experiment-lab>library': [[868, 118], [890, 118], [890, 330]],
   'visual-lab>workspace': [[868, 262], [964, 262], [964, 222]],
   'agents>workspace': [[964, 50], [964, 158]],
+  'experiment-lab>workspace': [[868, 104], [934, 104], [934, 158]],
 }
 
 /** Where edges meet a rail ("taps"). */
@@ -274,7 +275,7 @@ export function ResearchMap() {
 
             {/* Edges: casing first (makes the crossing a bridge), then stroke, then arrowhead. */}
             {MODULE_FLOWS.map((f, i) => {
-              const points = ROUTES[`${f.from}>${f.to}`]
+              const points = ROUTES[`${f.from}>${f.to}` as FlowKey]
               const d = roundedPath(points)
               const lit = activeId !== null && (f.from === activeId || f.to === activeId)
               const dim = activeId !== null && !lit

@@ -1,4 +1,4 @@
-import { BookOpenText, ChevronLeft, ExternalLink, FileSearch, Layers, Pencil } from 'lucide-react'
+import { BookOpenText, ChevronLeft, ExternalLink, FileSearch, Layers, Pencil, Waypoints } from 'lucide-react'
 import { useCallback, useRef, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router'
 import { getModule, STAGE_STYLES } from '@/app/modules'
@@ -119,6 +119,11 @@ function PaperDetail({ paper, workspaces, onChange }: { paper: Paper; workspaces
                 </Button>
               </>
             )}
+            <Button asChild variant="secondary">
+              <Link to={`/graph?${new URLSearchParams({ node: `paper:${paper.id}`, focus: `paper:${paper.id}` })}`}>
+                <Waypoints /> Graph
+              </Link>
+            </Button>
             <Button ref={editButton} variant="secondary" onClick={() => setEditing(true)}>
               <Pencil /> Edit details
             </Button>

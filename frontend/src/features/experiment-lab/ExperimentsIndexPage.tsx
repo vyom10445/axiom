@@ -1,6 +1,6 @@
 import { FlaskConical, Plus } from 'lucide-react'
-import { useCallback, useState } from 'react'
-import { Link, useNavigate } from 'react-router'
+import { useCallback } from 'react'
+import { Link, useNavigate, useSearchParams } from 'react-router'
 import { getModule, getStage, STAGE_STYLES } from '@/app/modules'
 import { EmptyState } from '@/components/EmptyState'
 import { ErrorNotice } from '@/components/ErrorNotice'
@@ -11,26 +11,47 @@ import { Button } from '@/components/ui/button'
 import { useApiQuery } from '@/hooks/useApiQuery'
 import { useDocumentTitle } from '@/hooks/useDocumentTitle'
 import { DocumentLayout } from '@/layouts/DocumentLayout'
-import { timeAgo } from '@/lib/format'
+import { longDate, timeAgo } from '@/lib/format'
 import { cn } from '@/lib/utils'
-import { createExperiment, type ExperimentSummary, listExperiments, listPapers, listWorkspaces, type PaperOption, type WorkspaceOption } from './api'
+import { createExperiment, type ExperimentFields, type ExperimentSummary, getGapSource, listExperiments, listPapers, listWorkspaces, type PaperOption, type WorkspaceOption } from './api'
 import { ExperimentForm } from './ExperimentForm'
+import { draftFromGap } from './gap-draft'
 import { describeCounts, EMPTY_EXPERIMENT, GOAL_LABEL } from './presentation'
 
 const module = getModule('experiment-lab')
 const tone = STAGE_STYLES[module.stage].text
 
-type Data = { experiments: ExperimentSummary[]; papers: PaperOption[]; workspaces: WorkspaceOption[] }
+type Data = {
+  experiments: ExperimentSummary[]
+  papers: PaperOption[]
+  workspaces: WorkspaceOption[]
+  /** Fields copied from a gap; null when it can't be used any more; undefined when none was asked for. */
+  draft: Partial<ExperimentFields> | null | undefined
+}
 
-/** /experiment-lab: every experiment the user has recorded, and the form for a new one. */
+/**
+ * /experiment-lab: every experiment the user has recorded, and the form for a new one. The
+ * form is open while the URL says so, so other modules can link to it:
+ *   ?new=1&workspace=<id>                     an empty form, in that workspace
+ *   ?gap=<analysis>&item=<index>&found=<time> a draft from a possible gap (gap-draft.ts)
+ */
 export function ExperimentsIndexPage() {
   useDocumentTitle(module.name)
+  const [params, setParams] = useSearchParams()
+  const gap = params.get('gap')
+  const item = params.get('item') ?? ''
+  const found = params.get('found') ?? ''
   const fetcher = useCallback(async (signal: AbortSignal): Promise<Data> => {
+    // Without its gap (deleted, or a network error) the page still works: the form says so.
+    const draft = gap
+      ? getGapSource(gap, signal).then((source) => draftFromGap(source, item ? Number(item) : Number.NaN, found, longDate(source.generated_at)), () => null)
+      : undefined
     const [experiments, papers, workspaces] = await Promise.all([listExperiments(signal), listPapers(signal), listWorkspaces(signal)])
-    return { experiments: experiments.items, papers: papers.items, workspaces: workspaces.items }
-  }, [])
+    return { experiments: experiments.items, papers: papers.items, workspaces: workspaces.items, draft: await draft }
+  }, [gap, item, found])
   const query = useApiQuery(fetcher)
-  const [creating, setCreating] = useState(false)
+  const creating = params.has('new') || gap !== null
+  const setCreating = (open: boolean) => setParams(open ? { new: '1' } : {})
 
   const hasAny = query.status === 'success' && query.data.experiments.length > 0
   return (
@@ -59,22 +80,43 @@ export function ExperimentsIndexPage() {
         </div>
       )}
       {query.status === 'error' && <ErrorNotice title="Couldn't load your experiments" error={query.error} onRetry={query.reload} />}
-      {query.status === 'success' && <Ready data={query.data} creating={creating} setCreating={setCreating} />}
+      {query.status === 'success' && <Ready data={query.data} creating={creating} setCreating={setCreating} workspaceId={params.get('workspace')} />}
     </DocumentLayout>
   )
 }
 
-function Ready({ data, creating, setCreating }: { data: Data; creating: boolean; setCreating: (creating: boolean) => void }) {
+function Ready({ data, creating, setCreating, workspaceId }: { data: Data; creating: boolean; setCreating: (creating: boolean) => void; workspaceId: string | null }) {
   const navigate = useNavigate()
   const toast = useToast()
+  const wanted = { ...EMPTY_EXPERIMENT, workspace_id: workspaceId, ...data.draft }
+  // A linked paper or workspace may be gone by now: only offer what the form can show.
+  const initial: ExperimentFields = {
+    ...wanted,
+    workspace_id: data.workspaces.some((w) => w.id === wanted.workspace_id) ? wanted.workspace_id : null,
+    paper_id: data.papers.some((p) => p.id === wanted.paper_id) ? wanted.paper_id : null,
+  }
 
   const form = (
     <section aria-labelledby="new-experiment" className="max-w-reading rounded-md bg-card p-5 shadow-raised md:p-6">
       <h2 id="new-experiment" className="m-0 mb-5 type-heading text-foreground">
         New experiment
       </h2>
+      {data.draft && (
+        <p className="m-0 mb-5 type-body text-muted-foreground">
+          The name and description are copied from the gap you chose. Change anything. The hypothesis is yours to write: say what you expect, and why.
+        </p>
+      )}
+      {data.draft === null && (
+        <p role="status" className="m-0 mb-5 type-body text-warning">
+          That gap couldn’t be opened: it may have been deleted, or found again since. You can still start from an empty form, or go back to{' '}
+          <Link to="/gaps" className="text-primary underline-offset-2 hover:underline">
+            your gap analyses
+          </Link>
+          .
+        </p>
+      )}
       <ExperimentForm
-        initial={EMPTY_EXPERIMENT}
+        initial={initial}
         papers={data.papers}
         workspaces={data.workspaces}
         submitLabel="Create experiment"

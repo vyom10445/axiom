@@ -1,4 +1,4 @@
-import { BookOpenText, FileSearch, Layers, RotateCw } from 'lucide-react'
+import { BookOpenText, FileSearch, Layers, RotateCw, Waypoints } from 'lucide-react'
 import { useCallback, useState } from 'react'
 import { Link, useParams } from 'react-router'
 import { getModule, getStage, STAGE_STYLES } from '@/app/modules'
@@ -115,6 +115,13 @@ function Analysis({ paper }: { paper: IntelligencePaper }) {
               <Button asChild variant="secondary">
                 <Link to={`/reader/${paper.id}`}>
                   <BookOpenText /> Read
+                </Link>
+              </Button>
+            )}
+            {analysis && (
+              <Button asChild variant="secondary">
+                <Link to={`/graph?${new URLSearchParams({ node: `paper:${paper.id}`, focus: `paper:${paper.id}` })}`}>
+                  <Waypoints /> Graph
                 </Link>
               </Button>
             )}

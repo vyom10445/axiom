@@ -1,4 +1,4 @@
-import { ChevronDown, CircleDashed, Telescope, TriangleAlert } from 'lucide-react'
+import { ChevronDown, CircleDashed, FlaskConical, Telescope, TriangleAlert } from 'lucide-react'
 import { useState } from 'react'
 import { Link } from 'react-router'
 import { STAGE_STYLES } from '@/app/modules'
@@ -63,7 +63,16 @@ export function GapView({ analysis }: { analysis: GapAnalysis }) {
               {gaps.length > 0 ? (
                 <ul role="list" className="m-0 grid max-w-reading list-none gap-8 p-0">
                   {gaps.map((g, i) => (
-                    <GapItem key={i} gap={g} papers={papers} passages={passages} letters={letters} />
+                    <GapItem
+                      key={i}
+                      gap={g}
+                      papers={papers}
+                      passages={passages}
+                      letters={letters}
+                      // The gap's place in the stored list (this one is filtered and sorted), and which
+                      // version of that list: finding gaps again replaces it under the same id.
+                      experimentLink={`/experiment-lab?${new URLSearchParams({ gap: analysis.id, item: String(analysis.gaps.indexOf(g)), found: analysis.generated_at })}`}
+                    />
                   ))}
                 </ul>
               ) : (
@@ -111,7 +120,7 @@ function Ledger({ gaps }: { gaps: Gap[] }) {
   )
 }
 
-function GapItem({ gap: g, papers, passages, letters }: { gap: Gap; papers: Papers; passages: Passages; letters: string[] }) {
+function GapItem({ gap: g, papers, passages, letters, experimentLink }: { gap: Gap; papers: Papers; passages: Passages; letters: string[]; experimentLink: string }) {
   const [open, setOpen] = useState(false)
   const level = g.status as Level
   const flags = gapFlags(g, letters.length)
@@ -166,6 +175,9 @@ function GapItem({ gap: g, papers, passages, letters }: { gap: Gap; papers: Pape
             <Telescope aria-hidden="true" className="size-3.5" /> Search the wider literature
           </Link>
         )}
+        <Link to={experimentLink} className="inline-flex items-center gap-1 rounded-xs type-meta text-primary no-underline hover:underline">
+          <FlaskConical aria-hidden="true" className="size-3.5" /> Plan an experiment
+        </Link>
       </div>
       {open && <SideBySide gap={g} papers={papers} passages={passages} />}
     </li>

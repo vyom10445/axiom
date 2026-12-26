@@ -147,6 +147,11 @@ function Workbench({ graph, scope, refresh }: { graph: ResearchGraph; scope: Rea
       <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
         <h1 className="m-0 type-heading text-foreground">Research Graph</h1>
         {scope}
+        {params.get('workspace') && (
+          <Link to={`/gaps?workspace=${encodeURIComponent(params.get('workspace')!)}`} className="rounded-xs type-body text-primary no-underline hover:underline">
+            Find gaps in these papers
+          </Link>
+        )}
         <span className="ml-auto type-meta text-subtle-foreground tabular-nums">
           {visible.nodes.length.toLocaleString()} of {plural(graph.nodes.length, 'node', 'nodes')}, {plural(graph.papers_in_scope, 'paper', 'papers')}
         </span>

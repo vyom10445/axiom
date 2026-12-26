@@ -14,6 +14,7 @@ import { countWorkspacePapers, getWorkspace, type Workspace } from './api'
 import { DeleteWorkspaceDialog } from './DeleteWorkspaceDialog'
 import { exactDateTime, longDate, timeAgo } from '@/lib/format'
 import { WorkspaceEditForm } from './WorkspaceEditForm'
+import { WorkspaceExperiments, WorkspaceGaps } from './WorkspaceRecords'
 import { WorkspaceSynthesis } from './WorkspaceSynthesis'
 
 const module = getModule('workspace')
@@ -146,6 +147,8 @@ function WorkspaceDetail({ workspace, onChange }: { workspace: Workspace; onChan
 
       <WorkspaceSources workspaceId={workspace.id} />
       <WorkspaceSynthesis workspaceId={workspace.id} />
+      <WorkspaceGaps workspaceId={workspace.id} />
+      <WorkspaceExperiments workspaceId={workspace.id} />
     </>
   )
 }
@@ -188,9 +191,17 @@ function WorkspaceSources({ workspaceId }: { workspaceId: string }) {
             <FileText aria-hidden="true" className={`size-4 ${STAGE_STYLES.collect.text}`} />
             <span className="type-subheading text-foreground">{query.data === 1 ? '1 paper' : `${query.data} papers`}</span>
           </span>
-          <Button asChild variant="secondary" size="sm">
-            <Link to={libraryLink}>Open in the Library</Link>
-          </Button>
+          <div className="flex flex-wrap gap-2">
+            <Button asChild variant="secondary" size="sm">
+              <Link to={libraryLink}>Open in the Library</Link>
+            </Button>
+            <Button asChild variant="secondary" size="sm">
+              <Link to={`/library/search?workspace=${encodeURIComponent(workspaceId)}`}>Search inside them</Link>
+            </Button>
+            <Button asChild variant="secondary" size="sm">
+              <Link to={`/graph?workspace=${encodeURIComponent(workspaceId)}`}>See the graph</Link>
+            </Button>
+          </div>
         </div>
       )}
     </section>

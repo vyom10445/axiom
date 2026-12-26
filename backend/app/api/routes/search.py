@@ -15,7 +15,7 @@ from fastapi import APIRouter, status
 from app.api.deps import CurrentUser, DbSession, EmbedderDep, SettingsDep
 from app.schemas.common import ErrorResponse
 from app.schemas.search import SearchHitRead, SearchRequest, SearchResponse, UnsearchablePaperRead
-from app.services import retrieval
+from app.services import paper_qa, retrieval
 
 router = APIRouter(prefix="/search", tags=["search"])
 
@@ -29,7 +29,11 @@ router = APIRouter(prefix="/search", tags=["search"])
     },
 )
 def search(body: SearchRequest, db: DbSession, user: CurrentUser, settings: SettingsDep, embedder: EmbedderDep) -> SearchResponse:
-    """Find the passages in the user's papers closest in meaning to the query."""
+    """Find the passages in the user's papers closest in meaning to the query.
+
+    Reference lists and acknowledgments are left out: their titles match almost any
+    question without saying anything about it (ARCHITECTURE §6.12).
+    """
     min_similarity = body.min_similarity if body.min_similarity is not None else settings.search_min_similarity
     result = retrieval.search_chunks(
         db,
@@ -40,6 +44,7 @@ def search(body: SearchRequest, db: DbSession, user: CurrentUser, settings: Sett
         min_similarity=min_similarity,
         paper_ids=body.paper_ids,
         workspace_id=body.workspace_id,
+        exclude_sections=paper_qa.EXCLUDED_SECTIONS,
     )
     return SearchResponse(
         query=body.query,

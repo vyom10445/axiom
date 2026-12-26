@@ -9,10 +9,13 @@ from pathlib import Path
 
 import pytest
 from fastapi.testclient import TestClient
+from sqlalchemy import select, update
+from sqlalchemy.orm import Session
 
 from app.api.deps import get_storage
 from app.core.config import get_settings
 from app.main import app
+from app.models import PaperChunk, PaperFile
 from app.storage import LocalFileStorage
 from tests.fakes import make_research_pdf, make_scanned_pdf
 from tests.identity import TEST_USER_HEADER
@@ -150,3 +153,24 @@ def test_an_unavailable_model_is_a_503(api: TestClient, fake_embedder) -> None:
 )
 def test_invalid_requests_are_422(signed_in_client: TestClient, body: dict) -> None:
     assert signed_in_client.post(URL, json=body).status_code == 422
+
+
+@pytest.mark.db
+def test_reference_lists_are_never_results(api: TestClient, db_session: Session) -> None:
+    """A cited title matches a question on its subject, and says nothing about it."""
+    paper_id = add_paper(api, "On Ovens")
+    chunk = a_chunk(api, paper_id)
+    query = {"query": chunk["text"], "top_k": 50, "min_similarity": -1}
+    before = api.post(URL, json=query).json()
+    assert before["results"][0]["chunk_index"] == chunk["chunk_index"]
+
+    file_id = select(PaperFile.id).where(PaperFile.paper_id == uuid.UUID(paper_id))
+    db_session.execute(
+        update(PaperChunk)
+        .where(PaperChunk.chunk_index == chunk["chunk_index"], PaperChunk.paper_file_id.in_(file_id))
+        .values(section="References")
+    )
+    after = api.post(URL, json=query).json()
+
+    assert after["searched_chunk_count"] == before["searched_chunk_count"] - 1
+    assert chunk["chunk_index"] not in {hit["chunk_index"] for hit in after["results"]}

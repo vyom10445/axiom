@@ -102,3 +102,33 @@ export async function getSynthesisInputs(workspaceId: string, signal: AbortSigna
 export function startWorkflow(workspaceId: string, paperIds: string[]): Promise<{ id: string }> {
   return apiRequest<{ id: string }>('/research-workflows', { method: 'POST', body: { workspace_id: workspaceId, paper_ids: paperIds } })
 }
+
+// --- what other modules keep for this workspace ----------------------------------------------
+
+export type WorkspaceExperiment = { id: string; name: string; last_activity_at: string; runs: Record<string, number> }
+export type WorkspaceGapAnalysis = {
+  id: string
+  papers: { paper_id: string }[]
+  workspace: { id: string } | null
+  generated_at: string
+  stale: string | null
+  counts: { stated: number; pattern: number; hypothesis: number }
+}
+
+export async function listWorkspaceExperiments(workspaceId: string, signal: AbortSignal): Promise<WorkspaceExperiment[]> {
+  return (await apiRequest<{ items: WorkspaceExperiment[] }>(`/experiments?workspace_id=${encodeURIComponent(workspaceId)}`, { signal })).items
+}
+
+/**
+ * The API lists every gap analysis (a short list); this keeps the ones made from this
+ * workspace, and the ones that read only papers that are in it. A research synthesis makes
+ * the second kind: it names its papers, not the workspace.
+ */
+export async function listWorkspaceGaps(workspaceId: string, signal: AbortSignal): Promise<WorkspaceGapAnalysis[]> {
+  const [all, papers] = await Promise.all([
+    apiRequest<{ items: WorkspaceGapAnalysis[] }>('/gap-analyses', { signal }),
+    apiRequest<{ items: { id: string }[] }>(`/papers?workspace_id=${encodeURIComponent(workspaceId)}&limit=100`, { signal }),
+  ])
+  const members = new Set(papers.items.map((p) => p.id))
+  return all.items.filter((g) => g.workspace?.id === workspaceId || g.papers.every((p) => members.has(p.paper_id)))
+}

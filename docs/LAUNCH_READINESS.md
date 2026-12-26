@@ -5,6 +5,8 @@ A snapshot audit at commit `13e7105`, taken before Phase 5's integration work. H
 > **Update, 2026-12-25 (after Session 5.2):** B4, T1–T5, M1 and M2 are fixed (marked below). The user chose the order: landing page first, authentication in Session 5.6. No public deployment before 5.6.
 >
 > **Update, 2026-12-26 (Session 5.6):** B1 is fixed.
+>
+> **Update, 2026-12-26 (Session 5.8):** C1–C4 are fixed. The user chose a **public launch**, so every blocker below applies.
 
 **Verdict:** ready for a **local, guided demo** today. **Not ready for public use**: there is no deployment, one shared AI quota with no limit per user (B2), and no password reset. The modules work. What's missing is what goes around and between them.
 
@@ -35,20 +37,20 @@ Not checked: a live OpenAlex search, live *generation* of a comparison or gap an
 | Library | Works | PDF upload only (no DOI, BibTeX or URL import), no tags or citation export |
 | Reader | Works | No notes or highlights |
 | Intelligence | Works | Comparison generation needs live testing |
-| Graph | Works | Nothing links to it except the navigation |
-| Gaps | Works | A gap can't be sent to the Experiment Lab or a workspace |
+| Graph | Works | Linked from papers, analyses and workspaces since Session 5.8 |
+| Gaps | Works | A gap becomes a draft experiment since Session 5.8; no visualization of one |
 | Visual Lab | Partial | Five explorations work; charts from papers, diagrams and export aren't built |
 | Experiment Lab | Works on Windows | The worker refuses to run elsewhere (B3); no user code, by decision |
 | Agents | Partial | One workflow; no cancel or approval points |
-| Workspace | **Partial** | Shows a paper count and syntheses only: no experiments, gaps or notes |
+| Workspace | Works | Papers, syntheses, gaps and experiments (Session 5.8); no notes |
 
 | Platform | Status |
 |---|---|
 | API, database, storage, background processing | Works locally, in one process |
-| Semantic search across the Library (`POST /search`) | Works in the API; **no interface** |
+| Semantic search across the Library (`POST /search`) | **Done** (Session 5.8): `/library/search` |
 | Design system, themes, responsive layout | Works |
 | Dashboard | Works (recent activity is real since the trust fixes) |
-| Command palette | Partial: finds modules, not papers or workspaces |
+| Command palette | Works: modules, papers, workspaces, and a hand-over to the search inside papers (Session 5.8) |
 | Authentication, accounts, sign-in | **Done** (Session 5.6). No password reset or email verification: Axiom can't send email yet |
 | Landing page and product showcase | **Done** (Session 5.3): `/`, on real components and recorded real results; being redesigned as a dark gallery (static page done, 3D instrument to come). No sign-in (5.6) or legal pages yet |
 | Onboarding | **Done** (Session 5.7): `/welcome`, four short steps, skippable and resumable; `/profile` edits the answers |
@@ -75,10 +77,10 @@ These break the "never present fake functionality" rule, and are small fixes:
 - **T5. Fixed.** Workspace: "as those modules arrive" (they have).
 
 ### Broken or missing connections
-- **C1.** An experiment can belong to a workspace, but the workspace page never shows it. The API already filters by `workspace_id`.
-- **C2.** Gap → experiment, the natural next step of the story, has no link.
-- **C3.** No page links to the Graph.
-- **C4.** The palette can't open a paper or workspace.
+- **C1. Fixed (Session 5.8).** An experiment can belong to a workspace, but the workspace page never shows it. The API already filters by `workspace_id`.
+- **C2. Fixed (Session 5.8).** Gap → experiment, the natural next step of the story, has no link.
+- **C3. Fixed (Session 5.8).** No page links to the Graph.
+- **C4. Fixed (Session 5.8).** The palette can't open a paper or workspace.
 
 ### Minor
 - **M1. Fixed.** `/agents` has no `h1` when empty.
@@ -96,7 +98,7 @@ These break the "never present fake functionality" rule, and are small fixes:
 | 2 | **Done: authentication** (B1). Still to do: per-user AI limits (B2) | Changes routing and the API client: cheaper before new pages exist. Decide the hosting target first, because cookies depend on the domains |
 | 3 | **Landing page** at a public route, with the app behind sign-in | Its calls to action need sign-in to exist |
 | 4 | **Showcase:** real Visual Lab explorations and recorded real results, labelled as such | Needs no account and spends no quota |
-| 5 | **Integration:** C1–C4, a real activity feed, a search interface | Makes the ten modules one product |
+| 5 | **Done: integration:** C1–C4, a real activity feed, a search interface | Makes the ten modules one product |
 | 6 | **Done: onboarding** | Guides users through the flows that step 5 finishes |
 | 7 | **UI/UX and accessibility pass** | After the last new screens |
 | 8 | **Browser tests in the repository (B5), documentation, deployment** (B3) | Needs approval for hosting |

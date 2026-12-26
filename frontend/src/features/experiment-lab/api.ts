@@ -3,6 +3,7 @@
 // workspace slices used for linking are declared here.
 
 import { apiRequest } from '@/lib/api-client'
+import type { GapSource } from './gap-draft'
 import type { ExecutionInfo, Experiment, ExperimentFields, ExperimentSummary, MetricRecord, NewExecution, NewRun, Run, RunChanges } from './types'
 
 export type * from './types'
@@ -66,4 +67,9 @@ export function queueExecution(experimentId: string, body: NewExecution): Promis
 
 export function cancelRun(experimentId: string, runId: string): Promise<Run> {
   return apiRequest(`/experiments/${experimentId}/runs/${runId}/cancel`, { method: 'POST' })
+}
+
+/** The gap analysis an experiment is being planned from (Research Gap Intelligence). */
+export function getGapSource(id: string, signal: AbortSignal): Promise<GapSource> {
+  return apiRequest(`/gap-analyses/${encodeURIComponent(id)}`, { signal })
 }

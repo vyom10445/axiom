@@ -1,6 +1,6 @@
-import { FolderSearch, LibraryBig, SearchX } from 'lucide-react'
+import { FolderSearch, LibraryBig, SearchX, TextSearch } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { useSearchParams } from 'react-router'
+import { Link, useSearchParams } from 'react-router'
 import { getModule, getStage, STAGE_STYLES } from '@/app/modules'
 import { EmptyState } from '@/components/EmptyState'
 import { ErrorNotice } from '@/components/ErrorNotice'
@@ -180,6 +180,15 @@ export function LibraryPage() {
         meta={<span className={cn('type-meta', STAGE_STYLES[module.stage].text)}>{stage.name}</span>}
         title={module.name}
         description="Every paper you work with, kept in one place. Upload a PDF and its text and details are read so the other modules can use it."
+        actions={
+          libraryEmpty ? undefined : (
+            <Button asChild variant="secondary">
+              <Link to={`/library/search${workspaceId ? `?workspace=${encodeURIComponent(workspaceId)}` : ''}`}>
+                <TextSearch /> Search inside papers
+              </Link>
+            </Button>
+          )
+        }
       />
 
       <div className="grid gap-10">
