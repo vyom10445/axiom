@@ -12,6 +12,7 @@ import { SearchTrigger, Toolbar } from '@/components/navigation/Toolbar'
 import { Button } from '@/components/ui/button'
 import { TooltipProvider } from '@/components/ui/tooltip'
 import { SystemStatus } from '@/features/system-status/SystemStatus'
+import { usePageStart } from '@/hooks/usePageStart'
 import { cn } from '@/lib/utils'
 
 /**
@@ -36,18 +37,8 @@ export function AppLayout() {
   const scrollRef = useRef<HTMLDivElement>(null)
   const mainRef = useRef<HTMLElement>(null)
   const menuButtonRef = useRef<HTMLButtonElement>(null)
-  const shownPath = useRef(pathname)
 
-  // The sheet scrolls, not the window, so the router's scroll restoration
-  // doesn't reach it: start each page at the top ourselves.
-  useEffect(() => {
-    scrollRef.current?.scrollTo({ top: 0 })
-    if (shownPath.current === pathname) return // the first page: the browser handles focus
-    shownPath.current = pathname
-    // The link that was followed may be gone or far away. Start the keyboard at the new page,
-    // unless the page has already put the focus somewhere in itself.
-    if (!mainRef.current?.contains(document.activeElement)) mainRef.current?.focus({ preventScroll: true })
-  }, [pathname])
+  usePageStart(scrollRef, mainRef)
 
   // Escape closes the small-screen menu and returns to its button.
   useEffect(() => {

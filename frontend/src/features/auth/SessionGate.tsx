@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { Navigate, Outlet, useLocation } from 'react-router'
-import { type Session, SessionContext, type User } from '@/app/session-context'
+import { Navigate, Outlet, useLocation, useMatches } from 'react-router'
+import { PUBLIC_PAGE, type Session, SessionContext, type User } from '@/app/session-context'
 import { SIGN_IN, WELCOME, withNext } from '@/app/session-path'
 import { Wordmark } from '@/components/brand/AxiomMark'
 import { ErrorNotice } from '@/components/ErrorNotice'
@@ -15,12 +15,33 @@ type State =
   | { status: 'signed-out'; ended: boolean }
   | { status: 'unavailable'; error: ApiError }
 
+/**
+ * Whether this browser was signed in last time. Only a guess at which frame to draw first on a
+ * public page, so a visitor doesn't wait for an API that may be asleep; it opens nothing.
+ */
+const HINT = 'axiom-signed-in'
+function wasSignedIn(): boolean {
+  try {
+    return localStorage.getItem(HINT) !== null
+  } catch {
+    return false
+  }
+}
+function rememberSignedIn(signedIn: boolean): void {
+  try {
+    if (signedIn) localStorage.setItem(HINT, '1')
+    else localStorage.removeItem(HINT)
+  } catch {
+    // Storage is blocked: a public page starts in the visitor's frame.
+  }
+}
+
 const isSignedOut = (error: unknown) => error instanceof ApiError && error.status === 401
 
 /**
  * Stands in front of every app page: asks the API who is signed in, then shows the page or
  * leads to sign-in and back again. A new account goes to /welcome first, until it is finished
- * or skipped there.
+ * or skipped there. A public page (`handle: PUBLIC_PAGE`) opens without a session.
  *
  * This is for the person's convenience, not for security. Anyone can change what their own
  * browser runs, so the API checks the session on every request; without one these pages
@@ -30,6 +51,8 @@ export function SessionGate() {
   const [state, setState] = useState<State>({ status: 'checking' })
   const [attempt, setAttempt] = useState(0)
   const location = useLocation()
+  const isPublic = useMatches().some((match) => match.handle === PUBLIC_PAGE)
+  const [expected] = useState(wasSignedIn)
 
   useEffect(() => {
     const controller = new AbortController()
@@ -43,6 +66,10 @@ export function SessionGate() {
       })
     return () => controller.abort()
   }, [attempt])
+
+  useEffect(() => {
+    if (state.status === 'signed-in' || state.status === 'signed-out') rememberSignedIn(state.status === 'signed-in')
+  }, [state.status])
 
   // Any request can discover that the session is over (expired, or signed out in another tab).
   useEffect(() => onSignedOut(() => setState((s) => (s.status === 'signed-in' ? { status: 'signed-out', ended: true } : s))), [])
@@ -73,6 +100,7 @@ export function SessionGate() {
   const updateUser = useCallback((user: User) => setState((s) => (s.status === 'signed-in' ? { ...s, user } : s)), [])
   const session = useMemo<Session | null>(() => (state.status === 'signed-in' ? { user: state.user, updateUser, signOut } : null), [state, updateUser, signOut])
 
+  if (isPublic && state.status !== 'signed-in' && !(state.status === 'checking' && expected)) return <Outlet />
   if (state.status === 'checking') return <LoadingScreen />
   if (state.status === 'signed-out') {
     return <Navigate replace to={withNext(SIGN_IN, location.pathname + location.search + location.hash)} state={{ ended: state.ended }} />

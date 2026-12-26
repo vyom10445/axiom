@@ -13,10 +13,16 @@ type Route = [name: string, path: string | ((page: Page) => Promise<string>)]
 
 const byId = (list: string, path: (id: string) => string) => async (page: Page) => path(await firstId(page, list))
 
+const VISUAL_LAB: Route[] = [
+  ['visual lab', '/visual-lab'],
+  ...['gradient-descent', 'forward-pass', 'self-attention', 'transformer', 'rag-pipeline'].map((id): Route => [`visual lab: ${id}`, `/visual-lab/${id}`]),
+]
+
 const PUBLIC: Route[] = [
   ['landing', '/'],
   ['sign in', '/signin'],
   ['sign up', '/signup'],
+  ...VISUAL_LAB,
 ]
 
 /** Pages that differ when there is nothing in them. */
@@ -49,8 +55,7 @@ const RECORDS: Route[] = [
   ['experiment template', byId('/experiments', (id) => `/experiment-lab/${id}?view=run-template`)],
   ['new experiment', '/experiment-lab?new=1'],
   ['profile', '/profile'],
-  ['visual lab', '/visual-lab'],
-  ...['gradient-descent', 'forward-pass', 'self-attention', 'transformer', 'rag-pipeline'].map((id): Route => [`visual lab: ${id}`, `/visual-lab/${id}`]),
+  ...VISUAL_LAB,
   ['not found', '/no-such-page'],
 ]
 

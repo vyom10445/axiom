@@ -2,6 +2,7 @@ import { createBrowserRouter, type RouteObject } from 'react-router'
 import { ErrorPage } from '@/pages/ErrorPage'
 import { LoadingScreen } from '@/components/LoadingScreen'
 import { APP_HOME, MODULES } from './modules'
+import { PUBLIC_PAGE } from './session-context'
 import { SIGN_IN, SIGN_UP, WELCOME } from './session-path'
 
 // Each module's child route table. Every page is code-split: it loads on first visit,
@@ -80,8 +81,8 @@ const devRoutes: RouteObject[] = import.meta.env.DEV
   : []
 
 /**
- * The route table. `/`, `/signin` and `/signup` are public. Every other page needs someone
- * signed in (SessionGate) and renders inside AppLayout (via <Outlet />):
+ * The route table. `/`, `/signin`, `/signup` and the Visual Lab are public. Every other page
+ * needs someone signed in (SessionGate) and renders inside AppLayout (via <Outlet />):
  *
  *   /signin, /signup         → SignInPage, SignUpPage (?next=<path to open afterwards>)
  *   /welcome                 → WelcomePage, outside AppLayout: a new account's first steps
@@ -128,12 +129,17 @@ export const router = createBrowserRouter([
     children: [
       { path: WELCOME, lazy: async () => ({ Component: (await import('@/pages/WelcomePage')).WelcomePage }) },
       {
-        lazy: async () => ({ Component: (await import('@/layouts/AppLayout')).AppLayout }),
+        lazy: async () => ({ Component: (await import('@/layouts/PageFrame')).PageFrame }),
         children: [
           { path: APP_HOME, lazy: async () => ({ Component: (await import('@/pages/DashboardPage')).DashboardPage }) },
           { path: 'profile', lazy: async () => ({ Component: (await import('@/pages/ProfilePage')).ProfilePage }) },
           // Child paths are relative: "discovery", not "/discovery".
-          ...MODULES.map((module): RouteObject => ({ path: module.path.slice(1), children: MODULE_ROUTES[module.id] })),
+          ...MODULES.map((module): RouteObject => ({
+            path: module.path.slice(1),
+            children: MODULE_ROUTES[module.id],
+            // It runs in the browser alone, so a visitor can try it before signing up.
+            handle: module.id === 'visual-lab' ? PUBLIC_PAGE : undefined,
+          })),
           ...devRoutes,
           { path: '*', lazy: async () => ({ Component: (await import('@/pages/NotFoundPage')).NotFoundPage }) },
         ],

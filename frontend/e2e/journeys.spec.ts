@@ -80,6 +80,27 @@ test('the source code is one click away, signed out and signed in', async ({ pag
   await expect(page.getByRole('menuitem', { name: /^Source code/ })).toHaveAttribute('href', /^https:\/\/github\.com\//)
 })
 
+test('a visitor can use the Visual Lab, even while the API sleeps, and nothing else', async ({ page }) => {
+  await page.route('**/api/**', () => {}) // never answers
+  await page.goto('/')
+  await page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Visual Lab' }).click()
+  await expect(page).toHaveURL('/visual-lab')
+  await page.getByRole('link', { name: /Self-attention/i }).first().click()
+  await expect(page.getByRole('link', { name: 'All visualizations' })).toBeVisible()
+  await expect(page.getByRole('link', { name: 'Sign in' })).toHaveAttribute('href', '/signin?next=%2Fvisual-lab%2Fself-attention')
+  await expect(page.getByRole('link', { name: 'Research Library' })).toHaveCount(0)
+  await page.unroute('**/api/**')
+  await page.goto('/library')
+  await expect(page).toHaveURL('/signin?next=%2Flibrary')
+})
+
+test('someone signed in gets the Visual Lab inside the app', async ({ page }) => {
+  await page.context().addCookies(JSON.parse(await readFile(sessionOf('reader'), 'utf8')).cookies)
+  await page.goto('/visual-lab')
+  await expect(page.getByRole('link', { name: 'Research Library' })).toBeVisible()
+  await expect(page.getByRole('link', { name: 'Create account' })).toHaveCount(0)
+})
+
 test('signed out, a page asks to sign in and then opens', async ({ page }) => {
   await page.goto('/gaps')
   await expect(page).toHaveURL('/signin?next=%2Fgaps')

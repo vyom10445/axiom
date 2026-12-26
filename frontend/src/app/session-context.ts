@@ -22,9 +22,12 @@ export type Session = {
   signOut: () => Promise<void>
 }
 
+/** A route with this `handle` also opens without a session. Its page must not call the API or useSession. */
+export const PUBLIC_PAGE = { public: true }
+
 export const SessionContext = createContext<Session | null>(null)
 
-/** The signed-in user. Every page inside the app shell has one (SessionGate). */
+/** The signed-in user. Every page that isn't public has one (SessionGate). */
 export function useSession(): Session {
   const session = useContext(SessionContext)
   if (!session) throw new Error('useSession must be used inside <SessionGate>')
