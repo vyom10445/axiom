@@ -23,7 +23,6 @@ services:
       - { key: PYTHON_VERSION, value: 3.14.10 }
       # Render keeps only the project's folder from the build, so what the start needs is in it.
       - { key: HF_HOME, value: /opt/render/project/src/.cache/huggingface }
-      - { key: UV_PYTHON_PREFERENCE, value: only-system }
       # Fewer memory pools: Linux otherwise gives each thread its own and keeps them.
       - { key: MALLOC_ARENA_MAX, value: "2" }
       # Render asks for these once. They are never written in the repository.
