@@ -45,7 +45,7 @@ You need free accounts at [Neon](https://neon.com), [Render](https://render.com)
 
 From your phone, not on your own Wi-Fi:
 
-- Create an account through `https://YOUR-NAME.vercel.app/signup?invite=YOUR-CODE`. That's also the link to send people.
+- Create an account through `https://YOUR-NAME.vercel.app/?invite=YOUR-CODE`. That's also the link to send people: it opens the landing page, and the code is filled in when they sign up. (`/signup?invite=` opens the form directly.)
 - Without the code, creating an account must be refused.
 - Upload a paper, wait until it's ready, open it in the Reader, search for something in it, and ask one question.
 - In Render, open **Metrics**: memory should stay well under 512 MB.

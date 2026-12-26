@@ -6,6 +6,7 @@ import { SIGN_IN, SIGN_UP } from '@/app/session-path'
 import { Wordmark } from '@/components/brand/AxiomMark'
 import { Button } from '@/components/ui/button'
 import { TooltipProvider } from '@/components/ui/tooltip'
+import { inviteCode } from '@/lib/invite'
 import { REPOSITORY } from '@/lib/links'
 import { cn } from '@/lib/utils'
 import melencolia640avif from './art/melencolia-i-640.avif'
@@ -46,6 +47,10 @@ export function LandingPage() {
   }, [])
   useEffect(() => {
     document.title = 'Axiom: research, traced to its source'
+  }, [])
+  // An invite link opens this page first: keep its code for the sign-up form.
+  useEffect(() => {
+    inviteCode(new URLSearchParams(window.location.search).get('invite'))
   }, [])
   // This page scrolls the window; the app's pages scroll inside their sheet. Start at the
   // top when a link leads here or away, but leave reloads and #anchors to the browser.

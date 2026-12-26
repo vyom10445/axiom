@@ -3,6 +3,7 @@ import { Link, useNavigate, useSearchParams } from 'react-router'
 import { safeNext, SIGN_IN, withNext } from '@/app/session-path'
 import { Button } from '@/components/ui/button'
 import { ApiError } from '@/lib/api-client'
+import { forgetInviteCode, inviteCode } from '@/lib/invite'
 import { getSignUpOptions, signUp } from './api'
 import { AuthLayout } from './AuthLayout'
 import { Field, FormError, WakingNote } from './fields'
@@ -25,7 +26,7 @@ export function SignUpPage() {
   const [params] = useSearchParams()
   const next = safeNext(params.get('next'))
   const form = useRef<HTMLFormElement>(null)
-  const [values, setValues] = useState<Values>({ name: '', email: '', password: '', invite: params.get('invite') ?? '' })
+  const [values, setValues] = useState<Values>(() => ({ name: '', email: '', password: '', invite: inviteCode(params.get('invite')) }))
   const [submitted, setSubmitted] = useState(false)
   const [sending, setSending] = useState(false)
   const [error, setError] = useState<ApiError | null>(null)
@@ -58,6 +59,7 @@ export function SignUpPage() {
     setError(null)
     try {
       await signUp({ email: values.email, display_name: values.name, password: values.password, invite_code: values.invite })
+      forgetInviteCode()
       await navigate(next, { replace: true })
     } catch (failure) {
       if (failure instanceof ApiError && failure.status === 409) {

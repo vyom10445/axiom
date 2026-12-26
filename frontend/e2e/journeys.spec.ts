@@ -48,7 +48,11 @@ test('an invite link fills in the code, and a wrong code is explained', async ({
       ? route.fulfill({ json: { invite_required: true }, headers: { 'Access-Control-Allow-Origin': 'http://localhost:5174', 'Access-Control-Allow-Credentials': 'true' } })
       : route.fulfill({ status: 403, json: { detail: "That invite code isn't right.", code: 'invalid_invite' }, headers: { 'Access-Control-Allow-Origin': 'http://localhost:5174', 'Access-Control-Allow-Credentials': 'true' } }),
   )
-  await page.goto('/signup?invite=blue-heron-lamp-42')
+  // The landing page comes first, and the code survives looking around before signing up.
+  await page.goto('/?invite=blue-heron-lamp-42')
+  await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
+  await page.goto('/signin')
+  await page.getByRole('link', { name: 'Create an account' }).click()
   const code = page.getByLabel('Invite code')
   await expect(code).toHaveValue('blue-heron-lamp-42')
   await page.getByLabel('Name').fill('Grace')
