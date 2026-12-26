@@ -563,7 +563,8 @@ A workflow runs over 2–5 papers of one workspace, lettered A, B, … in the or
 | `POST /auth/signup` `{email, display_name, password}` | Creates the account and signs in | 201, 409 (email taken), 422, 429 |
 | `POST /auth/signin` `{email, password}` | Starts a session | 200, 401 `invalid_credentials`, 429 |
 | `POST /auth/signout` | Deletes the session and the cookie | 204, always |
-| `GET /auth/me` | The signed-in user `{id, email, display_name}` | 200, 401 `not_signed_in` |
+| `GET /auth/me` | The signed-in user, with their profile and onboarding state (§4.24) | 200, 401 `not_signed_in` |
+| `PATCH /auth/me` | Changes the profile or onboarding progress (§4.24) | 200, 401, 422 |
 
 **One request, end to end:**
 
@@ -588,6 +589,18 @@ The first check is authentication (who), the last is authorization (may they).
 - **Terminal** (`app.commands.account`): `claim` turns a user without a password into an account with the same id (the records from before accounts); `set-password` replaces a password and signs out every browser.
 
 **Known limits:** no password reset or email verification (no email yet). An upload without a session is refused only after its body arrives (up to 50 MiB to a temporary file): FastAPI reads the body before running dependencies. The site and the API must share a parent domain when hosted, or `SameSite=Lax` keeps the cookie from being sent.
+
+### 4.24 Profile and onboarding (Session 5.7)
+
+Onboarding is state on the `users` row, not a second system: one user has one of it, and `GET /auth/me` already loads that row on every visit.
+
+`PATCH /auth/me` takes any of `display_name`, `research_interests` (at most 10, 80 characters each, repeats dropped), `experience` (`new` | `some` | `regular`, null clears it), `onboarding_step` (`name` | `interests` | `workspace` | `start`: where to resume) and `onboarding_completed: true`. Logic: `services/users.update_profile`, one commit.
+
+- **Finished once:** the server stamps `onboarding_completed_at` the first time and nothing clears it, so a late request from another tab can't send someone back. Skipping sets the same stamp.
+- **Never enforced by the API:** an account that hasn't finished can use every endpoint. Onboarding is help, not permission.
+- **Every question has a use**, said on the screen: interests become one-click searches in Discovery; experience only picks the suggested first action. Nothing else is asked, and neither is sent to Gemini.
+- **Workspaces** are created through `POST /workspaces`, as everywhere else.
+- **Migration `7df4d316871c`** marks every existing account as finished.
 
 ## 5. Frontend architecture
 
@@ -1158,6 +1171,16 @@ WorkflowsPage   header: what the workflow is and that it adds no findings of its
 - **`app/session-path.ts`** (pure, tested): `safeNext` accepts only a path inside Axiom, so a link can't send someone to another site after signing in.
 - **Pages:** `SignInPage` and `SignUpPage` in `AuthLayout` (form on the sheet, `TracedClaim` beside it from 1024px). Errors sit at their field, focus goes to the first one, and labels, hints and errors are linked for screen readers.
 
+### 5.21 Onboarding and profile (Session 5.7)
+
+- **`/welcome`** (`pages/WelcomePage.tsx`) is inside `SessionGate` but outside `AppLayout`, so it brings its own `Toaster`. While `onboarding_completed_at` is null the gate opens it for any app page and keeps the destination in `?next=`.
+- **Four steps:** name, interests and experience, first workspace, where to start. Each is saved when it's left, with the step to resume at, so another browser continues there. Steps after the name can be skipped one by one, or all at once with "Skip setup".
+- **Afterwards:** the suggested action, or the page first asked for, else the new workspace, else `/app`. Opening `/welcome` again leads to the app.
+- **It is a page** because it composes `features/profile` (fields, `updateProfile`, `interests.ts`) with `features/workspaces` (`WorkspaceComposer`, `listWorkspaces`). A workspace that already exists is shown instead of the form, so resuming never makes a second one.
+- **`/profile`** (profile menu, command palette) edits the same answers with the same fields.
+- **`useSession()`** also gives `updateUser(user)`: pass it the record the API returned.
+- **Discovery** offers the interests as links before a search; nothing is searched until one is clicked.
+
 ## 6. Database
 
 ### 6.1 Local PostgreSQL
@@ -1227,7 +1250,7 @@ users ──1:N──▶ workspaces ──┐
 
 | Table | Key columns | Constraints and indexes |
 |---|---|---|
-| `users` | `email` (≤320), `display_name` | `uq_users_email`; email must be lowercase; display name not blank |
+| `users` | `email` (≤320), `display_name`, `password_hash`; `research_interests` text[], `experience`, `onboarding_step`, `onboarding_completed_at` (§4.24) | `uq_users_email`; email must be lowercase; display name not blank |
 | `workspaces` | `owner_id → users`, `name` (≤200), `description` | `uq_workspaces_owner_id_name` (its index also serves "workspaces of user X"); name not blank |
 | `papers` | `owner_id → users`, `title`, `authors text[]` (default `{}`), `abstract`, `publication_year`, `venue`, `doi`, `arxiv_id`, `url`; `openalex_id` (≤20, Session 4.1) | `uq_papers_owner_id_doi`, `uq_papers_owner_id_arxiv_id`, `uq_papers_owner_id_openalex_id` (Session 4.1, migration `d02e7e71f34f`; NULLs never collide); title not blank; year 1000–2100 |
 | `paper_files` | `paper_id → papers` (unique: one PDF per paper), `owner_id → users`, `storage_key` (unique, ≤255), `original_filename`, `content_type`, `size_bytes bigint`, `sha256` | `uq_paper_files_owner_id_sha256` (duplicate detection); size > 0; sha256 is 64 hex chars. Migration `33b2681b31bb` |

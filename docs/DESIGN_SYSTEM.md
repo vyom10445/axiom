@@ -33,7 +33,7 @@ Inspirations named by the product owner: Linear (density, the command palette), 
 |---|---|---|---|---|---|
 | Landing page | See §1c | | | | |
 | Sign in, sign up | Form on the sheet, claim on the chassis (hidden on phones) | `type-title` | Yes, beside the form | No | Only the trace's mark |
-| Onboarding | Sheet | `type-display` per step | Its line is the progress line | No | The line advances with each step |
+| Onboarding (`/welcome`) | Sheet | `type-display` for the current step, `type-subheading` for the others | Its line is the progress line | No (the workspace form keeps its icon) | None: the line is longer at each step |
 | Application | Chassis, sheet, raised | `type-title` and below | No: real citations do this job | Wayfinding | As in §4 |
 
 **Layout of public pages:** left-aligned, `max-w-page`, sections separated by space rather than boxes. Show the real product, not illustrations. No eyebrow labels, gradient text, glows, floating shapes, rows of identical cards, invented numbers or testimonials.

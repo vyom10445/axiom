@@ -1,7 +1,6 @@
 // Typed endpoint functions for research workspaces.
 // Types mirror backend/app/schemas/workspaces.py; keep them in step by hand.
-// The backend acts as its development-only local user (no authentication yet),
-// so there's nothing identity-related to send from here.
+// Whose they are comes from the session cookie: nothing identity-related is sent from here.
 
 import { apiRequest } from '@/lib/api-client'
 

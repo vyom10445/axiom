@@ -1,9 +1,11 @@
-"""Accounts and sessions under /api/v1/auth. The only user routes open to everyone.
+"""Accounts and sessions under /api/v1/auth. Sign-up, sign-in and
+sign-out are open to everyone.
 
     POST /auth/signup    create an account and sign in  → 201 | 409 | 422 | 429
     POST /auth/signin    start a session                → 200 | 401 | 429
     POST /auth/signout   end this session               → 204, always
     GET  /auth/me        who is signed in               → 200 | 401
+    PATCH /auth/me       profile and onboarding progress → 200 | 401 | 422
 
 The session token travels only in an HttpOnly cookie, never in a body: page scripts never see it.
 """
@@ -12,9 +14,10 @@ from fastapi import APIRouter, Request, Response, status
 
 from app.api.deps import CurrentUser, DbSession, SettingsDep, ThrottleDep
 from app.api.identity import clear_session_cookie, session_token, set_session_cookie
-from app.schemas.auth import SignInRequest, SignUpRequest, UserRead
+from app.schemas.auth import ProfileUpdate, SignInRequest, SignUpRequest, UserRead
 from app.schemas.common import ErrorResponse
 from app.services import auth as auth_service
+from app.services import users as user_service
 
 router = APIRouter(prefix="/auth", tags=["auth"])
 
@@ -70,3 +73,10 @@ def sign_out(request: Request, response: Response, db: DbSession, settings: Sett
 def current_user(user: CurrentUser, response: Response) -> UserRead:
     response.headers["Cache-Control"] = "no-store"
     return UserRead.model_validate(user)
+
+
+@router.patch("/me", response_model=UserRead, responses=UNAUTHORIZED)
+def update_current_user(body: ProfileUpdate, user: CurrentUser, db: DbSession) -> UserRead:
+    changes = body.model_dump(exclude_unset=True)
+    completed = changes.pop("onboarding_completed", False)
+    return UserRead.model_validate(user_service.update_profile(db, user, changes, complete_onboarding=completed))

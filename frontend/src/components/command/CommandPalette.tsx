@@ -1,4 +1,4 @@
-import { LayoutDashboard, Moon, Palette, Search, Sun, type LucideIcon } from 'lucide-react'
+import { LayoutDashboard, Moon, Palette, Search, Sun, UserRound, type LucideIcon } from 'lucide-react'
 import { Dialog } from 'radix-ui'
 import { useCallback, useEffect, useId, useMemo, useState } from 'react'
 import { useNavigate } from 'react-router'
@@ -80,6 +80,7 @@ function PaletteBody({ close }: { close: () => void }) {
     const go = (path: string) => () => navigate(path)
     const list: Command[] = [
       { id: 'home', label: 'Dashboard', hint: 'Overview and research map', group: 'Go to', icon: LayoutDashboard, keywords: 'home overview map', run: go(APP_HOME) },
+      { id: 'profile', label: 'Profile', hint: 'Your name and research interests', group: 'Go to', icon: UserRound, keywords: 'account name interests settings', run: go('/profile') },
       ...MODULES.map((m) => ({
         id: m.id,
         label: m.name,

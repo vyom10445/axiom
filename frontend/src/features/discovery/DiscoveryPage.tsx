@@ -2,6 +2,7 @@ import { BookmarkPlus, ChevronLeft, ChevronRight, ExternalLink, FileDown, Librar
 import { useCallback, useId, useState } from 'react'
 import { Link, useSearchParams } from 'react-router'
 import { getModule, getStage, STAGE_STYLES } from '@/app/modules'
+import { useSession } from '@/app/session-context'
 import { EmptyState } from '@/components/EmptyState'
 import { ErrorNotice } from '@/components/ErrorNotice'
 import { useToast } from '@/components/feedback/toast-context'
@@ -165,15 +166,42 @@ function SearchComposer({ params, onSearch }: { params: SearchParams; onSearch: 
   )
 }
 
+/** Before a search: the user's own interests, each one click away, and what this page does. */
 function BeforeSearch() {
+  const { research_interests: interests } = useSession().user
   return (
-    <EmptyState
-      icon={Telescope}
-      tone={STAGE_STYLES.collect.text}
-      preview="list"
-      title="Search for papers to add to your Library"
-      description="Pick a source and where to look, then search. Results come straight from the source: their titles, authors, abstracts and identifiers, with nothing filled in. Saving one adds it to your Library; its PDF is downloaded only if you choose to."
-    />
+    <>
+      {interests.length > 0 && (
+        <section aria-labelledby="interests-title">
+          <div className="mb-3 flex items-baseline gap-3">
+            <h2 id="interests-title" className="m-0 type-heading text-foreground">
+              Your interests
+            </h2>
+            <Link to="/profile" className="rounded-xs type-body text-primary no-underline hover:underline">
+              Edit
+            </Link>
+          </div>
+          <ul className="m-0 flex list-none flex-wrap gap-2 p-0">
+            {interests.map((interest) => (
+              <li key={interest} className="max-w-full">
+                <Button asChild className="max-w-full">
+                  <Link to={`/discovery?q=${encodeURIComponent(interest)}`}>
+                    <Search /> <span className="truncate">{interest}</span>
+                  </Link>
+                </Button>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+      <EmptyState
+        icon={Telescope}
+        tone={STAGE_STYLES.collect.text}
+        preview="list"
+        title="Search for papers to add to your Library"
+        description="Pick a source and where to look, then search. Results come straight from the source: their titles, authors, abstracts and identifiers, with nothing filled in. Saving one adds it to your Library; its PDF is downloaded only if you choose to."
+      />
+    </>
   )
 }
 

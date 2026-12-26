@@ -20,13 +20,13 @@ function Breadcrumbs() {
             Axiom
           </Link>
         </li>
-        {pathname === APP_HOME && (
+        {(pathname === APP_HOME || pathname === '/profile') && (
           <>
             <li aria-hidden="true" className="text-subtle-foreground [&_svg]:size-3.5">
               <ChevronRight />
             </li>
             <li aria-current="page" className="font-medium text-foreground">
-              Dashboard
+              {pathname === APP_HOME ? 'Dashboard' : 'Profile'}
             </li>
           </>
         )}

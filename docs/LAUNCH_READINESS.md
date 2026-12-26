@@ -51,7 +51,7 @@ Not checked: a live OpenAlex search, live *generation* of a comparison or gap an
 | Command palette | Partial: finds modules, not papers or workspaces |
 | Authentication, accounts, sign-in | **Done** (Session 5.6). No password reset or email verification: Axiom can't send email yet |
 | Landing page and product showcase | **Done** (Session 5.3): `/`, on real components and recorded real results; being redesigned as a dark gallery (static page done, 3D instrument to come). No sign-in (5.6) or legal pages yet |
-| Onboarding | **Not implemented** |
+| Onboarding | **Done** (Session 5.7): `/welcome`, four short steps, skippable and resumable; `/profile` edits the answers |
 | Per-user limits on AI requests | **Not implemented** |
 | Deployment, CI, committed browser tests | **Not implemented** |
 
@@ -97,7 +97,7 @@ These break the "never present fake functionality" rule, and are small fixes:
 | 3 | **Landing page** at a public route, with the app behind sign-in | Its calls to action need sign-in to exist |
 | 4 | **Showcase:** real Visual Lab explorations and recorded real results, labelled as such | Needs no account and spends no quota |
 | 5 | **Integration:** C1–C4, a real activity feed, a search interface | Makes the ten modules one product |
-| 6 | **Onboarding** | Guides users through the flows that step 5 finishes |
+| 6 | **Done: onboarding** | Guides users through the flows that step 5 finishes |
 | 7 | **UI/UX and accessibility pass** | After the last new screens |
 | 8 | **Browser tests in the repository (B5), documentation, deployment** (B3) | Needs approval for hosting |
 

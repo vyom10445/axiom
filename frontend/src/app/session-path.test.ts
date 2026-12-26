@@ -17,7 +17,7 @@ test('anything that leaves Axiom becomes the dashboard', () => {
 })
 
 test('signing in never leads back to signing in or to the landing page', () => {
-  for (const next of ['/', '/signin', '/signup?next=/library', '/x/../signin']) assert.equal(safeNext(next), '/app')
+  for (const next of ['/', '/signin', '/welcome?next=/library', '/signup?next=/library', '/x/../signin']) assert.equal(safeNext(next), '/app')
 })
 
 test('the dashboard is the default, and the same path as in modules.ts', () => {

@@ -2,7 +2,7 @@ import { createBrowserRouter, type RouteObject } from 'react-router'
 import { ErrorPage } from '@/pages/ErrorPage'
 import { LoadingScreen } from '@/components/LoadingScreen'
 import { APP_HOME, MODULES } from './modules'
-import { SIGN_IN, SIGN_UP } from './session-path'
+import { SIGN_IN, SIGN_UP, WELCOME } from './session-path'
 
 // Each module's child route table. Every page is code-split: it loads on first visit,
 // while the shell shows a progress bar.
@@ -82,7 +82,9 @@ const devRoutes: RouteObject[] = import.meta.env.DEV
  * signed in (SessionGate) and renders inside AppLayout (via <Outlet />):
  *
  *   /signin, /signup         → SignInPage, SignUpPage (?next=<path to open afterwards>)
+ *   /welcome                 → WelcomePage, outside AppLayout: a new account's first steps
  *   /app                     → DashboardPage
+ *   /profile                 → ProfilePage
  *   /discovery               → DiscoveryPage (?source=&mode=&q=&sort=&page=)
  *   /library                 → LibraryPage (?workspace=<id> filters); /library/:paperId → PaperDetailPage
  *   /reader                  → ReaderIndexPage; /reader/:paperId(?page=N) → ReaderPage
@@ -121,10 +123,12 @@ export const router = createBrowserRouter([
     errorElement: <ErrorPage />,
     hydrateFallbackElement: <LoadingScreen />,
     children: [
+      { path: WELCOME, lazy: async () => ({ Component: (await import('@/pages/WelcomePage')).WelcomePage }) },
       {
         lazy: async () => ({ Component: (await import('@/layouts/AppLayout')).AppLayout }),
         children: [
           { path: APP_HOME, lazy: async () => ({ Component: (await import('@/pages/DashboardPage')).DashboardPage }) },
+          { path: 'profile', lazy: async () => ({ Component: (await import('@/pages/ProfilePage')).ProfilePage }) },
           // Child paths are relative: "discovery", not "/discovery".
           ...MODULES.map((module): RouteObject => ({ path: module.path.slice(1), children: MODULE_ROUTES[module.id] })),
           ...devRoutes,

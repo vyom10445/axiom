@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Navigate, Outlet, useLocation } from 'react-router'
 import { type Session, SessionContext, type User } from '@/app/session-context'
-import { SIGN_IN, withNext } from '@/app/session-path'
+import { SIGN_IN, WELCOME, withNext } from '@/app/session-path'
 import { Wordmark } from '@/components/brand/AxiomMark'
 import { ErrorNotice } from '@/components/ErrorNotice'
 import { LoadingScreen } from '@/components/LoadingScreen'
@@ -19,7 +19,8 @@ const isSignedOut = (error: unknown) => error instanceof ApiError && error.statu
 
 /**
  * Stands in front of every app page: asks the API who is signed in, then shows the page or
- * leads to sign-in and back again.
+ * leads to sign-in and back again. A new account goes to /welcome first, until it is finished
+ * or skipped there.
  *
  * This is for the person's convenience, not for security. Anyone can change what their own
  * browser runs, so the API checks the session on every request; without one these pages
@@ -69,7 +70,8 @@ export function SessionGate() {
     // A full page load, not a route change: it drops everything this user had in memory.
     window.location.assign('/')
   }, [])
-  const session = useMemo<Session | null>(() => (state.status === 'signed-in' ? { user: state.user, signOut } : null), [state, signOut])
+  const updateUser = useCallback((user: User) => setState((s) => (s.status === 'signed-in' ? { ...s, user } : s)), [])
+  const session = useMemo<Session | null>(() => (state.status === 'signed-in' ? { user: state.user, updateUser, signOut } : null), [state, updateUser, signOut])
 
   if (state.status === 'checking') return <LoadingScreen />
   if (state.status === 'signed-out') {
@@ -90,6 +92,9 @@ export function SessionGate() {
         />
       </main>
     )
+  }
+  if (state.user.onboarding_completed_at === null && location.pathname !== WELCOME) {
+    return <Navigate replace to={withNext(WELCOME, location.pathname + location.search + location.hash)} />
   }
   return (
     <SessionContext value={session}>

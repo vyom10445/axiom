@@ -78,7 +78,8 @@ def test_an_invented_cookie_is_refused(auth_client: TestClient) -> None:
 def test_sign_up_signs_in_and_stores_only_hashes(auth_client: TestClient, db_session: Session) -> None:
     response = auth_client.post(f"{AUTH}/signup", json={**ADA, "email": "  Ada@Example.ORG "})
     assert response.status_code == 201
-    assert set(response.json()) == {"id", "email", "display_name"}  # no hash, no token
+    assert not {"password_hash", "token", "token_hash"} & set(response.json())
+    assert auth_client.cookies[COOKIE] not in response.text
     assert response.json()["email"] == "ada@example.org"
     assert auth_client.get(f"{AUTH}/me").json() == response.json()
 

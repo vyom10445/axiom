@@ -46,6 +46,11 @@ export function ProfileMenu() {
         <ChevronsUpDown aria-hidden="true" className="size-4 shrink-0 text-subtle-foreground transition-colors group-hover:text-foreground" />
       </DropdownMenuTrigger>
       <DropdownMenuContent side="top" align="start" className="w-(--radix-dropdown-menu-trigger-width)">
+        <DropdownMenuItem onSelect={() => navigate('/profile')}>
+          <UserRound />
+          Profile
+        </DropdownMenuItem>
+        <DropdownMenuSeparator />
         <DropdownMenuLabel>Preferences</DropdownMenuLabel>
         <DropdownMenuItem onSelect={toggleTheme}>
           {theme === 'dark' ? <Sun /> : <Moon />}
